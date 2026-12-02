@@ -1,0 +1,10 @@
+# Piccolo-AX Marine Documentation Index (`v5.68`)
+
+**Programme:** The Silicon Preservation Society (`[AX]`) — `galaxywarriordad`
+
+* [Canonical Master Specification (`v5.68`)](Piccolo_AX_Marine_Canonical_Master_Spec_v5_68.md) — Single authoritative specification covering the introduction, core ethos, efficiency/safety/determinism proofs, Core `Gemini_AX` AI (`AxTelemetryRing`, `HKDF-SHA256` / `LockedSecretBuffer`, `512 MB` `EROFS` check) & 4-mode topology, hardware/solar/GPU/indoor-only rules, cold chain, `Pumptec 107SS` / `SW30-2521` / `Chubby Apollo` hydraulics, provisioning notes, `Hebridean 316L` windvane (`Qty 2` spares), radio/navigation/steering/alerts, pound-for-pound commercial comparisons, itemised UK costs, and conclusion.
+* [Pre-Sail Commissioning & Sea-Trial Checklist](marine/pre-sail-commissioning-checklist-v5_68.md) — Step-by-step pre-departure and sea-trial sign-off checks.
+* [Core `Gemini_AX` Architecture Reference](architecture/gemini-ax-core-reference-v5_68.md) — Focused reference summary for `Mode 1–4` isolation, `Tier 0–3` memory, vault hardening, `512 MB` `EROFS` gate, and consolidation/REM/wake rules.
+* [Hardware, GPU Policy & Power Budget Reference](hardware/power-and-watchkeeping-reference-v5_68.md) — Focused reference summary for `Cubie A5E`, `Z370` + `70W` `RTX 3050 6GB` default (`GTX 980 Ti` & `1660-series` supported), `250W–300W` UK solar + `Victron SmartSolar MPPT 100/30`, and `Fogstar Drift 12V 280Ah` endurance.
+* [Marine Navigation, Cold Chain, Water, Provisioning & Steering Reference](marine/navigation-cold-water-steering-reference-v5_68.md) — Focused reference summary for `65 L` freezer + `0 W` coolbox, `0 W` foot-pump `Chubby 1 -> Pumptec 107SS / SW30-2521 RO -> Chubby 2`, provisioning rules, radio/MSI/GNSS/AIS/OpenPlotter, `0 W` `316L` windvane (`Qty 2` spares) + `Pypilot`, and watchkeeping audio/alerts.
+* [C++20 Schema Reference](software/cpp20-marine-schema-v5_68.md) — Summary of `include/capsule_marine_final_spec.hpp` (`512`-byte `MarineModeConfig`).
