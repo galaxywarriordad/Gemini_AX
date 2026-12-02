@@ -1,0 +1,4 @@
+# Radxa Cubie A5E Watchkeeping Rules (`Marine_AX` / `v5.68`)
+
+* **Hardware & Enclosure:** `Radxa Cubie A5E` (`A5E 2GB-A527`, `Piccolo-2go` Marine `< 140 MB` read-only `SquashFS zstd` + `1024 MB` `LZ4 ZRAM` + `/dev/watchdog`) + screwed-down `256 GB` `SK hynix BC711` `M.2 2230` NVMe inside a custom `IP65/IP67` marine container (`~£12–£22`) with bottom glands and `100–150 mm` drip loops; `microSD` empty (`microSD > NVMe > eMMC`); `40-pin` GPIO `3.3V` (`3.63V` max).
+* **Network & Off-Dock Posture:** `eth0` (`10.42.0.2 <-> 10.42.0.1`) carries `102B` WoL, `40B` `WakeSync`, `AX_READY`, and read-only watchkeeping digests; `eth1` is segregated; `Wi-Fi 6` is `rfkill`-blocked offshore; `Cubie A5E` stays strictly headless off-dock (`Docked`-only audio offload, muting/yielding immediately on watch alerts, RO runs, or departure).
