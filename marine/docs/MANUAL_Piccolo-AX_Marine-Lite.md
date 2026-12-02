@@ -1227,8 +1227,7 @@ echo "Armed RTC wakealarm at epoch ${WAKE_TARGET_EPOCH} (90s before ${NEXT_BROAD
 * **Harbor & Sea-Trial Verification Checklist:**  
   - [ ] Verify atomic one-way UDP NMEA (`!AIVDM` / `!AIVDO`, `<= 512` bytes, `\r\n`\-terminated, XOR-checksummed, no return handshake) into `AIS-catcher -x` on `Zero`, local-only `-N` binding, and per-stream staleness watchdogs (`GNSS <= 5 s`, `Nav/Radar <= 2 s`, `AIS <= 600 s`).  
   - [ ] Verify `TRANSIT` dual `10.5"` `15:10` dry-cabin operation (`Monitor 1` chartplotter \+ `Monitor 2` `AIS-catcher -x` / `Mode 2` / single-app `mpv` or `flac_ax`, with games/desktop locked out) and `Docked Mode 3` (`3A/3B/3C`) clean `Piccolo-2go` boot (`zero marine daemons`) under the **Un-Tiled Single-Focus Rule**, plus exterior junction-box `CrowPanel 5.79"` (`792 × 272` B/W e-paper, `Menu`/`Dial`/`Exit`, `## ... ##` / `[o ◎ ...]`, string sanitization) and synchronized night auto-dimming (`~6–8 W`) / alert wake (`~16–18 W`) / `JCALLY JM6 Pro` (`/run/lock/ax-dac.lock`) audio preemption.  
-  - [ ] Confirm selected **4-Tier Cabin Speaker** (`1. Charge 6`, `2. ULT Field 3` secured against tipping, `3. Sony XPs` `~£25` ea used tied in tight space with `5V` USB charging kept connected because they produce **no sound once battery dies even on `3.5 mm` jack**, or `4. Pebble V2` glued down with inline volume control) is powered/charged on **Buck Rail 3**, and test `5 m` `12V` `IP65/IP67` `RGB+CCT` circadian cabin LEDs (`~£35–£75`).  
-  - [ ] Test `0 W` `316L` Hebridean windvane (`Qty 2` spares) vs. `Pypilot` (`StandbyAtBoot`, mutual exclusion with `windvane_active`, `WGS84` and sensor freshness checks, remote unauthenticated `MQTT` `port 1883` / `SSL: No` and `Mode 1` REM actuation blocked); test `2-Cubby Apollo 60L` (`1-Cubby 30L` option; Option 3 not recommended) RO desalination \+ `0 W` manual foot-pump warm feed \+ post-tank `10"` carbon taste filter \+ `3–5 min` carbon flush/bisulfite pickling \+ RO compressor hold (`freezer_inhibit_during_ro` / `ge50_inhibit_during_ro`) alongside `65 L` freezer (`-18.0 °C`, `Eco 45W`, `10–15 cm` vent clearance) / `0 W` `36QT` coolbox and docked `25%–30%` provisioning.
+  - [ ] Confirm selected **4-Tier Cabin Speaker** (`1. Charge 6`, `2. ULT Field 3` secured against tipping, `3. Sony XPs` `~£25` ea used tied in tight space with `5V` USB charging kept connected because they produce **no sound once battery dies even on `3.5 mm` jack**, or `4. Pebble V2` glued down with inline volume control) is powered/charged on **Buck Rail 3**, and test `5 m` `12V` `IP65/IP67` `RGB+CCT` circadian cabin LEDs (`~£35–£75`).
 
 ---
 
@@ -1328,3 +1327,186 @@ Before drilling mounting holes or connecting sensors on a real board, you always
 * **Power Tree & `3.3V` Logic Boundary (`Cubie A5E V1.2` Sheets `03`, `17`, `18`, `19`):** `TYPEC 5V IN` feeds `DCIN_5V` (via `R17` `60R 5A` ferrite bead and `UP2` `BCT72901` path to `VBUS_5V`), dual PMICs `AXP717C` (`VIN1`/`VIN2`/`VIN3`) \+ `AXP323` (`TWI` `0x68`/`0x6C`), and `40-pin` `CON1` pins `2 & 4` (`5V1` / `5V2` from `DCIN_5V`), while `3.3V` domains (`VCC_3V3`, `VCC-IO`, `VCC-PL`/`VCC-PM`) feed logic/GPIO (`CON1` pins `1, 17, 19`). All external GPIO/UART/SPI/control lines must remain strictly within **`3.3V` (`3.63V` max—never apply `5V` or `12V` onto `3.3V` pins)** and physically separated from `230V` AC wiring.  
 * **Dual Ethernet, `PCIe 2.0 x1` / `USB 3.0` Switch & Boot Media (`Cubie A5E V1.2` Sheets `03`, `07`, `09`, `11`, `12`, `13`, `14`):** Confirms dual independent `YT8531C_CA` Gigabit Ethernet PHYs (`RGMII1` on `U13` and `RGMII0` on `U14`), `UU4` (`GMA340`) multiplexing `PCIe 2.0 x1` (`M.2` M-Key `2230` NVMe slot) and `USB 3.0` (`USB1` via `U17` `SY6280AAC`, `USB0` Type-C OTG/5V, and `USB2` on `CON1`/`USB2-DM/DP`), `BOOT-SEL-ADC` (`R5`/`R8`), `eMMC` (`U8`/`UM1` `KLM8G1GETF-B041`, optional/SKU-dependent), `SPI NOR` (`U2` `NC/25Q64DWZPIG`, optional/unpopulated on some builds), and `TF Card` (`SD0` on `J3`).  
 * **Physical Bring-Up & Optional `Cubie A7S` (`RS504 V1.10`) Schematic Check:** Measure the physical `A5E 2GB-A527` board and `M2` NVMe retention/standoff in hand against `V1.20` (`85.0 × 56.0 mm` vs. `56.04 × 65.00 mm` notes in prior drafts), check which `NC/` or optional parts (`U2`, `U11`, `OSC-32K`, `eMMC`, `R108`/`R109`) are populated on your board, and confirm `CON1` pinmuxing before wiring. Where an optional `Radxa Cubie A7S` (`RS504 V1.10`, `Allwinner A733`, `3.3V` / `3.63V` max logic) is used for non-submerged `MIPI CSI` recording or companion duty, house it inside a shared transparent-window waterproof enclosure from the same supplier with `100–150 mm` drip loops and strict `3.3V` logic isolation \.
+---
+
+## Appendix B: Shopping List & Recommended `x2` Backup Spares
+
+### Plain-English Walkthrough: Buying Smart Once and Carrying Spares Where They Actually Matter
+
+When you outfit a cruising yacht—especially a hull that is eight years old or older—the goal is not to buy the fanciest marine catalogue gear or haul a warehouse of extras aboard. The smart way is to buy dependable, standard parts at sensible prices, separate what belongs in a dry cabin or sealed waterproof box from what belongs in a wet or high-load spot, and **order spares (`x2`) on the parts most likely to wear, chafe, get damp, or get bumped** before you cast off.
+
+On a boat, small wear-and-tear items fail far more often than big chunks of metal or glass. A cable gland or drip loop gets strained, a `5V` buck converter or USB lead takes a hit from dampness or voltage spikes, a filter cartridge clogs, a seal or ball-lock o-ring weeps, or a windvane control line or bush wears out after days of hard steering. Ordering `x2` backups on those high-wear or critical items—while keeping your personal development motherboard on the bench ashore, keeping `Starlink` strictly on-demand rather than burning power around the clock, and sizing heavier gear like batteries and water vessels to realistic lockers—saves time, money, and stress when you are away from shore shops.
+
+---
+
+### Full Technical Specification: Shopping List & `x2` Backup Spares
+
+#### B.1 Watchkeeping, Storage, Displays, Audio, Lighting & Power Shopping List (2026 UK Context)
+
+* **Watchkeeper, Storage, Enclosures & HMI:**  
+  * `Radxa Cubie A5E` (`A5E 2GB-A527`, `2 GB` LPDDR4x, dual GbE, `M.2` `PCIe 2.1` `2230` slot; `~£51.51–£51.63` shipped) — **Order `x2` (`1` active \+ `1` spare)** so a swap is fast if a watchkeeper board suffers moisture/electrical fault.  
+  * `SK hynix BC711` `256 GB` `M.2 2230` `NVMe` SSD (`HFM256GD3GX013N BC`; `£19.99` ordered) — **Order `x2` (`1` active \+ `1` spare)** with `M2` mounting screws; keep `microSD` slot empty in active duty (`microSD > NVMe > eMMC`) and `Wi-Fi 6` `rfkill`\-blocked offshore.  
+  * Custom gasketed `IP65/IP67` marine container (`~150 × 100 × 60 mm`, `~£12–£22` total) with bottom cable glands (`PG7`/`M12` & `PG9`/`M16`), `4 × M2.5` (`8–10 mm`) standoffs, heatsink \+ thermal pad, and desiccant — **Order `x2` (`1` primary enclosure \+ `1` spare box/gland/desiccant kit)**; **do not buy** open-port `Radxa Metal Case 7264` (`£19.33` landed).  
+  * Optional companion node (`Radxa Cubie A7S`, `RS504 V1.10`) in a shared transparent-window waterproof enclosure from the same supplier (`x1` or `x2` if mirroring companion duty) with `100–150 mm` drip loops and strict `3.3V` (`3.63V` max) logic isolation.  
+  * `2× ZSUS 10.5"` (`1920×1280`, `15:10`) dry-cabin monitors (`TRANSIT` dual-monitor command; `Docked Mode 3` `3A/3B/3C` clean `Piccolo-2go` boot under the **Un-Tiled Single-Focus Rule**) — **Order `x2` active monitors \+ `x1` spare `10.5"` panel** if locker space allows.  
+  * `CrowPanel 5.79"` monochrome `1-bit` B/W e-paper (`792 × 272`, dual `SSD1683`, `ESP32-S3`, `Menu` / `Dial` / `Exit`, `3.3V` / `3.63V` max logic; `~£31.59` listing \+ `~£13–£30` gland/wire/mount parts) — **Order `x2` (`1` exterior junction-box mount \+ `1` spare)** so a damaged panel or dial/button assembly can be swapped cleanly.  
+* **Charts, Radio/SDR & Cabin Audio (`Buck Rail 3` Power Rule):**  
+  * Official `o-charts` (`oeSENC` encrypted vector chart sets) for `OpenCPN` on `Monitor 1` (`~£20–£35`/region one-off lifetime license with 1 yr updates included; never expire) — **Mandatory** for your home sailing region and **strongly recommended** for all passage regions (mirrored to `NVMe` `/mnt/charts/archive`).  
+  * `Standard Horizon GX1400GPS/E` (`25W`/`1W` Class D DSC VHF; `~£148–£180`) \+ optocoupled RS-422-to-USB adapter (`~£10`, `4800` baud for `$CDDSC`/`$CDDSE`) — **Order `x2` optocoupled RS-422 adapters** (high-value low-cost spare against surge/isolation wear).  
+  * `1 × RTL-SDR Blog V4L` (`R828S`, `~£30–£35`) on separate MF/HF receive whip/loop (`>= 2 m` from VHF TX) — **Order `x2` (`1` active \+ `1` spare)** for `518/490 kHz` NAVTEX and HF Weatherfax/RTTY continuity.  
+  * `JCALLY JM6 Pro` USB-C DAC (`~£15–£22`, `/run/lock/ax-dac.lock` `ScopedDacLock`) — **Order `x2` (`1` active \+ `1` spare)** for compact/reliable audio & alert output.  
+  * **4-Tier Cabin Speaker Selection** (all receiving `5V` USB power/charging strictly from **Buck Rail 3**, never `Zero` USB ports): `1. JBL Charge 6` (`~£130–£170`, forward/central space); `2. Sony ULT Field 3` (`~£130–£160`, must be secured against tipping); `3. Sony Pair of XPs` (`~£50` pair / `~£25` each used, can tie in tight space, keep `5V` USB charging on `Buck Rail 3` because they produce **no sound once the battery dies even on the `3.5 mm` jack**); or `4. Creative Pebble V2` (`~£22–£26`, glue/bond down securely, inline volume control; **Order `x2` if using `Pebble V2` as a low-cost backup**).  
+* **Circadian Lighting, Battery, Solar, Buck/Step-Up & On-Demand Starlink:**  
+  * `5 m` `12V` `IP65/IP67` `RGB+CCT` perimeter cabin LED strip in angled aluminum extrusion channel with frosted diffuser (`~£35–£75`) \+ `x2` spare `12V` PWM/dimmer controllers or end-caps/connectors.  
+  * `Fogstar Drift 12V 280Ah` LiFePO4 battery (`~2,867 Wh` usable @ `80%` DoD, `500A` shunt, `35 mm²` `100A–150A` `MRBF` busbar feeder) \+ `250W–300W` UK solar (`10 mm²` / `6 mm²`\+, `40A` `MIDI`/`ANL` fuse) into indoor-only `Victron SmartSolar MPPT 100/30` \+ `30A` alternator DC-DC (`16 mm²`, `40A` `MIDI`/`ANL` fuse).  
+  * **Three separate synchronous `12.8V -> 5.0V 5A` (`25W`) buck converters** (`~£9.50–£10` each, `16 AWG` / `1.5 mm²`, `3A–5A` blade fuses at `12.8V` busbar, `100–150 mm` drip loops, `230V` AC separation) — **Order `x2` spare `12.8V -> 5.0V 5A` buck modules (`5` total instead of `3`) plus `x2` packs of `3A–5A` blade fuses** so any rail fault can be swapped immediately.  
+  * `RCNUN 9–40V -> 24V 20A (480W) IP67` (`£46.18` shipped, `10 AWG` `40A–45A` fuse) \+ `14 AWG` split to **both `VIN1` and `VIN2`** on `PICO-BOX X7-ATX-500` (`£61.59`, `S3` `~2.5 W`, `ErP` disabled) where `24V` DC-ATX is used; marine/appliance compute on `Intel Core i5-7500` primary (`i5-8600K` & `i5-9600K` alternatives on `ASRock H370M-ITX/ac` capped at `45W` PL1 / `65W` PL2, `1 TB` PCIe 3.0 x4 NVMe), while keeping your `ASRock Z370 / i5-9600K + GTX 980 Ti` dev/bench rig ashore.  
+  * **Starlink Standard (Gen 3 / V4)** on a marine mobility mount — **strictly on-demand only** (`0 W` when off; energized only when `Marine AI` or you request internet via switched synchronous `12.8V -> 57V` step-up rail).
+
+#### B.2 Steering (`0 W` Windvane `Qty 2` Spares \+ `Pypilot`), RO Watermaker (`2-Cubby 60L`) & Cold-Chain Spares
+
+* **`0 W` `316L` (`1.4404`) Hebridean Wind Vane (`~£420–£580` Total) \+ `Pypilot` (`StandbyAtBoot`):**  
+  * **Mandatory `x2` (`Qty 2`) Upfront Wear & Break Spares (`windvane_qty2_spares_ordered = 1`):** Order **two complete spare sets (`x2`)** of control lines, pendulum/servo blades, pivot bushes/sleeves and pins, brackets/plates, air vanes, and quick-release tiller/wheel fittings and shackles; keep `Pypilot` in `StandbyAtBoot` and strictly mutually exclusive with `windvane_active`.  
+* **RO Watermaker (`2-Cubby Apollo 60L` Recommended; `1-Cubby 30L` Option; Option 3 Direct to Main Tank Not Recommended) & Cold Chain:**  
+  * **Order `x2` (`x2` sets where noted)** for high-wear RO and tank items: `2 × Chubby Apollo 30L = 60 L` (`~£151.90` for two; `0 bar` vented fill, `0.3–1.0 bar` floating-dip-tube dispense) \+ post-tank `10"` carbon taste filter (`~£25–£45`) — **Order `x2` replacement `10"` carbon taste/flush cartridges, `x2` sets of `20 µm` & `5 µm` pre-filter cartridges, `x2` sets of `Chubby` ball-lock/lid seals & o-rings, `x2` `316` stainless hose-clamp sets (`1/2"` marine PVC), and `x1` spare boost/pump seal/bisulfite pickling kit**; hold off `65 L` freezer (`-18.0 °C`, `Eco 45W`, `>= 10–15 cm` vent clearance) / `Alpicool GE50` compressor starts during active RO runs (`freezer_inhibit_during_ro` / `ge50_inhibit_during_ro`) and pair with a `0 W` `36QT` unpowered coolbox (`Day 1` shore pack / `Day 2+` evening-to-midday defrost transfer) \.
+
+---
+
+## Appendix C: Detailed Water Guide
+
+### Plain-English Walkthrough: Getting Good, Safe Water on a Boat Without Overpaying or Over-Complicating
+
+Fresh water on a cruising yacht is one of the easiest things to take for granted until you are out on a passage or lying at anchor away from a tap. How you manage water on a 26-to-40-foot boat—especially an eight-year-old-or-older hull—depends first on how you sail. If you mostly hop between coastal marinas or take short trips where you can fill tanks easily, expensive desalination gear is usually overkill; simple, standard 10-inch sediment and carbon filtration under about £100 does a great job cleaning up marina or tank water, removing grit and chlorine taste or smell, and pairing nicely with rainwater collection (using a first-flush diverter) when conditions suit.
+
+Once you head offshore for longer stretches, however, dock hoses are behind you, and tiny hand-pumped ditch-bag desalinators pushing high pressure for just a couple of litres an hour are tiring and slow for everyday drinking and cooking—best kept as emergency liferaft/ditch-bag backups rather than your daily water workhorse. At the same time, paying thousands of pounds for a closed factory marine watermaker is not the only way to get reliable offshore water. Building a modular marine reverse osmosis (RO) system from proven industrial and marine parts—with a proper below-waterline sea intake, strainer, and high anti-syphon loop well above the heeled waterline—gives you dependable fresh water at a fraction of commercial retail prices, provided you take responsibility for operating, flushing, pickling, and maintaining it yourself.
+
+Storing and serving that water matters just as much as making it. Using **two 30-litre Chubby Apollo batch tanks (`60 L` total)** is the recommended choice for most setups: you fill one tank at a time with the vent open (`0 bar`), keep heavy water loads (`~30 kg` full each) low and central above the bilge sump where they do not hurt trim or roll, get built-in tank failover if one tank has a seal or valve issue, and dispense smoothly (`0.3–1.0 bar` via a floating dip tube) while routing drinking water through a **post-tank 10-inch carbon taste filter** so it tastes fresh and clean at the tap. A single 30-litre Chubby is a good option for tighter lockers or smaller crews/shorter trips, whereas sending RO water straight into the main boat tank without Chubby batch isolation is not recommended because it makes keeping batches isolated and controlled harder.
+
+Finally, looking after the membrane and wiring the power safely keeps small mistakes from turning into expensive damage. Every time you run the watermaker, you flush it for three to five minutes with carbon-filtered fresh water because chlorine damages RO membranes quickly, and if it sits unused for more than about seven days, you pickle it with sodium metabisulfite. And if you use a `12V -> 24V` step-up converter rather than a direct `12V` circuit, you must choose **non-isolated vs. isolated** for your actual boat wiring: non-isolated converters share a common negative and only suit standard negative-ground fibreglass (`GRP`) boats with an isolated motor frame/brushes, whereas **steel or aluminium hulls, positively-grounded engines, or floating/insulated-return systems require an isolated converter** to prevent stray-current corrosion or ground loops.
+
+---
+
+### Full Technical Specification: Detailed Water Guide
+
+#### C.1 Coastal Filtration vs. Offshore Desalination & Commercial Cost Context
+
+* **Budget Coastal & Marina Filtration (`< £100`):** Standard `10"` (`1/2"` BSP) sediment and activated-carbon block/taste cartridges (plus rainwater catchment with a first-flush diverter where appropriate) handle everyday coastal/marina water, chlorine taste/odour, and particulates cleanly at low cost—though they cannot desalinate seawater and rely on existing tank capacity and regular cartridge/tank maintenance.  
+* **Commercial vs. Modular Offshore RO (`£2,000–£12,000+` / `$2,400–$15,000+` Commercial vs. `~£1,558–£1,609` Recommended `2-Cubby 60L` Build):** Commercial marine watermakers often cost thousands of pounds/dollars (plus yard installation labour, proprietary spares, and battery/inverter upgrades where high-wattage AC pumps are used). A modular marine/industrial RO build using off-the-shelf `10"` housings, `316` stainless steel high-pressure components, and a `Dow FilmTec` element delivers offshore water autonomy at roughly `2.5×–8×` lower cost while putting maintenance and spares directly in your hands.  
+* **Why Ditch-Bag Hand Pumps Are Emergency-Only (`2–8 L/hr` @ `50–60 bar`):** Manual ditch-bag desalinators require `0 W` electrical power and are valuable emergency backups, but pumping seawater at `50–60 bar` (`725–870 psi`) for only `2–8 L/hr` is too slow and strenuous for routine daily crew drinking/cooking on passage.
+
+#### C.2 Batch Vessel Hierarchy (`2 × Chubby Apollo 30L = 60 L` Recommended vs. `1 × 30 L` Option vs. Option 3 Not Recommended)
+
+* **Recommended — `2 × Chubby Apollo 30L = 60 L` (`~£151.90` for two `30 L` vessels; `~56–60 L` usable fill; `~£1,558–£1,609` total build incl. UK VAT, post-tank taste filter, and spares):**  
+  * Delivers built-in **tank failover redundancy** (if one `30 L` vessel develops a seal leak, ball-lock issue, or PET fatigue/creasing, the second tank remains isolated and usable), **compact low-and-central locker fit** above the bilge sump compared to a single tall/long `80 × 37 × 37 cm` (`800 mm`) `60 L` vessel, sequential `0 bar` vented filling, and `0.3–1.0 bar` (`5–15 psi`) floating-dip-tube dispensing.  
+  * Paired with a `2.5" × 21"` `Dow FilmTec SW30-2521` membrane (`12–20 L/hr` nominal in `~25 °C` water at `800–850 psi` / `55–58 bar`; roughly `8–15 L/hr` in colder `10–15 °C` UK/North Atlantic water where cold water reduces membrane flux by `~25–35%`), yielding up to `99.4%` nominal salt rejection (`< 500 ppm` / typically `150–350 ppm` `TDS` product).  
+* **Smaller-Boat / Smaller-Crew Option — `1 × Chubby Apollo 30L = 30 L` (`~£1,482–£1,533` with `21"` `SW30-2521`, or `~£1,440–£1,490` with compact `14"` `SW30-2514`):** Best where settee/berth locker space is tight (`Contessa 32`, `Westsail 32`, `Moody 35`, `Jeanneau Sun Odyssey 35`) or for solo/couple/shorter runs, holding a single strapped `~30 kg` full PET vessel.  
+* **Not Recommended — Option 3 (Direct 12V RO to Main Boat Tank Without Chubby Apollo):** Lacks dedicated batch isolation and floating-dip-tube dispense control, making it harder to isolate fresh permeate and increasing the risk of blending older tank water or off-spec product.
+
+#### C.3 Complete Hydraulic Flow, Pre-Warming, Instrumentation, Flush & Pickling Protocol
+
+* **Below-Waterline Seacock, Strainer, Anti-Syphon Loop & Optional `0 W` Foot-Pump Warm Stage:**  
+  * Use `1/2"` (`13 mm`) reinforced marine `PVC` hose secured with **double `316` stainless hose clamps** below the waterline.  
+  * Where a `0 W` manual foot-pump warm-feed stage is used, route `1/2"` seacock → `500 µm` strainer → **anti-syphon loop `> 300–450 mm` above heeled waterline** → check valve / vented overflow sight bottle or drip tray into **`Chubby 1` (`30 L` warm seawater staging tank)** to warm toward cabin ambient before feeding `12V` RO into **`Chubby 2` (`30 L` fresh batch tank)**—holding off `65 L` freezer (`-18.0 °C`, `Eco 45W`, `>= 10–15 cm` vent clearance) / `Alpicool GE50` compressor starts during active RO pumping (`freezer_inhibit_during_ro` / `ge50_inhibit_during_ro`).  
+* **Low-Pressure Feed, High-Pressure Loop & Brine/Product Split:**  
+  * `1/2"` `BSP` 3-way L-port valve (raw seawater feed vs. `10"` carbon-filtered freshwater flush line) → `SEAFLO 51` `12V` boost pump (`15 LPM` / `4 GPM`, `10A` breaker/fuse) → `10"` `20 µm` sediment housing → `10"` `5 µm` sediment housing → `10 psi` (`0.7 bar`) low-pressure cut-off switch on tee → high-pressure pump inlet (`Pumptec 107SS` `.105` cam, `316SS` head, `1/4"` `FNPT`, mounted horizontally or head-down on rubber anti-vibration bobbins).  
+  * High-pressure discharge (`1/4"` `NPT`) → `316SS` tee with `950–1,000 psi` pressure relief valve (`PRV`) → `>= 60 cm` `1/4"` `316SS` braided `PTFE` flexible pulsation-damper hose → `2.5" × 21"` (or `14"`) `1,000 psi` `FRP` pressure vessel feed port (brine seal facing feed end; use `316SS` `NPT`\-to-`BSP` adapters where threads differ and never mix `NPT` and `BSP` directly).  
+  * Brine line (`0–100 bar` / `0–1,500 psi` `316SS` glycerine pressure gauge \+ `316SS` needle valve such as `PANAM` or `Genebre Art 2225` `6,000 psi`, targeting `800–850 psi` / `55–58 bar` and never exceeding `1,000 psi`) to above-waterline discharge; product line (`HM Digital DM-2` dual inline `TDS` meter \+ `LZM-6T` `3–30 L/hr` water-scale flowmeter \+ 3-way sample/tank diverter) into `Chubby 2` (`0 bar` vented fill; `0.3–1.0 bar` floating-dip-tube dispense) \+ **post-tank `10"` activated-carbon taste filter (`~£25–£45`)** for clean galley drinking water.  
+* **Flush & Pickling Maintenance:** Purge air with the needle valve open before pressurizing, test product `TDS < 500 ppm` before tank fill, open the needle valve before shutting down, run a **`3–5` minute carbon-filtered freshwater flush** after every desalination run (chlorine damages thin-film composite RO membranes), and apply **food-grade sodium metabisulfite pickling/preservation** whenever the unit is idle for more than `~7` days.
+
+#### C.4 Power Budget (`~2,867 Wh` Usable @ `80%` DoD) & Non-Isolated vs. Isolated `12V -> 24V` Converter Rules
+
+* **Dedicated RO Circuit & Vessel Power Context:** Wire the watermaker on a dedicated `10 mm²` (`8 AWG`) tinned `12.8V` circuit (`35A–40A` or `30A` fuse/breaker; `~225–265 W` / `~17.6–20.7 A` @ `12.8V`, or `~200–240 W` / `~17–20 A` @ `12V` in `12V->24V` boosted variants) with `100–150 mm` drip loops and `230V` AC separation off the `Fogstar Drift 12V 280Ah` LiFePO4 house bank (`3,584 Wh` nominal / `~2,867 Wh` usable @ `80%` DoD, `500A` shunt) and `250W–300W` UK solar (`Victron SmartSolar MPPT 100/30`), keeping `Cubie A5E` (`~9–11.5 W` on dedicated `Buck Rail 1`) and `Zero` (`TRANSIT` dual `10.5"` `15:10` monitors on `Buck Rail 2 / Rail 3` with **mandatory `o-charts` `oeSENC`** and **on-demand-only Starlink** via `12.8V -> 57V` step-up) isolated from high-current pump transients.  
+* **Non-Isolated vs. Isolated `12V -> 24V` Step-Up Converter Rule:**  
+  * **Non-Isolated Step-Up (`XWST 12V->24V 15A 360W IP67` \+ `24V 30A` relay switched by `10 psi` cut-off; `£69.16` for two units primary \+ spare):** Shares a common negative conductor between input and output; safe **only** on standard negative-ground `GRP` hulls where the pump motor brushes/frame are electrically insulated from engine block, keel, and ground/bonding loops.  
+  * **Isolated Step-Up Required (`Victron Orion-Tr 12/24-15A` Isolated `ORI122441110`, `~£126`):** **Mandatory** on **steel or aluminium hulls**, **positively-grounded engines** (found on some older British diesels), or **floating/insulated-return systems** to prevent stray-current galvanic corrosion or ground faults \.
+
+ ---
+ ## Appendix D: Weathervane and Autopilot Guide
+
+### D.1 Materials, Parts & Machined/Fabricated Ordering (Qty 2 Spares)
+
+The primary passage self-steering system relies on a laser-cut 316L stainless steel (1.4404) and American White Oak Hebridean servo-pendulum windvane. To ensure full self-sufficiency on long offshore passages, all wear-and-break components must be ordered or fabricated with **Quantity 2 (Qty 2\) upfront spares**:
+
+* **Laser-Cut 316L Stainless Steel Components (\~£180–£280):** Order 316L stainless steel plate sets (3 mm and 5 mm thickness) including transom mounting brackets, pendulum bevel gear linkage plates, windvane counterweight arms, and pushrod couplers. Specify a second complete set (Qty 2\) during initial laser-cutting order to minimize setup overhead.  
+* **American White Oak Timber (\~£120–£150):** Shape the main pendulum blade, frame uprights, and air vane blade from quarter-sawn American White Oak treated with marine epoxy sealer and UV-resistant polyurethane. Fabricate two spare pendulum blades and two spare air vane blades (Qty 2\) pre-drilled and balanced.  
+* **Machined Hardware & Bushings (\~£120–£150):** Order Delrin/Acetal and bronze pivot bushings, 316 stainless steel pivot pins, M8/M10 mounting bolts, control line blocks, low-friction thimbles, and Dynema steering lines. Stock Qty 2 complete replacement bushing kits, stainless pins, and pre-cut Dyneema line sets.  
+* **Pypilot Electronic Autopilot Components (\~£150–£300 DIY):** Pypilot computer node (Raspberry Pi Zero W / ESP32 controller), ICM-20948 9-DOF IMU board, 12V DC motor controller (Pypilot motor driver board), optical rudder feedback sensor, and 12V linear actuator or tiller drive unit.
+
+### D.2 Assembly & Physical Installation
+
+* **Transom Mounting Alignment:** Mount the 316L stainless bracketry along the transom centerline, ensuring 600–1000 mm freeboard clearance above the static waterline. Ensure the vertical axis pivot is strictly perpendicular to the waterline when the vessel is at rest.  
+* **Pendulum & Air Vane Linkage:** Assemble the servo-pendulum bevel gear linkage using Delrin bushings and 316SS pins. Connect the lightweight \~450 g air vane to the counterweight arm. Rig low-stretch Dyneema control lines from the pendulum arm through low-friction deck blocks directly to the tiller or wheel drum.  
+* **Pypilot Actuator & Sensor Mounting:** Install the Pypilot linear actuator on a dedicated transom or quadrant pin. Mount the ICM-20948 IMU in a low-vibration, central cabin location away from high-current DC cables, engine masses, and speaker magnets.
+
+### D.3 System Integration & Telemetry Communication
+
+Pypilot communicates with the Piccolo-AX ecosystem over the local boat network using NMEA 0183 and Signal K protocols:
+
+* **Data Ingestion:** Pypilot receives heading, wind angle (MWV), and GNSS position (RMC/GGA) from the Radxa Cubie A5E watchkeeper via UDP port 10110\.  
+* **Status & Telemetry Output:** Pypilot broadcasts autopilot status, heading error, pitch/roll data, and drive current draw to Signal K (port 3000\) and the CrowPanel 5.79" e-paper display.
+
+### D.4 Operational Use: Windvane vs. Pypilot Selection
+
+| Parameter / Scenario | Hebridean Windvane (0 W) | Pypilot Electronic Autopilot |
+| :---- | :---- | :---- |
+| **Primary Domain** | Offshore sailing, long passages | Motoring, light air, harbor approach |
+| **Power Draw** | **`0 W`** | 15–45 W (dependent on sea state) |
+| **Steering Reference** | Apparent wind angle | Magnetic heading, compass, or GPS track |
+| **Wind Speed Limit** | \> 4–5 knots apparent wind | 0 to 35+ knots |
+
+### D.5 Safety Systems & Command Isolation
+
+* **Standby At Boot:** Pypilot is configured to initialize strictly in `StandbyAtBoot` mode. Drive outputs remain de-energized until explicitly armed by the operator.  
+* **Mutual Exclusion:** The system enforces strict hardware/software mutual exclusion between the windvane control lines and Pypilot actuator engagement to prevent mechanical binding.  
+* **Unauthenticated Command Block:** Remote MQTT commands on unencrypted port 1883 or advisory Mode 1 REM outputs are blocked from actuating helm controls.
+
+### D.6 C++20 Reference Steering Guard Implementation
+
+```c
+#pragma once
+#include <cstdint>
+
+namespace ax::capsule::marine::steering_guard {
+
+struct SteeringGuardConfig {
+  uint8_t windvane_engaged       : 1 {0};
+  uint8_t pypilot_armed          : 1 {0};
+  uint8_t remote_mqtt_auth_ok    : 1 {0};
+  uint8_t sensor_freshness_valid : 1 {0};
+  uint8_t wgs84_datum_valid      : 1 {0};
+  uint8_t pad                    : 3 {0};
+};
+
+inline bool can_engage_pypilot_drive(const SteeringGuardConfig& cfg) noexcept {
+  return (cfg.windvane_engaged == 0u) &&
+         (cfg.pypilot_armed != 0u) &&
+         (cfg.remote_mqtt_auth_ok != 0u) &&
+         (cfg.sensor_freshness_valid != 0u) &&
+         (cfg.wgs84_datum_valid != 0u);
+}
+
+} // namespace ax::capsule::marine::steering_guard
+```
+
+- [ ] Test `0 W` `316L` Hebridean windvane (`Qty 2` spares) vs. `Pypilot` (`StandbyAtBoot`, mutual exclusion with `windvane_active`, `WGS84` and sensor freshness checks, remote unauthenticated `MQTT` `port 1883` / `SSL: No` and `Mode 1` REM actuation blocked); test `2-Cubby Apollo 60L` (`1-Cubby 30L` option; Option 3 not recommended) RO desalination \+ `0 W` manual foot-pump warm feed \+ post-tank `10"` carbon taste filter \+ `3–5 min` carbon flush/bisulfite pickling \+ RO compressor hold (`freezer_inhibit_during_ro` / `ge50_inhibit_during_ro`) alongside `65 L` freezer (`-18.0 °C`, `Eco 45W`, `10–15 cm` vent clearance) / `0 W` `36QT` coolbox and docked `25%–30%` provisioning.
+
+---
+
+## Conclusion
+
+### Plain-English Walkthrough: Bringing It All Together for Real Cruising
+
+Stepping back from the individual circuits, enclosures, scripts, water lines, and checklists, the heart of `Piccolo-AX Marine-Lite` is a simple, practical promise: **your boat's systems should serve you reliably out at sea and at anchor without asking you to pay commercial luxury markups, burn through batteries on pointless idle loads, or wrestle with fragile, tangled gear.**
+
+On a 26-to-40-foot cruising boat—especially one whose hull has already seen eight or more seasons of salt, sun, dampness, and crew life—every design choice is a trade-off. By giving watchkeeping a dedicated, low-power board inside a properly sealed waterproof box with proper drip loops and clean storage habits, keeping the display computer focused on clear underway navigation when moving and clean single-focus leisure when docked, separating power rails and avoiding wasteful always-on AC inverters or always-on satellite dishes, backing up electric steering with a zero-watt windvane and spares, and pacing water and cold food around real energy and locker limits, the whole boat works with calmer, steadier habits.
+
+Nothing here is meant to replace good seamanship, a sharp visual lookout, sound maintenance, or checking weather and charts with your own eyes. Instead, the electronics, power, steering, and water systems are set up to back up your judgment quietly in the background—easy to understand, sensible to wire and maintain, and built to stay useful for years to come.
+
+---
+
+### Technical Closing Summary: Core Design Invariants Preserved Across the Manual
+
+* **Bounded Compute & Watchkeeping Roles:** `Radxa Cubie A5E` (`A5E 2GB-A527`, `Piccolo-2go` Marine `< 140 MB` read-only `SquashFS zstd` \+ `1024 MB` `LZ4 ZRAM` \+ `/dev/watchdog` \+ `< 350 MB` active RAM, `~9–11.5 W` inside a custom gasketed `IP65/IP67` marine container `~£12–£22` with bottom glands, `100–150 mm` drip loops, screwed-down `256 GB` `SK hynix BC711` `M.2 2230` `NVMe` SSD `HFM256GD3GX013N BC` at `£19.99`, `microSD` empty in active duty per `microSD > NVMe > eMMC`, and `Wi-Fi 6` `rfkill`\-blocked offshore) handles continuous headless watchkeeping; `Zero` acts strictly as a downstream display/media/docked-leisure consumer; `Intel Core i5-7500` primary (`i5-8600K` & `i5-9600K` alternatives on `ASRock H370M-ITX/ac` capped at `45W` PL1 / `65W` PL2, `1 TB` PCIe 3.0 x4 NVMe) handles marine/docked/AI compute; and your `ASRock Z370 / i5-9600K` (`32 GB DDR4-3600`, `Samsung 970 PRO` `AX_STM`, `128 GB` USB `AX_LTM`, `GTX 980 Ti` 250W Maxwell SM 5.2 `580.196.11`) remains strictly ashore for development/bench work (`S3` `~2.5 W`, `102B` WoL \+ `40B` `WakeSync` \+ `AX_READY`, `P05` off-grid mapplotting cap, `P0` consolidation gated on `Docked + external_power_receiving == 1`).  
+* **Deterministic Forwarding, Dual Displays & Docked Mode 3:** Atomic, XOR-checksummed, `\r\n`\-terminated one-way UDP NMEA (`!AIVDM` / `!AIVDO`, `<= 512` bytes, no return handshake) feeds `AIS-catcher -x` on `Zero` with local-only `-N` binding and per-stream staleness watchdogs (`GNSS <= 5 s`, `Nav/Radar <= 2 s`, `AIS <= 600 s`). Both dry-cabin `ZSUS 10.5"` (`1920×1280`, `15:10`) monitors run in `TRANSIT` (`Monitor 1` `OpenCPN` \+ **mandatory `o-charts` `oeSENC`**; `Monitor 2` `AIS-catcher -x` default / `Mode 2` / single-app `mpv` or `flac_ax`, games/desktop locked), while `Docked Mode 3` (`3A/3B/3C`) boots clean `Piccolo-2go` (`zero marine daemons`) under the **Un-Tiled Single-Focus Rule**, alongside exterior junction-box `CrowPanel 5.79"` (`792 × 272` B/W e-paper, dual `SSD1683`, `ESP32-S3`, `3.3V` / `3.63V` max logic, `10–12 px` / `20–24 px` bilevel typography, `< 20` custom glyphs, `## ... ##` / `[o ◎ ...]` B/W urgency polarity, string sanitization, and `Menu` / `Dial` / `Exit` across Screens `0–4`).  
+* **Power Rails, Step-Up Efficiency & On-Demand Starlink:** `Fogstar Drift 12V 280Ah` (`~2,867 Wh` usable @ `80%` DoD, `500A` shunt, `35 mm²` `100A–150A` `MRBF`), `250W–300W` UK solar (`Victron SmartSolar MPPT 100/30`), `30A` alternator DC-DC, **three separate synchronous `12.8V -> 5.0V 5A` (`25W`) buck rails** (`16 AWG`, `3A–5A` blade fuses, `100–150 mm` drip loops, `230V` AC separation) for `Cubie` (`Rail 1`), `Zero` (`Rail 2`), and `10.5"` panels \+ `5V` USB speaker power/charging (`Rail 3`), `10 AWG` / `14 AWG` `VIN1+VIN2` `24V` DC-ATX (`RCNUN` \+ `PICO-BOX X7-ATX-500`), and **on-demand-only Starlink Standard (Gen 3 / V4)** on a marine mobility mount via switched synchronous `12.8V -> 57V` step-up (`0 W` when off).  
+* **Subsystems & Seamanship:** Mandatory `o-charts` (`oeSENC` vector charts, `~£20–£35`/region lifetime one-off license, 1 yr updates included, never expire); `GX1400GPS/E` (`$CDDSC`/`$CDDSE` via optocoupled RS-422 `4800` baud; Ofcom Ship Radio Licence \+ RYA SRC) \+ `1 × RTL-SDR Blog V4L` (`518/490 kHz` NAVTEX & HF Weatherfax/RTTY on separate MF/HF whip/loop `>= 2 m` from VHF TX); `JCALLY JM6 Pro` (`/run/lock/ax-dac.lock`) \+ **4-Tier Cabin Speakers** (`1. Charge 6`, `2. ULT Field 3` secured, `3. Sony XPs` `~£25` ea used tied in tight space with no sound once battery dies even on `3.5 mm` jack, `4. Pebble V2` glued down); `5 m` `12V` `IP65/IP67` `RGB+CCT` circadian cabin strip; `0 W` `316L` Hebridean windvane (`Qty 2` spares) mutually exclusive with `Pypilot` (`StandbyAtBoot`); `2-Cubby Apollo 60L` (`1-Cubby 30L` option; Option 3 not recommended) RO watermaker \+ `0 W` manual foot-pump \+ post-tank `10"` carbon taste filter \+ `3–5 min` carbon flush/bisulfite pickling \+ isolated vs. non-isolated `12V->24V` step-up rules; and `65 L` freezer (`-18.0 °C`, `Eco 45W`, `10–15 cm` clearance) / `Alpicool GE50` \+ `0 W` `36QT` coolbox \+ RO compressor hold \+ docked `25%–30%` provisioning (`3.0 L/person/day` temperate / `3.5 L` tropical).
