@@ -5,7 +5,10 @@
 **License:** GNU General Public License v3.0 (`GPL-3.0`)
 
 `Gemini_AX` is the bare-metal deterministic AI appliance and consolidation layer (`ax.mode=ai`, `1:1:4` physical core isolation) for **The Silicon Preservation Society (`[AX]`)**, with **`Marine_AX`** structured under `marine/` as its child layer (`Mode 4` / `ax.mode=marine`, `2:3:1` physical core isolation + headless `Piccolo-2go` Marine watchkeeping on the **Radxa Cubie A5E**) for **26–40 ft cruising yachts** (`Bavaria 38 Cruiser`, `Jeanneau Sun Odyssey 35`, `Moody 35`, `Dufour 375 Grand Large`, `Contessa 32`, `Westsail 32`, and `Valiant 40`).
-
+* **Topology:** `Mode 1` (`ax.mode=ai`, gated by `BR2_PACKAGE_GEMINI_AX`, default `OFF` in console/audio builds) uses `1:1:4` on the `Intel Core i5-9600K` (`Core 0` `isolcpus` `SCHED_FIFO 80` `100 Hz` `AxTelemetryRing` SPSC `1024 × 128 B = 128 KiB` in `mlock()` `tmpfs` \+ `< 1 ms` `epoll()` wake `g_wake_requested` \+ KMS/DRM TUI; `Core 1` IRQs/TLS/OAuth/REST/Drive/Sheets; `Cores 2–5` `<= 1024`\-vector `2x` micro-batches, interruptible sleep consolidation `>= 300 s`, and REM counterfactual replay).  
+* **Memory & Vault Hardening:** `Tier 0` (`4 GB` `tmpfs` `/run/gemini-ax-ram/`), `Tier 1` (`AX_STM` `CRC32C` `episodic.wal` on `Samsung 970 PRO` NVMe with `4 GiB f2fs` USB fallback), `Tier 2` (`128 GB` `AX_LTM` `ext4 + metadata_csum` Merkle-DAG epochs, `65,536` entry cap, `decay_ebbinghaus()`, `50`\-vector regression corpus, `quarantine/`, `AX_MTM`, and USB-serial-bound `HKDF-SHA256` / `AES-256-GCM` vault using `LockedSecretBuffer` with `mlock()` \+ `OPENSSL_cleanse()`), `Tier 3` (`/Piccolo-AX/` & `appDataFolder` Drive/Sheets), with a `<= 512 MB` (`<= 524,288 KB`) `toram` `EROFS` image check.  
+* **Safety:** REM replay (`ProvenanceFlags::FromRemDream` / `AdvisoryOnly = 1`) and curiosity hypotheses (`max 256`, `advisory_only = 1`) never actuate hardware; off-grid `P0` consolidation is blocked unless `VesselMotionState::Docked` **and** `external_power_receiving == 1`.
+* See `docs/Piccolo_AX_Marine_Canonical_Master_Spec_v5_68.md`.
 ---
 
 ## 1. 🧭 Core Architecture & Design Ethos
@@ -70,10 +73,3 @@
 * `marine/include/capsule_marine_final_spec.hpp` — `512`-byte `MarineModeConfig` C++20 header.
 * `marine/watchkeeping/cubie_a5e_watchkeeping.md` — `Radxa Cubie A5E` (`A527/T527`) enclosure, `eth0`, and headless off-dock watchkeeping rules.
 ```
-# Reference: Core `Gemini_AX` / Capsule AI Architecture (`v5.68`)
-
-See `docs/Piccolo_AX_Marine_Canonical_Master_Spec_v5_68.md` for the full specification.
-
-* **Topology:** `Mode 1` (`ax.mode=ai`, gated by `BR2_PACKAGE_GEMINI_AX`, default `OFF` in console/audio builds) uses `1:1:4` on the `Intel Core i5-9600K` (`Core 0` `isolcpus` `SCHED_FIFO 80` `100 Hz` `AxTelemetryRing` SPSC `1024 × 128 B = 128 KiB` in `mlock()` `tmpfs` \+ `< 1 ms` `epoll()` wake `g_wake_requested` \+ KMS/DRM TUI; `Core 1` IRQs/TLS/OAuth/REST/Drive/Sheets; `Cores 2–5` `<= 1024`\-vector `2x` micro-batches, interruptible sleep consolidation `>= 300 s`, and REM counterfactual replay).  
-* **Memory & Vault Hardening:** `Tier 0` (`4 GB` `tmpfs` `/run/gemini-ax-ram/`), `Tier 1` (`AX_STM` `CRC32C` `episodic.wal` on `Samsung 970 PRO` NVMe with `4 GiB f2fs` USB fallback), `Tier 2` (`128 GB` `AX_LTM` `ext4 + metadata_csum` Merkle-DAG epochs, `65,536` entry cap, `decay_ebbinghaus()`, `50`\-vector regression corpus, `quarantine/`, `AX_MTM`, and USB-serial-bound `HKDF-SHA256` / `AES-256-GCM` vault using `LockedSecretBuffer` with `mlock()` \+ `OPENSSL_cleanse()`), `Tier 3` (`/Piccolo-AX/` & `appDataFolder` Drive/Sheets), with a `<= 512 MB` (`<= 524,288 KB`) `toram` `EROFS` image check.  
-* **Safety:** REM replay (`ProvenanceFlags::FromRemDream` / `AdvisoryOnly = 1`) and curiosity hypotheses (`max 256`, `advisory_only = 1`) never actuate hardware; off-grid `P0` consolidation is blocked unless `VesselMotionState::Docked` **and** `external_power_receiving == 1`.
