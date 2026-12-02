@@ -1,0 +1,12 @@
+build/
+out/
+*.o
+*.a
+*.so
+*.exe
+*.bin
+*.blk
+*.wal
+*.enc
+*.salt
+.DS_Store
