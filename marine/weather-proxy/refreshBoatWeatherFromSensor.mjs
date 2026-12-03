@@ -1,9 +1,30 @@
-// refreshBoatWeatherFromSensor.mjs (safe error handling + lane support)
-export async function refreshBoatWeatherFromSensor(sensorLat, sensorLon, lane = 'routine') {
+// refreshBoatWeatherFromSensor.mjs — sensor + waypoint support with safe fallback
+export async function refreshBoatWeatherFromSensor(
+  sensorLat,
+  sensorLon,
+  lane = 'routine',
+  waypoint = null
+) {
   try {
-    const res = await fetch(
-      `/api/weather?lat=${encodeURIComponent(sensorLat)}&lon=${encodeURIComponent(sensorLon)}&lane=${encodeURIComponent(lane)}`
-    );
+    const params = new URLSearchParams({
+      lat: String(sensorLat),
+      lon: String(sensorLon),
+      lane: String(lane),
+    });
+
+    if (
+      waypoint &&
+      Number.isFinite(Number(waypoint.lat)) &&
+      Number.isFinite(Number(waypoint.lon))
+    ) {
+      params.set('wpLat', String(waypoint.lat));
+      params.set('wpLon', String(waypoint.lon));
+      if (waypoint.label) {
+        params.set('wpLabel', String(waypoint.label));
+      }
+    }
+
+    const res = await fetch(`/api/weather?${params.toString()}`);
     const data = await res.json().catch(() => null);
 
     if (!res.ok || !data || !Array.isArray(data.hourly) || data.hourly.length === 0) {
@@ -21,7 +42,9 @@ export async function refreshBoatWeatherFromSensor(sensorLat, sensorLon, lane = 
     return {
       ...now,
       baroDelta3h,
+      updatedAt: data.updatedAt ?? null,
       hazardDetected: Boolean(data.hazardDetected),
+      waypointForecast: data.waypointForecast ?? null,
       quota: data.quota ?? null,
       stale: Boolean(data.stale),
       cached: Boolean(data.cached),
