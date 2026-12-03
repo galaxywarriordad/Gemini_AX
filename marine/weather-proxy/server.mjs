@@ -26,13 +26,13 @@ const DAILY_QUOTA_CAP = Number(process.env.DAILY_QUOTA_CAP || 55);
 const DEFAULT_NINE_PARAMS = [
   'windSpeed10m',
   'windFromDirection10mMean',
-  'windSpeedOfGust10mMaximumPt01H',
+  'windSpeedOfGust10mMaximumPt01h',
   'probabilityOfWindSpeedAboveThreshold10m',
   'probabilityOfWindSpeedOfGustAboveThreshold10mMaximumPt01H',
   'airPressureAtSeaLevel',
   'visibilityInAir1p5m',
   'rainfallRate',
-  'weatherCodeModel1hourPt01H',
+  'weatherCodeModel1hourPt01h',
 ];
 
 const forecastCache = new Map();
@@ -109,10 +109,21 @@ function parseCoords(rawLat, rawLon) {
 
 function pickSeries(covJson, keys) {
   for (const key of keys) {
-    const rows = extractTimeSeriesFromCoverageJson(covJson, key);
+    const rows = extractTimeSeriesFromCoverageJson(covJson, key, '50');
     if (Array.isArray(rows) && rows.length > 0) return rows;
   }
   return [];
+}
+
+function toTimeValueMap(series) {
+  const map = new Map();
+  if (!Array.isArray(series)) return map;
+  for (const row of series) {
+    if (row && typeof row.time === 'string') {
+      map.set(row.time, row.value ?? null);
+    }
+  }
+  return map;
 }
 
 function isWeatherChangingOrDangerous(hourlyRows) {
@@ -142,7 +153,8 @@ async function resolveCollectionAndInstance(apiKey) {
     const colsRes = await fetchEdrJson({ url: `${cleanBase}/collections`, apiKey });
     const collections = Array.isArray(colsRes.data?.collections) ? colsRes.data.collections : [];
     const chosenCol =
-      collections.find((c) => /uk|spot|blended/i.test(String(c?.id || ''))) || collections[0];
+      collections.find((c) => /global-spot|spot|blended/i.test(String(c?.id || ''))) ||
+      collections[0];
     if (!chosenCol?.id) {
       throw new Error('No collections returned by Met Office EDR /collections');
     }
@@ -156,7 +168,10 @@ async function resolveCollectionAndInstance(apiKey) {
   const instUrl = `${cleanBase}/collections/${encodeURIComponent(chosenColId)}/instances`;
   const instRes = await fetchEdrJson({ url: instUrl, apiKey });
   const instances = Array.isArray(instRes.data?.instances) ? instRes.data.instances : [];
-  const chosenInst = instances[instances.length - 1] || instances[0];
+  const chosenInst =
+    instances.find((inst) => String(inst?.id || '') === 'blended') ||
+    instances[instances.length - 1] ||
+    instances[0];
 
   if (!chosenInst?.id) {
     throw new Error(`No instances found for collection ${chosenColId}`);
@@ -166,12 +181,12 @@ async function resolveCollectionAndInstance(apiKey) {
 }
 
 function normalizeEdrCoverage(covJson) {
-  const windSeries = pickSeries(covJson, ['windSpeed10m', 'windSpeed10mMeanPt24H']);
+  const windSeries = pickSeries(covJson, ['windSpeed10m', 'windSpeed10mMeanPt24h']);
   const dirSeries = pickSeries(covJson, ['windFromDirection10mMean']);
   const gustSeries = pickSeries(covJson, [
-    'windSpeedOfGust10mMaximumPt01H',
-    'windSpeedOfGust10mMaximumPt03H',
-    'windSpeedOfGust10mMaximumPt24H',
+    'windSpeedOfGust10mMaximumPt01h',
+    'windSpeedOfGust10mMaximumPt03h',
+    'windSpeedOfGust10mMaximumPt24h',
   ]);
   const windProbSeries = pickSeries(covJson, [
     'probabilityOfWindSpeedAboveThreshold10m',
@@ -192,42 +207,52 @@ function normalizeEdrCoverage(covJson) {
   ]);
   const rainSeries = pickSeries(covJson, [
     'rainfallRate',
-    'thicknessOfRainfallAmountSumPt01H',
+    'thicknessOfRainfallAmountSumPt01h',
   ]);
   const codeSeries = pickSeries(covJson, [
-    'weatherCodeModel1hourPt01H',
-    'weatherCodePt01H',
+    'weatherCodeMode1hourPt01h',
+    'weatherCodePt01h',
   ]);
 
   const baseAxis =
     windSeries.length > 0
       ? windSeries
-      : gustSeries.length > 0
-      ? gustSeries
       : mslpSeries.length > 0
       ? mslpSeries
+      : gustSeries.length > 0
+      ? gustSeries
       : codeSeries;
 
-  const mslpByIndex = baseAxis.map((_, i) => {
-    const raw = mslpSeries[i]?.value;
+  const dirMap = toTimeValueMap(dirSeries);
+  const gustMap = toTimeValueMap(gustSeries);
+  const windProbMap = toTimeValueMap(windProbSeries);
+  const gustProbMap = toTimeValueMap(gustProbSeries);
+  const mslpMap = toTimeValueMap(mslpSeries);
+  const visMap = toTimeValueMap(visSeries);
+  const rainMap = toTimeValueMap(rainSeries);
+  const codeMap = toTimeValueMap(codeSeries);
+
+  const slicedAxis = baseAxis.slice(0, 12);
+
+  const mslpBySliceIndex = slicedAxis.map((pt) => {
+    const raw = mslpMap.get(pt.time);
     if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
-    // Pressure in Pa is typically ~95000–106000; convert Pa -> hPa
     return +(raw > 2000 ? raw / 100 : raw).toFixed(1);
   });
 
-  return baseAxis.slice(0, 12).map((pt, idx) => {
-    const rawCode = codeSeries[idx]?.value ?? null;
+  return slicedAxis.map((pt, idx) => {
+    const rawCode = codeMap.get(pt.time) ?? null;
     const wx = getWeatherDisplay(rawCode);
-    const windKn = msToKnots(windSeries[idx]?.value);
-    const gustKn = msToKnots(gustSeries[idx]?.value);
-    const mslpHpa = mslpByIndex[idx];
-    const prev3h = idx >= 3 ? mslpByIndex[idx - 3] : mslpByIndex[0];
+    const windKn = msToKnots(pt.value);
+    const gustKn = msToKnots(gustMap.get(pt.time) ?? null);
+    const mslpHpa = mslpBySliceIndex[idx];
+    const prev3h = idx >= 3 ? mslpBySliceIndex[idx - 3] : mslpBySliceIndex[0];
     const pressureTrend =
       typeof mslpHpa === 'number' && typeof prev3h === 'number'
         ? getPressureTrend3h([prev3h, mslpHpa], mslpHpa)
         : { deltaHpa: 0, arrow: '→', label: 'STEADY' };
-    const visibilityFlag = getVisibilityFlag(visSeries[idx]?.value ?? null);
-    const rainRaw = rainSeries[idx]?.value;
+    const visibilityFlag = getVisibilityFlag(visMap.get(pt.time) ?? null);
+    const rainRaw = rainMap.get(pt.time);
     const precipMm =
       typeof rainRaw === 'number' && Number.isFinite(rainRaw)
         ? +(rainRaw < 0.05 ? rainRaw * 3600 : rainRaw).toFixed(1)
@@ -240,9 +265,9 @@ function normalizeEdrCoverage(covJson) {
       weather: wx.label,
       windKn,
       gustKn,
-      windDirDeg: dirSeries[idx]?.value ?? null,
-      windProb: windProbSeries[idx]?.value ?? null,
-      gustProb: gustProbSeries[idx]?.value ?? null,
+      windDirDeg: dirMap.get(pt.time) ?? null,
+      windProb: windProbMap.get(pt.time) ?? null,
+      gustProb: gustProbMap.get(pt.time) ?? null,
       mslpHpa,
       pressureTrend,
       visibilityFlag,
@@ -267,6 +292,21 @@ async function fetchMarineOpenMeteo(lat, lon) {
     return null;
   }
 }
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'marine-ax-weather-proxy',
+    collection: process.env.MET_OFFICE_COLLECTION || 'global-spot-percentiles',
+    instance: process.env.MET_OFFICE_INSTANCE || 'blended',
+    quota: {
+      dayUtc: quotaState.dayUtc,
+      usedToday: quotaState.usedToday,
+      remaining: remainingQuota(),
+      reserve: HAZARD_RESERVE,
+    },
+  });
+});
 
 app.get('/api/weather', async (req, res) => {
   const coords = parseCoords(req.query.lat, req.query.lon);
