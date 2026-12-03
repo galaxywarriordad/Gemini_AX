@@ -10,11 +10,14 @@ export interface AisTarget {
   vesselType?: string;
 }
 
-interface AisRadarPanelProps {
+export interface AisRadarPanelProps {
   targets?: AisTarget[];
   cpaAlertNm?: number;
   selectedId?: string | null;
   onSelectTarget?: (id: string) => void;
+  bottomStatusText?: string;
+  onExpandBottom?: () => void;
+  className?: string;
 }
 
 const DEFAULT_TARGETS: AisTarget[] = [
@@ -31,13 +34,16 @@ export const AisRadarPanel: React.FC<AisRadarPanelProps> = ({
   cpaAlertNm = 1.0,
   selectedId,
   onSelectTarget,
+  bottomStatusText = 'UDP NMEA · SIM TICK · NORMAL PASSAGE · Swipe L/R views · Games/desktop locked',
+  onExpandBottom,
+  className = '',
 }) => {
   const [rangeScaleNm, setRangeScaleNm] = useState<5 | 10 | 15>(5);
   const visibleTargets = targets.slice(0, 6);
   const alertsCount = visibleTargets.filter((t) => t.cpaNm < cpaAlertNm).length;
 
   const toPolarPos = (rangeNm: number, bearingDeg: number) => {
-    const clampedR = Math.min(rangeNm / rangeScaleNm, 1) * 82; // percentage of half-plot
+    const clampedR = Math.min(rangeNm / rangeScaleNm, 1) * 82;
     const rad = ((bearingDeg - 90) * Math.PI) / 180;
     const xPct = 50 + clampedR * Math.cos(rad);
     const yPct = 50 + clampedR * Math.sin(rad);
@@ -45,7 +51,7 @@ export const AisRadarPanel: React.FC<AisRadarPanelProps> = ({
   };
 
   return (
-    <div className="flex h-full min-h-[420px] flex-col gap-2">
+    <div className={`flex h-full min-h-[420px] flex-col gap-1.5 ${className}`}>
       {/* Top range & CPA alert bar */}
       <div className="flex shrink-0 items-center justify-between gap-2 text-[10px]">
         <div className="flex items-center gap-1">
@@ -112,7 +118,7 @@ export const AisRadarPanel: React.FC<AisRadarPanelProps> = ({
                 title={`${t.name} · CPA ${t.cpaNm.toFixed(1)}nm · RNG ${t.rangeNm.toFixed(1)}nm`}
                 className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-1 text-[9px] font-bold tabular-nums transition ${
                   isAlert ? 'text-rose-400' : 'text-emerald-400'
-                } ${isSelected ? 'ring-1 ring-sky-300 bg-slate-900/80' : ''}`}
+                } ${isSelected ? 'bg-slate-900/80 ring-1 ring-sky-300' : ''}`}
               >
                 {idx + 1}
                 {isAlert ? '!' : ''}
@@ -162,6 +168,21 @@ export const AisRadarPanel: React.FC<AisRadarPanelProps> = ({
             );
           })}
         </div>
+      </div>
+
+      {/* Single-line bottom status strip for maximum map/radar space */}
+      <div className="flex h-4 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap px-0.5 text-[10px] leading-none text-emerald-400/90">
+        <span className="truncate">{bottomStatusText}</span>
+        {onExpandBottom && (
+          <button
+            type="button"
+            onClick={onExpandBottom}
+            aria-label="Expand panel"
+            className="shrink-0 text-slate-400 transition hover:text-slate-200"
+          >
+            ⤢
+          </button>
+        )}
       </div>
     </div>
   );
