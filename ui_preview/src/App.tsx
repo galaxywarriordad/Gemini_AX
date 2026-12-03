@@ -2,9 +2,8 @@ import { useEffect, useState, type PointerEvent } from 'react';
 import { ExteriorEpaperSection } from '@/components/App_epaper';
 import {
   DepthGaugeCard,
-  HeadingCogDial,
+  SailSteerRoseCard,
   SpeedGaugeCard,
-  WindDialGauge,
 } from '@/components/HelmGauges';
 import { Icon, type IconName } from '@/components/Icons';
 import { Chart } from '@/components/Monitor1Chart';
@@ -172,7 +171,6 @@ function App() {
 
   const safetyDepthNum = navProfile.draftM + navProfile.bufferM;
   const keelClearanceM = (telemetry.depthM - safetyDepthNum).toFixed(1);
-  const windSideLabel = telemetry.windAngleDeg < 0 ? 'PORT' : 'STBD';
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#090A0D] font-sans text-[#F59E0B] tabular-nums">
@@ -617,10 +615,10 @@ function App() {
                             <>
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1">
                                 <span className="text-[11px] font-bold text-[#F8FAFC]">
-                                  2A · HELM &amp; PASSAGE GAUGES
+                                  2A · SAILSTEER &amp; PASSAGE GAUGES
                                 </span>
                                 <span
-                                  className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
+                                  className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                                     +keelClearanceM < 1.5
                                       ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
                                       : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
@@ -630,54 +628,22 @@ function App() {
                                 </span>
                               </div>
 
-                              <div className="my-1 grid flex-1 grid-cols-2 gap-1.5">
-                                <DepthGaugeCard
-                                  depthM={telemetry.depthM}
-                                  safetyDepthM={safetyDepthNum}
+                              <div className="my-1 grid min-h-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-[1.35fr_1fr]">
+                                <SailSteerRoseCard
+                                  telemetry={telemetry}
+                                  lightCanvas={theme === 'Day'}
                                 />
-                                <SpeedGaugeCard stwKn={telemetry.stwKn} sogKn={telemetry.sogKn} />
-
-                                <WindDialGauge angleDeg={telemetry.windAngleDeg} />
-                                <HeadingCogDial hdgDeg={telemetry.hdgDeg} cogDeg={telemetry.cogDeg} />
-
-                                <div className="flex items-center justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/70 px-2.5 py-1.5">
-                                  <div>
-                                    <div className="text-[11px] font-bold text-[#38BDF8]">
-                                      WIND · {windSideLabel}
-                                    </div>
-                                    <div className="text-lg font-bold text-[#F8FAFC]">
-                                      {telemetry.windKn.toFixed(1)}{' '}
-                                      <span className="text-[10px] text-[#38BDF8]">kn</span>
-                                    </div>
-                                  </div>
-                                  <div className="text-right text-[10px] font-bold text-[#22C55E]">
-                                    AWA {Math.abs(Math.round(telemetry.windAngleDeg))}°{' '}
-                                    {telemetry.windAngleDeg < 0 ? 'P' : 'S'}
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-2.5 py-1.5">
-                                  <div>
-                                    <div className="text-[11px] font-bold text-[#F59E0B]">
-                                      HDG / COG
-                                    </div>
-                                    <div className="text-sm font-bold text-[#F8FAFC]">
-                                      <span className="text-[#F59E0B]">
-                                        H {Math.round(telemetry.hdgDeg)}°
-                                      </span>{' '}
-                                      <span className="text-[#22C55E]">
-                                        / C {Math.round(telemetry.cogDeg)}°
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <div className="text-right text-[10px] font-semibold text-[#38BDF8]">
-                                    Amber HDG · Green COG
-                                  </div>
+                                <div className="flex flex-col gap-1.5">
+                                  <DepthGaugeCard
+                                    depthM={telemetry.depthM}
+                                    safetyDepthM={safetyDepthNum}
+                                  />
+                                  <SpeedGaugeCard stwKn={telemetry.stwKn} sogKn={telemetry.sogKn} />
                                 </div>
                               </div>
 
                               <div
-                                className={`border-t border-[#F59E0B]/30 pt-0.5 text-center text-[10px] font-bold ${
+                                className={`truncate border-t border-[#F59E0B]/30 pt-0.5 text-center font-mono text-[10px] font-bold tabular-nums ${
                                   staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
                                 }`}
                               >
@@ -729,13 +695,10 @@ function App() {
                       )}
                     </div>
 
-                    <div
-                      className={`grid grid-cols-3 divide-x divide-[#F59E0B]/30 border-t border-[#F59E0B]/40 ${
-                        !second ? 'py-0.5' : 'py-1'
-                      }`}
-                    >
-                      {(second
-                        ? [
+                    {second ? (
+                      <>
+                        <div className="grid grid-cols-3 divide-x divide-[#F59E0B]/30 border-t border-[#F59E0B]/40 py-1">
+                          {[
                             ['TARGETS', String(targets.length), 'tracked', 'text-[#22C55E]'],
                             [
                               'NEAREST CPA',
@@ -749,67 +712,74 @@ function App() {
                               staleFeed ? 'no feed' : 'simulated',
                               staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]',
                             ],
-                          ]
-                        : [
-                            [
-                              'SOG',
-                              staleFeed ? '—' : telemetry.sogKn.toFixed(1),
-                              staleFeed ? 'stale feed' : 'kn · sim',
-                              staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]',
-                            ],
-                            [
-                              'COG',
-                              staleFeed ? '—' : `${Math.round(telemetry.cogDeg)}°`,
-                              staleFeed ? 'stale feed' : 'sim',
-                              staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]',
-                            ],
-                            [
-                              'NEXT WAYPOINT',
-                              staleFeed ? '—' : telemetry.wpLabel,
-                              staleFeed ? 'stale feed' : `${telemetry.wpNm.toFixed(1)} nm`,
-                              'text-[#38BDF8]',
-                            ],
-                          ]
-                      ).map(([k, v, u, uTone]) => (
-                        <div key={k} className="px-2.5">
-                          <div className="text-[8px] font-bold tracking-wide text-[#38BDF8]">
-                            {k}
-                          </div>
-                          <div className="text-[11px] font-bold text-[#F8FAFC]">
-                            {v} <span className={`text-[8px] font-bold ${uTone}`}>{u}</span>
-                          </div>
+                          ].map(([k, v, u, uTone]) => (
+                            <div key={k} className="px-2.5">
+                              <div className="text-[8px] font-bold tracking-wide text-[#38BDF8]">
+                                {k}
+                              </div>
+                              <div className="text-[11px] font-bold text-[#F8FAFC]">
+                                {v} <span className={`text-[8px] font-bold ${uTone}`}>{u}</span>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
 
-                    <div className="flex h-5 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 px-2.5 text-[8px] font-semibold">
-                      <span
-                        className={`flex items-center gap-1 truncate ${
-                          staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
-                        }`}
-                      >
-                        <Icon name={second ? 'check' : 'anchor'} className="h-2.5 w-2.5" />
-                        {second
-                          ? `${telemetryStatus} · Swipe L/R views · ${
+                        <div className="flex h-5 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 px-2.5 text-[8px] font-semibold">
+                          <span
+                            className={`flex items-center gap-1 truncate ${
+                              staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
+                            }`}
+                          >
+                            <Icon name="check" className="h-2.5 w-2.5" />
+                            {`${telemetryStatus} · Swipe L/R views · ${
                               docked ? 'Docked 3A/3B/3C' : 'Games/desktop locked'
-                            }`
-                          : `${telemetryStatus} · oeSENC pending`}
-                      </span>
-                      <button
-                        aria-label={`Focus monitor ${second ? '2' : '1'}`}
-                        className="shrink-0 cursor-pointer rounded px-1 text-[#F59E0B]"
-                        onClick={() => {
-                          setNav('Displays');
-                          notify(
-                            `Monitor ${
-                              second ? '02 · simulated AIS / views' : '01 · external OpenSeaMap'
-                            } selected. ${telemetryStatus}.`
-                          );
-                        }}
-                      >
-                        <Icon name="expand" className="h-2.5 w-2.5" />
-                      </button>
-                    </div>
+                            }`}
+                          </span>
+                          <button
+                            aria-label="Focus monitor 2"
+                            className="shrink-0 cursor-pointer rounded px-1 text-[#F59E0B]"
+                            onClick={() => {
+                              setNav('Displays');
+                              notify(
+                                `Monitor 02 · simulated AIS / views selected. ${telemetryStatus}.`
+                              );
+                            }}
+                          >
+                            <Icon name="expand" className="h-2.5 w-2.5" />
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex h-6 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/40 px-2.5 font-mono text-[9px] font-semibold tabular-nums">
+                        <div className="flex min-w-0 items-center gap-3 truncate">
+                          <span className={staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
+                            SOG <strong>{staleFeed ? '—' : telemetry.sogKn.toFixed(1)}</strong> kn
+                          </span>
+                          <span className={staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
+                            COG <strong>{staleFeed ? '—' : `${Math.round(telemetry.cogDeg)}°`}</strong>
+                          </span>
+                          <span className="text-[#38BDF8]">
+                            WP <strong>{staleFeed ? '—' : telemetry.wpLabel}</strong> (
+                            {staleFeed ? '—' : `${telemetry.wpNm.toFixed(1)}nm`})
+                          </span>
+                          <span className="hidden truncate text-[#94A3B8] sm:inline">
+                            {telemetryStatus} · oeSENC pending
+                          </span>
+                        </div>
+                        <button
+                          aria-label="Focus monitor 1"
+                          className="shrink-0 cursor-pointer rounded px-1 text-[#F59E0B]"
+                          onClick={() => {
+                            setNav('Displays');
+                            notify(
+                              `Monitor 01 · external OpenSeaMap selected. ${telemetryStatus}.`
+                            );
+                          }}
+                        >
+                          <Icon name="expand" className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    )}
                   </article>
                 ))}
               </section>
