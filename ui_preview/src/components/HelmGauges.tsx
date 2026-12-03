@@ -22,7 +22,7 @@ export function DepthGaugeCard({
           {shoalRisk ? 'SHALLOW' : `CLR ${clearanceM}m`}
         </span>
       </div>
-      <div className="my-1 flex items-baseline justify-between">
+      <div className="my-0.5 flex items-baseline justify-between">
         <span
           className={`font-mono text-xl font-bold tabular-nums ${
             shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'
@@ -35,7 +35,7 @@ export function DepthGaugeCard({
         </span>
       </div>
       <div>
-        <div className="relative h-3.5 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
+        <div className="relative h-3 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
           <div
             className={`h-full transition-all duration-300 ${
               shoalRisk ? 'bg-[#EF4444]' : 'bg-[#38BDF8]'
@@ -112,6 +112,40 @@ export function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number 
   );
 }
 
+export function AttitudeGnssSummaryCard({ telemetry }: { telemetry: TelemetryState }) {
+  return (
+    <div className="flex flex-1 flex-col justify-between rounded-lg border border-[#38BDF8]/30 bg-[#0D0E12] p-2 font-mono text-[10px] tabular-nums">
+      <div className="flex items-center justify-between font-sans text-[10px] font-bold text-[#38BDF8]">
+        <span>ATTITUDE · GNSS · WAYPOINT</span>
+        <span className={telemetry.wgs84DatumOk ? 'text-[#22C55E]' : 'text-[#EF4444]'}>
+          WGS84 {telemetry.wgs84DatumOk ? 'OK' : 'FAIL'}
+        </span>
+      </div>
+      <div className="mt-1 space-y-0.5 text-[#F8FAFC]">
+        <div className="flex justify-between">
+          <span className="text-[#94A3B8]">ROLL / PITCH / ROT</span>
+          <span>
+            {telemetry.rollDeg.toFixed(1)}° / {telemetry.pitchDeg.toFixed(1)}° /{' '}
+            {telemetry.rotDegPerMin.toFixed(1)}°/m
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-[#94A3B8]">FIX AGE / HDOP</span>
+          <span>
+            {telemetry.fixAgeMs}ms · HDOP {telemetry.hdop.toFixed(1)}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-[#94A3B8]">WP / TTW / ETA</span>
+          <span className="text-[#38BDF8]">
+            {telemetry.wpLabel} · {telemetry.ttwMin}m · {telemetry.etaUtc}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SailSteerRoseCard({
   telemetry,
   lightCanvas = false,
@@ -181,40 +215,57 @@ export function SailSteerRoseCard({
       className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/40 p-2"
       style={{ backgroundColor: cardBg }}
     >
-      <div className="grid min-h-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+      {/* Top Row: AWA and AWS placed cleanly above the dial */}
+      <div className="mb-1 grid grid-cols-2 gap-1.5">
         <div
-          className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/30 p-2"
+          className="flex items-center justify-between rounded-lg border border-[#38BDF8]/30 px-2 py-1"
           style={{ backgroundColor: cornerBg }}
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#38BDF8]">
+          <div>
+            <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#38BDF8]">
               AWA
             </span>
-            <span
-              className="rounded px-1 py-0.5 font-mono text-[9px] font-extrabold tabular-nums"
-              style={{
-                backgroundColor: isPortWind
-                  ? 'rgba(239,68,68,0.18)'
-                  : 'rgba(34,197,94,0.18)',
-                color: windColor,
-              }}
+            <div
+              className="font-mono text-base font-extrabold leading-tight tabular-nums"
+              style={{ color: windColor }}
             >
-              {isPortWind ? 'PORT' : 'STBD'}
-            </span>
+              {pad3(awaAbs)}°
+            </div>
           </div>
-          <div
-            className="font-mono text-lg font-extrabold leading-none tabular-nums"
-            style={{ color: windColor }}
+          <span
+            className="rounded px-1.5 py-0.5 font-mono text-[9px] font-extrabold tabular-nums"
+            style={{
+              backgroundColor: isPortWind
+                ? 'rgba(239,68,68,0.18)'
+                : 'rgba(34,197,94,0.18)',
+              color: windColor,
+            }}
           >
-            {pad3(awaAbs)}°
-          </div>
-          <div className="text-[9px] font-semibold uppercase text-[#94A3B8]">
-            APPARENT WIND ANGLE
-          </div>
+            {isPortWind ? 'PORT' : 'STBD'}
+          </span>
         </div>
 
         <div
-          className="relative flex h-44 w-44 items-center justify-center rounded-full border sm:h-48 sm:w-48"
+          className="flex items-center justify-between rounded-lg border border-[#38BDF8]/30 px-2 py-1"
+          style={{ backgroundColor: cornerBg }}
+        >
+          <div>
+            <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#38BDF8]">
+              AWS
+            </span>
+            <div className="font-mono text-base font-extrabold leading-tight text-[#F8FAFC] tabular-nums">
+              {awsKn.toFixed(1)}
+              <span className="ml-0.5 text-[10px] font-bold text-[#38BDF8]">kn</span>
+            </div>
+          </div>
+          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">APP WIND</span>
+        </div>
+      </div>
+
+      {/* Center: Compass Rose Dial */}
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div
+          className="relative flex h-40 w-40 items-center justify-center rounded-full border sm:h-44 sm:w-44"
           style={{ backgroundColor: canvasBg, borderColor: ringStroke }}
         >
           <button
@@ -268,24 +319,10 @@ export function SailSteerRoseCard({
               strokeWidth="3"
             />
 
-            <text
-              x="62"
-              y="56"
-              fontSize="9"
-              fontWeight="700"
-              fill="#EF4444"
-              className="font-mono"
-            >
+            <text x="62" y="56" fontSize="9" fontWeight="700" fill="#EF4444" className="font-mono">
               {closeHauledZoom ? '20°P' : '30°'}
             </text>
-            <text
-              x="144"
-              y="56"
-              fontSize="9"
-              fontWeight="700"
-              fill="#22C55E"
-              className="font-mono"
-            >
+            <text x="144" y="56" fontSize="9" fontWeight="700" fill="#22C55E" className="font-mono">
               {closeHauledZoom ? '60°S' : '60°'}
             </text>
 
@@ -338,9 +375,7 @@ export function SailSteerRoseCard({
               fill={cogColor}
               className="font-mono tabular-nums"
             >
-              {leewayDeg >= 0
-                ? `+${Math.round(leewayDeg)}°`
-                : `${Math.round(leewayDeg)}°`}
+              {leewayDeg >= 0 ? `+${Math.round(leewayDeg)}°` : `${Math.round(leewayDeg)}°`}
             </text>
             <text
               x="110"
@@ -354,25 +389,10 @@ export function SailSteerRoseCard({
             </text>
           </svg>
         </div>
-
-        <div
-          className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/30 p-2 text-right"
-          style={{ backgroundColor: cornerBg }}
-        >
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#38BDF8]">
-            AWS
-          </span>
-          <div className="font-mono text-lg font-extrabold leading-none text-[#F8FAFC] tabular-nums">
-            {awsKn.toFixed(1)}
-            <span className="ml-0.5 text-[10px] font-bold text-[#38BDF8]">kn</span>
-          </div>
-          <div className="text-[9px] font-semibold uppercase text-[#94A3B8]">
-            APPARENT WIND SPEED
-          </div>
-        </div>
       </div>
 
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+      {/* Bottom Row: HDG & COG + Derived True Wind */}
+      <div className="mt-1 grid grid-cols-2 gap-1.5">
         <div
           className="flex items-center justify-between rounded-lg border border-[#F59E0B]/30 px-2 py-1"
           style={{ backgroundColor: cornerBg }}
@@ -385,9 +405,7 @@ export function SailSteerRoseCard({
               {pad3(hdgNum)}°
             </div>
           </div>
-          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">
-            HEADING
-          </span>
+          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">HEADING</span>
         </div>
 
         <div
@@ -402,9 +420,7 @@ export function SailSteerRoseCard({
               {pad3(cogNum)}°
             </div>
           </div>
-          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">
-            COURSE GND
-          </span>
+          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">COURSE GND</span>
         </div>
       </div>
 
@@ -434,60 +450,14 @@ export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
         role="img"
         aria-label="Wind angle dial"
       >
-        <circle
-          cx="90"
-          cy="90"
-          r="80"
-          fill="#090A0D"
-          stroke="#38BDF8"
-          strokeOpacity="0.65"
-          strokeWidth="3"
-        />
-        <circle
-          cx="90"
-          cy="90"
-          r="52"
-          fill="none"
-          stroke="#38BDF8"
-          strokeOpacity="0.25"
-          strokeDasharray="4 4"
-        />
-        <line
-          x1="90"
-          y1="6"
-          x2="90"
-          y2="174"
-          stroke="#38BDF8"
-          strokeOpacity="0.3"
-          strokeWidth="1.5"
-        />
-        <line
-          x1="6"
-          y1="90"
-          x2="174"
-          y2="90"
-          stroke="#38BDF8"
-          strokeOpacity="0.3"
-          strokeWidth="1.5"
-        />
-        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#F59E0B">
-          B
-        </text>
-        <text x="12" y="96" fontSize="15" fontWeight="800" fill="#EF4444">
-          P
-        </text>
-        <text x="157" y="96" fontSize="15" fontWeight="800" fill="#22C55E">
-          S
-        </text>
-        <line
-          x1="90"
-          y1="90"
-          x2={tipX}
-          y2={tipY}
-          stroke={pointerColor}
-          strokeWidth="4.5"
-          strokeLinecap="round"
-        />
+        <circle cx="90" cy="90" r="80" fill="#090A0D" stroke="#38BDF8" strokeOpacity="0.65" strokeWidth="3" />
+        <circle cx="90" cy="90" r="52" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="90" y1="6" x2="90" y2="174" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
+        <line x1="6" y1="90" x2="174" y2="90" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
+        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#F59E0B">B</text>
+        <text x="12" y="96" fontSize="15" fontWeight="800" fill="#EF4444">P</text>
+        <text x="157" y="96" fontSize="15" fontWeight="800" fill="#22C55E">S</text>
+        <line x1="90" y1="90" x2={tipX} y2={tipY} stroke={pointerColor} strokeWidth="4.5" strokeLinecap="round" />
         <circle cx={tipX} cy={tipY} r="6.5" fill={pointerColor} />
         <circle cx="90" cy="90" r="7" fill="#F59E0B" />
       </svg>
@@ -495,13 +465,7 @@ export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
   );
 }
 
-export function HeadingCogDial({
-  hdgDeg,
-  cogDeg,
-}: {
-  hdgDeg: number;
-  cogDeg: number;
-}) {
+export function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
   const hRad = ((hdgDeg - 90) * Math.PI) / 180;
   const cRad = ((cogDeg - 90) * Math.PI) / 180;
   const hX = 90 + Math.cos(hRad) * 74;
@@ -517,65 +481,14 @@ export function HeadingCogDial({
         role="img"
         aria-label="Heading and course over ground dial"
       >
-        <circle
-          cx="90"
-          cy="90"
-          r="80"
-          fill="#090A0D"
-          stroke="#F59E0B"
-          strokeOpacity="0.65"
-          strokeWidth="3"
-        />
-        <circle
-          cx="90"
-          cy="90"
-          r="52"
-          fill="none"
-          stroke="#38BDF8"
-          strokeOpacity="0.25"
-          strokeDasharray="4 4"
-        />
-        <line
-          x1="90"
-          y1="6"
-          x2="90"
-          y2="174"
-          stroke="#38BDF8"
-          strokeOpacity="0.25"
-          strokeDasharray="4 4"
-        />
-        <line
-          x1="6"
-          y1="90"
-          x2="174"
-          y2="90"
-          stroke="#38BDF8"
-          strokeOpacity="0.25"
-          strokeDasharray="4 4"
-        />
-        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#38BDF8">
-          N
-        </text>
-        <line
-          x1="90"
-          y1="90"
-          x2={hX}
-          y2={hY}
-          stroke="#F59E0B"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
+        <circle cx="90" cy="90" r="80" fill="#090A0D" stroke="#F59E0B" strokeOpacity="0.65" strokeWidth="3" />
+        <circle cx="90" cy="90" r="52" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="90" y1="6" x2="90" y2="174" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="6" y1="90" x2="174" y2="90" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#38BDF8">N</text>
+        <line x1="90" y1="90" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
         <circle cx={hX} cy={hY} r="6" fill="#F59E0B" />
-        <line
-          x1="90"
-          y1="90"
-          x2={cX}
-          y2={cY}
-          stroke="#22C55E"
-          strokeWidth="3.6"
-          strokeDasharray="6 3"
-          strokeLinecap="round"
-        />
+        <line x1="90" y1="90" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="3.6" strokeDasharray="6 3" strokeLinecap="round" />
         <circle cx={cX} cy={cY} r="6" fill="#22C55E" />
         <circle cx="90" cy="90" r="6.5" fill="#F8FAFC" />
       </svg>
@@ -639,24 +552,8 @@ export function BarometerGauge({
           role="img"
           aria-label={`Barometric pressure over the last 3 hours: ${series.join(', ')} hPa`}
         >
-          <line
-            x1="10"
-            y1="8"
-            x2="126"
-            y2="8"
-            stroke="#38BDF8"
-            strokeOpacity="0.16"
-            strokeDasharray="2 2"
-          />
-          <line
-            x1="10"
-            y1="34"
-            x2="126"
-            y2="34"
-            stroke="#38BDF8"
-            strokeOpacity="0.16"
-            strokeDasharray="2 2"
-          />
+          <line x1="10" y1="8" x2="126" y2="8" stroke="#38BDF8" strokeOpacity="0.16" strokeDasharray="2 2" />
+          <line x1="10" y1="34" x2="126" y2="34" stroke="#38BDF8" strokeOpacity="0.16" strokeDasharray="2 2" />
           <polyline
             fill="none"
             stroke={strokeColor}
