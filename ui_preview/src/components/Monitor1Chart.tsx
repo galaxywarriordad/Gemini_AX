@@ -117,6 +117,7 @@ export function Chart({
 }) {
   const [viewKind, setViewKind] = useState<'chart' | 'satellite'>('chart');
   const [satIndex, setSatIndex] = useState(0);
+  const [satError, setSatError] = useState(false);
   const [satDragStartX, setSatDragStartX] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
@@ -127,6 +128,7 @@ export function Chart({
   const activeSat = monitor1SatelliteImages[satIndex] ?? monitor1SatelliteImages[0];
 
   const rotateSat = (direction: -1 | 1) => {
+    setSatError(false);
     setSatIndex(
       (prev) => (prev + direction + monitor1SatelliteImages.length) % monitor1SatelliteImages.length
     );
@@ -174,7 +176,10 @@ export function Chart({
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
             }`}
-            onClick={() => setViewKind(viewKind === 'satellite' ? 'chart' : 'satellite')}
+            onClick={() => {
+              setSatError(false);
+              setViewKind(viewKind === 'satellite' ? 'chart' : 'satellite');
+            }}
           >
             {viewKind === 'satellite' ? 'Chart' : 'Sat'}
           </button>
@@ -264,11 +269,30 @@ export function Chart({
       >
         {viewKind === 'satellite' ? (
           <div className="relative h-full w-full overflow-hidden bg-[#05080D]">
-            <img
-              src={activeSat.src}
-              alt={`UK & Channel WMS satellite image — ${activeSat.label}`}
-              className={`h-full w-full object-cover transition-[filter,opacity] duration-200 ${satFilterClass}`}
-            />
+            {satError ? (
+              <div className="flex h-full flex-col items-center justify-center gap-1.5 p-2 text-center">
+                <span className="text-[10px] font-bold text-[#38BDF8]">
+                  {activeSat.label} ({activeSat.src})
+                </span>
+                <span className="text-[9px] text-[#94A3B8]">
+                  Satellite image not present in public/ bundle; returning to chart keeps zero broken tiles.
+                </span>
+                <button
+                  type="button"
+                  className="cursor-pointer rounded border border-[#38BDF8] bg-[#0B1926] px-2 py-0.5 text-[9px] font-bold text-[#38BDF8]"
+                  onClick={() => setViewKind('chart')}
+                >
+                  Back to Chart
+                </button>
+              </div>
+            ) : (
+              <img
+                src={activeSat.src}
+                alt={`UK & Channel WMS satellite image — ${activeSat.label}`}
+                onError={() => setSatError(true)}
+                className={`h-full w-full object-cover transition-[filter,opacity] duration-200 ${satFilterClass}`}
+              />
+            )}
             <div className="pointer-events-none absolute inset-x-1.5 bottom-1 flex items-center justify-between text-[8px] font-bold text-[#F8FAFC]">
               <span className="rounded bg-[#090A0D]/80 px-1.5 py-0.5 text-[#38BDF8]">
                 {activeSat.label} ({satIndex + 1}/{monitor1SatelliteImages.length})
