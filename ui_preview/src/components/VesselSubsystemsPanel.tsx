@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ApplianceHealthStrip } from '@/components/App_epaper';
 import {
   button,
   type TelemetryState,
@@ -8,16 +9,18 @@ export function VesselSubsystemsPanel({
   telemetry,
   staleFeed,
   wgs84DatumOk,
+  docked = false,
   onNotify,
 }: {
   telemetry: TelemetryState;
   staleFeed: boolean;
   wgs84DatumOk: boolean;
+  docked?: boolean;
   onNotify: (msg: string) => void;
 }) {
   const [roRunning, setRoRunning] = useState(false);
   const [freezerHold, setFreezerHold] = useState(false);
-  const [bilgeTest, setBilgeTest] = useState(false);
+  const [bilgeOverride, setBilgeOverride] = useState(false);
 
   const tp = telemetry?.trafficPower;
   const batteryPct = Number(tp?.batteryPct ?? telemetry?.batteryPct ?? 84);
@@ -28,13 +31,14 @@ export function VesselSubsystemsPanel({
   const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? 78);
   const roPct = Number(tp?.roPct ?? telemetry?.roPct ?? 82);
   const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? 'solar';
-  const bilgeDry = bilgeTest ? false : (tp?.bilgeDry ?? telemetry?.bilgeDry ?? true);
+  const baseBilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? true;
+  const bilgeDry = bilgeOverride ? false : baseBilgeDry;
 
   const lowBattery = batteryPct < 35 || batteryV < 12.4;
   const effectiveFreezerHold = freezerHold || roRunning;
 
   return (
-    <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-2.5 text-[#F59E0B] tabular-nums">
+    <div className="flex h-full flex-col justify-between gap-1.5 overflow-auto bg-[#090A0D] p-2.5 text-[#F59E0B] tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1.5">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-[#F8FAFC]">
@@ -55,7 +59,9 @@ export function VesselSubsystemsPanel({
         </span>
       </div>
 
-      <div className="my-1.5 grid min-h-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+      <ApplianceHealthStrip telemetry={telemetry} docked={docked} compact />
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="flex flex-col justify-between rounded-xl border border-[#38BDF8]/35 bg-[#0D0E12] p-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-[#38BDF8]">HOUSE BANK · 12V 280Ah</span>
@@ -105,9 +111,9 @@ export function VesselSubsystemsPanel({
               <span className="text-[#22C55E]">{Math.round(roPct)}%</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#94A3B8]">COMPRESSOR HOLD</span>
-              <span className={effectiveFreezerHold ? 'text-[#F59E0B]' : 'text-[#22C55E]'}>
-                {effectiveFreezerHold ? 'HELD (RO/LOCK)' : 'AUTO'}
+              <span className="text-[#94A3B8]">BILGE / COMP HOLD</span>
+              <span className={!bilgeDry ? 'text-[#EF4444]' : effectiveFreezerHold ? 'text-[#F59E0B]' : 'text-[#22C55E]'}>
+                {!bilgeDry ? 'WET' : 'DRY'} · {effectiveFreezerHold ? 'HELD' : 'AUTO'}
               </span>
             </div>
           </div>
@@ -145,15 +151,15 @@ export function VesselSubsystemsPanel({
 
             <button
               type="button"
-              aria-pressed={bilgeTest}
-              onClick={() => setBilgeTest(!bilgeTest)}
+              aria-pressed={bilgeOverride}
+              onClick={() => setBilgeOverride(!bilgeOverride)}
               className={`${button} min-h-7 cursor-pointer rounded-lg border px-2 text-[10px] font-bold ${
-                bilgeTest
+                bilgeOverride
                   ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
                   : 'border-white/15 bg-[#090A0D] text-[#94A3B8]'
               }`}
             >
-              {bilgeTest ? 'Bilge Sim ON' : 'Sim Bilge'}
+              {bilgeOverride ? 'Bilge Sim ON' : 'Sim Bilge'}
             </button>
           </div>
         </div>
