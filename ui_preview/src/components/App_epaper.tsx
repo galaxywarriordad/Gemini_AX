@@ -2,6 +2,19 @@ import { useState } from 'react';
 import { Icon } from '@/components/Icons';
 import type { TelemetryState } from '@/types/marineUi';
 
+const DEFAULT_BATTERY_V = 13.3;
+const DEFAULT_BATTERY_PCT = 84;
+const DEFAULT_NET_CURRENT_A = 6.8;
+const DEFAULT_CHARGE_SOURCE: TelemetryState['chargeSource'] = 'solar';
+const DEFAULT_FREEZER_TEMP_C = -18.0;
+const DEFAULT_TANK_PCT = 78;
+const DEFAULT_BILGE_DRY = true;
+const DEFAULT_HDG_DEG = 251;
+const DEFAULT_COG_DEG = 243;
+const DEFAULT_SOG_KN = 5.6;
+const DEFAULT_WIND_KN = 16.7;
+const DEFAULT_DEPTH_M = 12.9;
+
 export function ApplianceHealthStrip({
   telemetry,
   docked,
@@ -14,12 +27,15 @@ export function ApplianceHealthStrip({
   compact?: boolean;
 }) {
   const wifiBlocked = !docked;
-  const starlinkLabel = starlinkActive ? 'Starlink · Active' : 'Starlink 0 W · On-Demand';
+  const starlinkLabel = starlinkActive
+    ? 'Starlink · Active'
+    : 'Starlink 0 W · On-Demand';
   const commitLabel = docked ? 'NVMe/USB WAL Sync' : 'tmpfs · RO Charts';
 
   return (
     <div
       aria-label="BoatOS and BBN appliance health strip"
+      data-telemetry-source={telemetry ? 'TelemetryState' : 'fallback'}
       className={`flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 font-mono text-[9px] font-bold tabular-nums ${
         compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
       }`}
@@ -76,20 +92,33 @@ export function ExteriorEpaperSection({
   const [epaperOneBit, setEpaperOneBit] = useState(true);
   const [starlinkOnDemand, setStarlinkOnDemand] = useState(false);
 
+  const nav = telemetry?.nav;
+  const hydro = telemetry?.hydroWeather;
   const tp = telemetry?.trafficPower;
-  const batteryV = Number(tp?.batteryV ?? telemetry?.batteryV ?? 13.3);
-  const batteryPct = Number(tp?.batteryPct ?? telemetry?.batteryPct ?? 84);
-  const netCurrentA = Number(tp?.netCurrentA ?? telemetry?.netCurrentA ?? 6.8);
-  const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? 'solar';
-  const freezerTempC = Number(tp?.freezerTempC ?? telemetry?.freezerTempC ?? -18.0);
-  const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? 78);
-  const bilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? true;
 
-  const hdg3 = String(Math.round(telemetry?.hdgDeg ?? 251)).padStart(3, '0');
-  const cog3 = String(Math.round(telemetry?.cogDeg ?? 243)).padStart(3, '0');
-  const sogStr = Number(telemetry?.sogKn ?? 5.6).toFixed(1);
-  const windStr = Number(telemetry?.windKn ?? 16.7).toFixed(1);
-  const depthStr = Number(telemetry?.depthM ?? 12.9).toFixed(1);
+  const batteryV = Number(tp?.batteryV ?? telemetry?.batteryV ?? DEFAULT_BATTERY_V);
+  const batteryPct = Number(tp?.batteryPct ?? telemetry?.batteryPct ?? DEFAULT_BATTERY_PCT);
+  const netCurrentA = Number(tp?.netCurrentA ?? telemetry?.netCurrentA ?? DEFAULT_NET_CURRENT_A);
+  const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? DEFAULT_CHARGE_SOURCE;
+  const freezerTempC = Number(
+    tp?.freezerTempC ?? telemetry?.freezerTempC ?? DEFAULT_FREEZER_TEMP_C
+  );
+  const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? DEFAULT_TANK_PCT);
+  const bilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? DEFAULT_BILGE_DRY;
+
+  const hdg3 = String(
+    Math.round(Number(nav?.hdgDeg ?? telemetry?.hdgDeg ?? DEFAULT_HDG_DEG))
+  ).padStart(3, '0');
+  const cog3 = String(
+    Math.round(Number(nav?.cogDeg ?? telemetry?.cogDeg ?? DEFAULT_COG_DEG))
+  ).padStart(3, '0');
+  const sogStr = Number(nav?.sogKn ?? telemetry?.sogKn ?? DEFAULT_SOG_KN).toFixed(1);
+  const windStr = Number(
+    hydro?.windKn ?? telemetry?.windKn ?? DEFAULT_WIND_KN
+  ).toFixed(1);
+  const depthStr = Number(
+    nav?.depthM ?? telemetry?.depthM ?? DEFAULT_DEPTH_M
+  ).toFixed(1);
   const netStr = `${netCurrentA >= 0 ? '+' : ''}${netCurrentA.toFixed(1)}A`;
 
   return (
