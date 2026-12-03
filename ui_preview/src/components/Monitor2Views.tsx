@@ -9,6 +9,8 @@ import {
   type TelemetryState,
 } from '@/types/marineUi';
 
+type TransportControl = 'play' | 'pause' | 'stop';
+
 interface QueueTrackEntry {
   trackNumber: number;
   title: string;
@@ -52,6 +54,28 @@ const LEGEND_QUEUE: QueueTrackEntry[] = [
     pct: 0,
   },
 ];
+
+function TransportSvgIcon({ control }: { control: TransportControl }) {
+  if (control === 'play') {
+    return (
+      <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
+        <path d="M8 5.45v13.1c0 .78.86 1.26 1.53.85l10.29-6.55a1 1 0 0 0 0-1.7L9.53 4.6A1 1 0 0 0 8 5.45Z" />
+      </svg>
+    );
+  }
+  if (control === 'pause') {
+    return (
+      <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
+        <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
+      <path d="M6 6h12v12H6z" />
+    </svg>
+  );
+}
 
 export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
   const [rangeNm, setRangeNm] = useState<5 | 10 | 15>(5);
@@ -415,8 +439,15 @@ export function FlacNowPlayingPanel({
   onTogglePlay: () => void;
 }) {
   const [queueIdx, setQueueIdx] = useState(1);
+  const [transport, setTransport] = useState<TransportControl>(playing ? 'play' : 'pause');
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState(false);
+
+  const effectiveTransport: TransportControl = alertWake
+    ? 'pause'
+    : transport === 'play' && !playing
+    ? 'pause'
+    : transport;
 
   const activeEntry = LEGEND_QUEUE[queueIdx] ?? LEGEND_QUEUE[1];
   const prevEntry = queueIdx > 0 ? LEGEND_QUEUE[queueIdx - 1] : null;
@@ -439,8 +470,18 @@ export function FlacNowPlayingPanel({
     }
   };
 
+  const handleSelectControl = (ctrl: TransportControl) => {
+    if (alertWake) return;
+    setTransport(ctrl);
+    if (ctrl === 'play' && !playing) {
+      onTogglePlay();
+    } else if (ctrl !== 'play' && playing) {
+      onTogglePlay();
+    }
+  };
+
   return (
-    <div className="relative flex h-full flex-col justify-between overflow-hidden bg-[#11100e] p-3 text-[#f5f5f0] tabular-nums">
+    <div className="relative flex h-full flex-col justify-between overflow-hidden bg-[#11100e] p-2.5 text-[#f5f5f0] tabular-nums">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-1"
@@ -458,9 +499,9 @@ export function FlacNowPlayingPanel({
         </span>
       </div>
 
-      <div className="my-1.5 flex min-h-0 flex-1 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#1c1a17] p-3">
+      <div className="my-1 flex min-h-0 flex-1 items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-[#1c1a17] p-2.5">
         <div
-          className="flex h-full w-44 shrink-0 flex-col justify-between rounded-xl p-2.5"
+          className="flex h-full w-40 shrink-0 flex-col justify-between rounded-xl p-2.5"
           style={{
             background:
               'radial-gradient(circle at 80% 20%, rgba(244, 180, 26, 0.25), transparent 55%), radial-gradient(circle at 20% 85%, rgba(217, 56, 41, 0.22), transparent 55%), linear-gradient(145deg, #2b2419 0%, #14120e 100%)',
@@ -487,17 +528,17 @@ export function FlacNowPlayingPanel({
             <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
           )}
 
-          <div className="my-1">
-            <div className="truncate text-base font-bold text-[#f8fafc]">
+          <div className="my-0.5">
+            <div className="truncate text-sm font-bold text-[#f8fafc]">
               {activeEntry.trackNumber}. {activeEntry.title}
             </div>
-            <div className="truncate text-xs text-[#9e9b91]">
+            <div className="truncate text-[11px] text-[#9e9b91]">
               {activeEntry.artist} · {activeEntry.album} · {activeEntry.duration}
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[10px] text-[#b5b1a6]">
-              <span className="rounded bg-white/5 px-2 py-0.5">24-BIT</span>
-              <span className="rounded bg-white/5 px-2 py-0.5">96.0 kHz</span>
-              <span className="rounded bg-white/5 px-2 py-0.5">
+            <div className="mt-1 flex flex-wrap gap-1.5 font-mono text-[9px] text-[#b5b1a6]">
+              <span className="rounded bg-white/5 px-1.5 py-0.5">24-BIT</span>
+              <span className="rounded bg-white/5 px-1.5 py-0.5">96.0 kHz</span>
+              <span className="rounded bg-white/5 px-1.5 py-0.5">
                 {activeEntry.spec.split('·')[2]?.trim() ||
                   fallbackTrack?.spec.split('·')[2]?.trim() ||
                   '2,842 kbps'}
@@ -514,25 +555,26 @@ export function FlacNowPlayingPanel({
             <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
           )}
 
-          <div className="mt-2">
+          <div className="mt-1.5">
             <div className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
               <div
                 className="h-full rounded-full"
                 style={{
-                  width: `${activeEntry.pct}%`,
+                  width: `${effectiveTransport === 'stop' ? 0 : activeEntry.pct}%`,
                   background: 'linear-gradient(90deg, #1db954, #f4b41a)',
                 }}
               />
             </div>
-            <div className="flex justify-between font-mono text-[10px] text-[#9e9b91]">
-              <span>{activeEntry.elapsed}</span>
+            <div className="flex justify-between font-mono text-[9px] text-[#9e9b91]">
+              <span>{effectiveTransport === 'stop' ? '0:00' : activeEntry.elapsed}</span>
               <span>{activeEntry.duration}</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#1c1a17] px-3 py-1.5">
+      {/* Crisp 24x24 Play / Pause / Stop + Prev / Next / Shuffle / Repeat */}
+      <div className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-[#1c1a17] px-2.5 py-1.5">
         <button
           type="button"
           aria-label="Shuffle"
@@ -543,8 +585,8 @@ export function FlacNowPlayingPanel({
           }`}
         >
           <svg
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
@@ -560,30 +602,33 @@ export function FlacNowPlayingPanel({
           onClick={prevTrack}
           className="cursor-pointer rounded p-1.5 text-[#9e9b91] hover:text-[#f5f5f0]"
         >
-          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
             <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
           </svg>
         </button>
 
-        <button
-          type="button"
-          disabled={alertWake}
-          aria-label={playing ? 'Pause' : 'Play'}
-          onClick={onTogglePlay}
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#f4b41a] text-[#14120e] shadow-md disabled:cursor-not-allowed disabled:border disabled:border-[#EF4444] disabled:bg-[#240B0E] disabled:text-[#EF4444]"
-        >
-          {alertWake ? (
-            <Icon name="bell" className="h-4 w-4" />
-          ) : playing ? (
-            <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
-            </svg>
-          ) : (
-            <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-          )}
-        </button>
+        <div className="flex items-center gap-1.5" role="group" aria-label="Transport controls">
+          {(['play', 'pause', 'stop'] as const).map((ctrl) => {
+            const active = effectiveTransport === ctrl;
+            return (
+              <button
+                key={ctrl}
+                type="button"
+                disabled={alertWake}
+                aria-label={ctrl.charAt(0).toUpperCase() + ctrl.slice(1)}
+                aria-pressed={active}
+                onClick={() => handleSelectControl(ctrl)}
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:border-[#EF4444] disabled:bg-[#240B0E] disabled:text-[#EF4444] ${
+                  active
+                    ? 'border-[#f4b41a] bg-[#f4b41a] text-[#14120e]'
+                    : 'border-white/15 bg-[#151412] text-[#9e9b91] hover:border-[#f4b41a]/50 hover:text-[#f4b41a]'
+                }`}
+              >
+                {alertWake ? <Icon name="bell" className="h-4 w-4" /> : <TransportSvgIcon control={ctrl} />}
+              </button>
+            );
+          })}
+        </div>
 
         <button
           type="button"
@@ -591,7 +636,7 @@ export function FlacNowPlayingPanel({
           onClick={nextTrack}
           className="cursor-pointer rounded p-1.5 text-[#9e9b91] hover:text-[#f5f5f0]"
         >
-          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
             <path d="M16 6h2v12h-2zm-10 12 8.5-6L6 6z" />
           </svg>
         </button>
@@ -606,8 +651,8 @@ export function FlacNowPlayingPanel({
           }`}
         >
           <svg
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
@@ -621,12 +666,19 @@ export function FlacNowPlayingPanel({
         </button>
       </div>
 
-      <div className="mt-1 text-center text-[10px] font-semibold text-[#f4b41a]">
-        {alertWake
-          ? 'Priority alert · Playback suspended'
-          : playing
-          ? 'Playing · flac_ax'
-          : 'Paused · flac_ax'}
+      <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/10 pt-1 font-mono text-[9px] font-semibold">
+        <span className="text-[#f4b41a]">
+          {alertWake
+            ? 'Priority alert · Playback suspended'
+            : effectiveTransport === 'stop'
+            ? 'Stopped · flac_ax'
+            : effectiveTransport === 'pause'
+            ? 'Paused · flac_ax'
+            : 'Playing · flac_ax'}
+        </span>
+        <span className="truncate text-[#4ade80]">
+          ✓ DAC LOCKED · NORMAL PASSAGE · BACKUP AID · LISTEN-ONLY
+        </span>
       </div>
     </div>
   );
