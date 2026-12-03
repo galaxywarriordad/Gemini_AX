@@ -14,6 +14,7 @@ import {
   SwipeChartDeck,
 } from '@/components/Monitor2Views';
 import { OpenCpnProfileView } from '@/components/OpenCpnProfileView';
+import { SteeringAndRadioProfilesView } from '@/components/SteeringAndRadioProfiles';
 import { WeatherForecastPanel } from '@/components/WeatherForecastPanel';
 import {
   button,
@@ -120,6 +121,7 @@ function App() {
         '2A · Instruments',
         '2B · Weather / MSI',
         'OpenCPN Profile',
+        'Steering & Radio',
         'Now playing',
       ];
 
@@ -579,6 +581,12 @@ function App() {
                           navProfile={navProfile}
                           setNavProfile={setNavProfile}
                           safetyDepthNum={safetyDepthNum}
+                        />
+                      ) : second && secondary === 'Steering & Radio' && !docked ? (
+                        <SteeringAndRadioProfilesView
+                          staleFeed={staleFeed}
+                          wgs84DatumOk={navProfile.anchoringA}
+                          onNotify={notify}
                         />
                       ) : !second && !docked ? (
                         <Chart
