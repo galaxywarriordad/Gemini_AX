@@ -5,6 +5,18 @@ import {
   type TelemetryState,
 } from '@/types/marineUi';
 
+const DEFAULT_BATTERY_PCT = 84;
+const DEFAULT_BATTERY_V = 13.3;
+const DEFAULT_NET_CURRENT_A = 6.8;
+const DEFAULT_SOLAR_W = 145;
+const DEFAULT_FREEZER_TEMP_C = -18.0;
+const DEFAULT_TANK_PCT = 78;
+const DEFAULT_RO_PCT = 82;
+const DEFAULT_CHARGE_SOURCE: TelemetryState['chargeSource'] = 'solar';
+const DEFAULT_BILGE_DRY = true;
+const LOW_SOC_THRESHOLD_PCT = 35;
+const LOW_BATTERY_THRESHOLD_V = 12.4;
+
 export function VesselSubsystemsPanel({
   telemetry,
   staleFeed,
@@ -23,19 +35,24 @@ export function VesselSubsystemsPanel({
   const [bilgeOverride, setBilgeOverride] = useState(false);
 
   const tp = telemetry?.trafficPower;
-  const batteryPct = Number(tp?.batteryPct ?? telemetry?.batteryPct ?? 84);
-  const batteryV = Number(tp?.batteryV ?? telemetry?.batteryV ?? 13.3);
-  const netCurrentA = Number(tp?.netCurrentA ?? telemetry?.netCurrentA ?? 6.8);
-  const solarW = Number(tp?.solarW ?? telemetry?.solarW ?? 145);
-  const freezerTempC = Number(tp?.freezerTempC ?? telemetry?.freezerTempC ?? -18.0);
-  const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? 78);
-  const roPct = Number(tp?.roPct ?? telemetry?.roPct ?? 82);
-  const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? 'solar';
-  const baseBilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? true;
+  const batteryPct = Number(tp?.batteryPct ?? telemetry?.batteryPct ?? DEFAULT_BATTERY_PCT);
+  const batteryV = Number(tp?.batteryV ?? telemetry?.batteryV ?? DEFAULT_BATTERY_V);
+  const netCurrentA = Number(tp?.netCurrentA ?? telemetry?.netCurrentA ?? DEFAULT_NET_CURRENT_A);
+  const solarW = Number(tp?.solarW ?? telemetry?.solarW ?? DEFAULT_SOLAR_W);
+  const freezerTempC = Number(
+    tp?.freezerTempC ?? telemetry?.freezerTempC ?? DEFAULT_FREEZER_TEMP_C
+  );
+  const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? DEFAULT_TANK_PCT);
+  const roPct = Number(tp?.roPct ?? telemetry?.roPct ?? DEFAULT_RO_PCT);
+  const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? DEFAULT_CHARGE_SOURCE;
+  const baseBilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? DEFAULT_BILGE_DRY;
   const bilgeDry = bilgeOverride ? false : baseBilgeDry;
 
-  const lowBattery = batteryPct < 35 || batteryV < 12.4;
-  const effectiveFreezerHold = freezerHold || roRunning;
+  const lowBattery =
+    batteryPct < LOW_SOC_THRESHOLD_PCT || batteryV < LOW_BATTERY_THRESHOLD_V;
+  const roInhibitsFreezer = roRunning;
+  const effectiveFreezerHold = freezerHold || roInhibitsFreezer;
+  const netFormatted = `${netCurrentA >= 0 ? '+' : ''}${netCurrentA.toFixed(1)}A`;
 
   return (
     <div className="flex h-full flex-col justify-between gap-1.5 overflow-auto bg-[#090A0D] p-2.5 text-[#F59E0B] tabular-nums">
@@ -80,7 +97,7 @@ export function VesselSubsystemsPanel({
               />
             </div>
             <div className="mt-1 flex justify-between font-mono text-[10px] text-[#94A3B8]">
-              <span>NET {netCurrentA >= 0 ? `+${netCurrentA.toFixed(1)}` : netCurrentA.toFixed(1)}A</span>
+              <span>NET {netFormatted}</span>
               <span>SOLAR {Math.round(solarW)}W</span>
             </div>
           </div>
@@ -95,7 +112,9 @@ export function VesselSubsystemsPanel({
 
         <div className="flex flex-col justify-between rounded-xl border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[#F59E0B]">65L FREEZER · WATERMAKER</span>
+            <span className="text-[11px] font-bold text-[#F59E0B]">
+              65L FREEZER · 12V RO WATERMAKER
+            </span>
             <span className="font-mono text-xs font-extrabold text-[#F8FAFC]">
               {freezerTempC.toFixed(1)}°C
             </span>
@@ -111,9 +130,22 @@ export function VesselSubsystemsPanel({
               <span className="text-[#22C55E]">{Math.round(roPct)}%</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#94A3B8]">BILGE / COMP HOLD</span>
-              <span className={!bilgeDry ? 'text-[#EF4444]' : effectiveFreezerHold ? 'text-[#F59E0B]' : 'text-[#22C55E]'}>
-                {!bilgeDry ? 'WET' : 'DRY'} · {effectiveFreezerHold ? 'HELD' : 'AUTO'}
+              <span className="text-[#94A3B8]">BILGE / COMP INHIBIT</span>
+              <span
+                className={
+                  !bilgeDry
+                    ? 'text-[#EF4444]'
+                    : effectiveFreezerHold
+                    ? 'text-[#F59E0B]'
+                    : 'text-[#22C55E]'
+                }
+              >
+                {!bilgeDry ? 'WET' : 'DRY'} ·{' '}
+                {roInhibitsFreezer
+                  ? 'RO INHIBIT'
+                  : effectiveFreezerHold
+                  ? 'HELD'
+                  : 'ECO 45W'}
               </span>
             </div>
           </div>
@@ -125,7 +157,11 @@ export function VesselSubsystemsPanel({
               onClick={() => {
                 const next = !roRunning;
                 setRoRunning(next);
-                onNotify(next ? '12V RO active · Freezer hold engaged.' : '12V RO standby.');
+                onNotify(
+                  next
+                    ? '12V RO active · freezer_inhibit_during_ro engaged.'
+                    : '12V RO standby · freezer compressor hold released.'
+                );
               }}
               className={`${button} min-h-7 cursor-pointer rounded-lg border px-2 text-[10px] font-bold ${
                 roRunning
@@ -172,7 +208,7 @@ export function VesselSubsystemsPanel({
       >
         {staleFeed
           ? 'STALE WATCHDOG · SUBSYSTEM TELEMETRY DELAYED'
-          : 'SIGNAL K · SHUNT + MPPT + GE50 TELEMETRY · LISTEN-ONLY'}
+          : 'SIGNAL K · SHUNT + MPPT + 65L COLD + RO TELEMETRY · LISTEN-ONLY'}
       </div>
     </div>
   );
