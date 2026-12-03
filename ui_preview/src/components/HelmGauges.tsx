@@ -1,6 +1,182 @@
 import { useState } from 'react';
 import type { TelemetryState } from '@/types/marineUi';
 
+export type ShoalAlertLevel = 'NOMINAL' | 'CAUTION' | 'WARNING';
+
+export interface SetDriftLeewayResult {
+  waterN: number;
+  waterE: number;
+  groundN: number;
+  groundE: number;
+  driftN: number;
+  driftE: number;
+  driftKn: number;
+  setDeg: number;
+  leewayDeg: number;
+}
+
+export interface ShoalCouplingResult {
+  keelClearanceM: number;
+  driftTowardShoalKn: number;
+  closingShoalByTrack: boolean;
+  timeToTightenMin: number | null;
+  isTideUnverified: boolean;
+  alertLevel: ShoalAlertLevel;
+  reasons: string[];
+}
+
+function safeNum(val: unknown, fallback: number): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function normalize360(deg: number): number {
+  return ((deg % 360) + 360) % 360;
+}
+
+export function wrap180(deg: number): number {
+  const a = (((deg + 180) % 360) + 360) % 360 - 180;
+  return a === -180 ? 180 : a;
+}
+
+function toRad(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+
+function toDeg(rad: number): number {
+  return (rad * 180) / Math.PI;
+}
+
+export function computeSetDriftLeeway({
+  stw,
+  hdg,
+  sog,
+  cog,
+}: {
+  stw: number;
+  hdg: number;
+  sog: number;
+  cog: number;
+}): SetDriftLeewayResult {
+  const sTw = Math.max(0, safeNum(stw, 0));
+  const hDg = normalize360(safeNum(hdg, 0));
+  const sOg = Math.max(0, safeNum(sog, 0));
+  const cOg = normalize360(safeNum(cog, 0));
+
+  const waterN = sTw * Math.cos(toRad(hDg));
+  const waterE = sTw * Math.sin(toRad(hDg));
+  const groundN = sOg * Math.cos(toRad(cOg));
+  const groundE = sOg * Math.sin(toRad(cOg));
+
+  const driftN = groundN - waterN;
+  const driftE = groundE - waterE;
+  const driftKn = Math.hypot(driftN, driftE);
+  const setDeg = driftKn < 0.03 ? 0 : normalize360(toDeg(Math.atan2(driftE, driftN)));
+  const leewayDeg = wrap180(cOg - hDg);
+
+  return {
+    waterN,
+    waterE,
+    groundN,
+    groundE,
+    driftN,
+    driftE,
+    driftKn,
+    setDeg,
+    leewayDeg,
+  };
+}
+
+export function evaluateShoalCoupling({
+  depthM,
+  draftM,
+  bufferM,
+  safetyDepthM,
+  setDeg,
+  driftKn,
+  leewayDeg,
+  cog,
+  shoalContourBearingDeg = 165,
+  tideStatus = 'UnverifiedMissingData',
+}: {
+  depthM: number;
+  draftM: number;
+  bufferM: number;
+  safetyDepthM?: number;
+  setDeg: number;
+  driftKn: number;
+  leewayDeg: number;
+  cog: number;
+  shoalContourBearingDeg?: number;
+  tideStatus?: TelemetryState['tideStatus'];
+}): ShoalCouplingResult {
+  const depth = safeNum(depthM, 12.8);
+  const draft = safeNum(draftM, 2.0);
+  const buf = safeNum(bufferM, 0.8);
+  const safeDepth = safeNum(safetyDepthM, draft + buf);
+  const shoalBearing = normalize360(safeNum(shoalContourBearingDeg, 165));
+  const drift = Math.max(0, safeNum(driftKn, 0));
+  const set = normalize360(safeNum(setDeg, 0));
+  const leeway = safeNum(leewayDeg, 0);
+  const cOg = normalize360(safeNum(cog, 0));
+
+  const keelClearanceM = +(depth - (draft + buf)).toFixed(2);
+  const setToShoalAngleRad = toRad(wrap180(set - shoalBearing));
+  const driftTowardShoalKn = +(drift * Math.cos(setToShoalAngleRad)).toFixed(2);
+  const cogToShoalDiff = Math.abs(wrap180(cOg - shoalBearing));
+  const closingShoalByTrack = cogToShoalDiff < 55;
+
+  const shoalApproachRateMPerHr = Math.max(0, driftTowardShoalKn) * 0.514444 * 60 * 0.12;
+  const timeToTightenMin =
+    shoalApproachRateMPerHr > 0.05
+      ? Math.max(1, Math.round((Math.max(0.1, keelClearanceM) / shoalApproachRateMPerHr) * 60))
+      : null;
+
+  const isTideUnverified = tideStatus !== 'Verified';
+  const isTightClearance = keelClearanceM < 1.5 || depth < safeDepth + 2.0;
+  const isSetTowardShoal =
+    driftTowardShoalKn > 0.25 || (closingShoalByTrack && Math.abs(leeway) > 4);
+
+  let alertLevel: ShoalAlertLevel = 'NOMINAL';
+  const reasons: string[] = [];
+
+  if (keelClearanceM <= 0.35 || (isTightClearance && isSetTowardShoal)) {
+    alertLevel = 'WARNING';
+  } else if (
+    isTightClearance ||
+    (isTideUnverified && drift > 0.4) ||
+    (driftTowardShoalKn > 0.45 && depth < safeDepth + 4.0)
+  ) {
+    alertLevel = 'CAUTION';
+  }
+
+  if (keelClearanceM < 1.5) {
+    reasons.push(`Keel ${keelClearanceM.toFixed(2)}m (<1.50m)`);
+  }
+  if (depth < safeDepth + 2.0) {
+    reasons.push(`Depth ${depth.toFixed(1)}m near safe ${safeDepth.toFixed(1)}m`);
+  }
+  if (driftTowardShoalKn > 0.25) {
+    reasons.push(`Set ${driftTowardShoalKn.toFixed(1)}kn toward shoal ${Math.round(shoalBearing)}°T`);
+  }
+  if (closingShoalByTrack && Math.abs(leeway) > 4) {
+    reasons.push(`Leeway ${leeway >= 0 ? '+' : ''}${leeway.toFixed(0)}° toward shoal`);
+  }
+  if (isTideUnverified) {
+    reasons.push(`Tide: ${tideStatus}`);
+  }
+
+  return {
+    keelClearanceM,
+    driftTowardShoalKn,
+    closingShoalByTrack,
+    timeToTightenMin,
+    isTideUnverified,
+    alertLevel,
+    reasons,
+  };
+}
+
 export function DepthGaugeCard({
   depthM,
   safetyDepthM,
@@ -8,11 +184,13 @@ export function DepthGaugeCard({
   depthM: number;
   safetyDepthM: number;
 }) {
-  const clearanceM = +(depthM - safetyDepthM).toFixed(1);
+  const dM = safeNum(depthM, 12.8);
+  const sM = safeNum(safetyDepthM, 2.8);
+  const clearanceM = +(dM - sM).toFixed(1);
   const shoalRisk = clearanceM < 1.5;
-  const maxDepthScale = Math.max(20, Math.ceil(depthM * 1.15));
-  const depthPct = Math.min(100, Math.max(4, (depthM / maxDepthScale) * 100));
-  const safePct = Math.min(95, Math.max(4, (safetyDepthM / maxDepthScale) * 100));
+  const maxDepthScale = Math.max(20, Math.ceil(dM * 1.15));
+  const depthPct = Math.min(100, Math.max(4, (dM / maxDepthScale) * 100));
+  const safePct = Math.min(95, Math.max(4, (sM / maxDepthScale) * 100));
 
   return (
     <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
@@ -28,10 +206,10 @@ export function DepthGaugeCard({
             shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'
           }`}
         >
-          {depthM.toFixed(1)} <span className="text-[11px] text-[#38BDF8]">m</span>
+          {dM.toFixed(1)} <span className="text-[11px] text-[#38BDF8]">m</span>
         </span>
         <span className="font-mono text-[11px] font-semibold text-[#F59E0B] tabular-nums">
-          Safe {safetyDepthM.toFixed(1)}m
+          Safe {sM.toFixed(1)}m
         </span>
       </div>
       <div>
@@ -43,14 +221,14 @@ export function DepthGaugeCard({
             style={{ width: `${depthPct}%` }}
           />
           <div
-            title={`Safety contour ${safetyDepthM.toFixed(1)}m`}
+            title={`Safety contour ${sM.toFixed(1)}m`}
             className="absolute inset-y-0 w-0.5 bg-[#F59E0B]"
             style={{ left: `${safePct}%` }}
           />
         </div>
         <div className="mt-1 flex justify-between font-mono text-[10px] font-semibold text-[#38BDF8] tabular-nums">
           <span>0m</span>
-          <span className="text-[#F59E0B]">| Safe {safetyDepthM.toFixed(1)}m</span>
+          <span className="text-[#F59E0B]">| Safe {sM.toFixed(1)}m</span>
           <span>{maxDepthScale}m</span>
         </div>
       </div>
@@ -59,10 +237,12 @@ export function DepthGaugeCard({
 }
 
 export function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
-  const maxSpeedScale = Math.max(12, Math.ceil(Math.max(stwKn, sogKn) * 1.25));
-  const stwPct = Math.min(100, Math.max(5, (stwKn / maxSpeedScale) * 100));
-  const sogPct = Math.min(100, Math.max(5, (sogKn / maxSpeedScale) * 100));
-  const deltaKn = +(sogKn - stwKn).toFixed(1);
+  const sTw = safeNum(stwKn, 5.4);
+  const sOg = safeNum(sogKn, 5.5);
+  const maxSpeedScale = Math.max(12, Math.ceil(Math.max(sTw, sOg) * 1.25));
+  const stwPct = Math.min(100, Math.max(5, (sTw / maxSpeedScale) * 100));
+  const sogPct = Math.min(100, Math.max(5, (sOg / maxSpeedScale) * 100));
+  const deltaKn = +(sOg - sTw).toFixed(1);
 
   return (
     <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
@@ -82,7 +262,7 @@ export function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number 
           <div className="flex justify-between font-semibold">
             <span className="text-[#38BDF8]">STW</span>
             <span className="font-mono text-xs font-bold text-[#F8FAFC] tabular-nums">
-              {stwKn.toFixed(1)} kn
+              {sTw.toFixed(1)} kn
             </span>
           </div>
           <div className="mt-0.5 h-2 overflow-hidden rounded bg-[#070B10]">
@@ -97,7 +277,7 @@ export function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number 
           <div className="flex justify-between font-semibold">
             <span className="text-[#22C55E]">SOG</span>
             <span className="font-mono text-xs font-bold text-[#F8FAFC] tabular-nums">
-              {sogKn.toFixed(1)} kn
+              {sOg.toFixed(1)} kn
             </span>
           </div>
           <div className="mt-0.5 h-2 overflow-hidden rounded bg-[#070B10]">
@@ -112,40 +292,87 @@ export function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number 
   );
 }
 
-export function AttitudeGnssSummaryCard({ telemetry }: { telemetry: TelemetryState }) {
+export function AttitudeGnssSummaryCard({
+  telemetry,
+  shoalCoupling,
+}: {
+  telemetry: TelemetryState;
+  shoalCoupling?: ShoalCouplingResult;
+}) {
+  const nav = telemetry?.nav;
   const tp = telemetry?.trafficPower;
-  const netCurrentA = Number(tp?.netCurrentA ?? telemetry?.netCurrentA ?? 6.8);
+
+  const hdg = safeNum(nav?.hdgDeg ?? telemetry?.hdgDeg, 252);
+  const cog = safeNum(nav?.cogDeg ?? telemetry?.cogDeg, 242);
+  const stw = safeNum(nav?.stwKn ?? telemetry?.stwKn, 5.4);
+  const sog = safeNum(nav?.sogKn ?? telemetry?.sogKn, 5.5);
+  const depthM = safeNum(nav?.depthM ?? telemetry?.depthM, 12.8);
+  const rollDeg = safeNum(nav?.rollDeg ?? telemetry?.rollDeg, -4.5);
+  const pitchDeg = safeNum(nav?.pitchDeg ?? telemetry?.pitchDeg, 1.8);
+  const rotDegPerMin = safeNum(nav?.rotDegPerMin ?? telemetry?.rotDegPerMin, 2.0);
+  const fixAgeMs = safeNum(nav?.fixAgeMs ?? telemetry?.fixAgeMs, 850);
+  const hdop = safeNum(nav?.hdop ?? telemetry?.hdop, 0.9);
+  const wgs84DatumOk = Boolean(nav?.wgs84DatumOk ?? telemetry?.wgs84DatumOk ?? true);
+  const tideStatus = nav?.tideStatus ?? telemetry?.tideStatus ?? 'UnverifiedMissingData';
+
+  const vec = computeSetDriftLeeway({ stw, hdg, sog, cog });
+  const shoal =
+    shoalCoupling ??
+    evaluateShoalCoupling({
+      depthM,
+      draftM: 2.0,
+      bufferM: 0.8,
+      setDeg: vec.setDeg,
+      driftKn: vec.driftKn,
+      leewayDeg: vec.leewayDeg,
+      cog,
+      tideStatus,
+    });
+
+  const netCurrentA = safeNum(tp?.netCurrentA ?? telemetry?.netCurrentA, 6.8);
   const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? 'solar';
-  const freezerTempC = Number(tp?.freezerTempC ?? telemetry?.freezerTempC ?? -18.0);
-  const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? 78);
-  const bilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? true;
+  const freezerTempC = safeNum(tp?.freezerTempC ?? telemetry?.freezerTempC, -18.0);
+  const tankPct = safeNum(tp?.tankPct ?? telemetry?.tankPct, 78);
+  const bilgeDry = Boolean(tp?.bilgeDry ?? telemetry?.bilgeDry ?? true);
 
   return (
     <div className="flex flex-1 flex-col justify-between rounded-lg border border-[#38BDF8]/30 bg-[#0D0E12] p-2 font-mono text-[10px] tabular-nums">
       <div className="flex items-center justify-between font-sans text-[10px] font-bold text-[#38BDF8]">
-        <span>ATTITUDE · GNSS · WAYPOINT</span>
-        <span className={telemetry.wgs84DatumOk ? 'text-[#22C55E]' : 'text-[#EF4444]'}>
-          WGS84 {telemetry.wgs84DatumOk ? 'OK' : 'FAIL'}
+        <span>SET/DRIFT · ATTITUDE · GNSS</span>
+        <span className={wgs84DatumOk ? 'text-[#22C55E]' : 'text-[#EF4444]'}>
+          WGS84 {wgs84DatumOk ? 'OK' : 'FAIL'}
         </span>
       </div>
+
       <div className="mt-1 space-y-0.5 text-[#F8FAFC]">
         <div className="flex justify-between">
-          <span className="text-[#94A3B8]">ROLL / PITCH / ROT</span>
-          <span>
-            {telemetry.rollDeg.toFixed(1)}° / {telemetry.pitchDeg.toFixed(1)}° /{' '}
-            {telemetry.rotDegPerMin.toFixed(1)}°/m
+          <span className="text-[#94A3B8]">SET / DRIFT / LW</span>
+          <span className="text-[#F59E0B]">
+            {String(Math.round(vec.setDeg)).padStart(3, '0')}° · {vec.driftKn.toFixed(1)}k ·{' '}
+            {vec.leewayDeg >= 0 ? '+' : ''}
+            {vec.leewayDeg.toFixed(0)}°
           </span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[#94A3B8]">FIX AGE / HDOP</span>
-          <span>
-            {telemetry.fixAgeMs}ms · HDOP {telemetry.hdop.toFixed(1)}
+          <span className="text-[#94A3B8]">SHOAL SET / CLR</span>
+          <span
+            className={
+              shoal.alertLevel === 'WARNING'
+                ? 'text-[#EF4444]'
+                : shoal.alertLevel === 'CAUTION'
+                ? 'text-[#F59E0B]'
+                : 'text-[#22C55E]'
+            }
+          >
+            {shoal.driftTowardShoalKn >= 0 ? '+' : ''}
+            {shoal.driftTowardShoalKn.toFixed(1)}k · CLR {shoal.keelClearanceM.toFixed(1)}m
           </span>
         </div>
         <div className="flex justify-between">
-          <span className="text-[#94A3B8]">WP / TTW / ETA</span>
-          <span className="text-[#38BDF8]">
-            {telemetry.wpLabel} · {telemetry.ttwMin}m · {telemetry.etaUtc}
+          <span className="text-[#94A3B8]">R / P / ROT · FIX</span>
+          <span>
+            {rollDeg.toFixed(1)}°/{pitchDeg.toFixed(1)}°/{rotDegPerMin.toFixed(0)}°m · {fixAgeMs}ms (H
+            {hdop.toFixed(1)})
           </span>
         </div>
         <div className="flex justify-between border-t border-white/10 pt-0.5">
@@ -164,41 +391,77 @@ export function AttitudeGnssSummaryCard({ telemetry }: { telemetry: TelemetrySta
 export function SailSteerRoseCard({
   telemetry,
   lightCanvas = false,
+  shoalContourBearingDeg = 165,
+  shoalCoupling,
 }: {
   telemetry: TelemetryState;
   lightCanvas?: boolean;
+  shoalContourBearingDeg?: number;
+  shoalCoupling?: ShoalCouplingResult;
 }) {
   const [closeHauledZoom, setCloseHauledZoom] = useState(false);
 
-  const hdgNum = ((Math.round(telemetry.hdgDeg) % 360) + 360) % 360;
-  const cogNum = ((Math.round(telemetry.cogDeg) % 360) + 360) % 360;
+  const nav = telemetry?.nav;
+  const hydro = telemetry?.hydroWeather;
 
-  let leewayDeg = cogNum - hdgNum;
-  if (leewayDeg > 180) leewayDeg -= 360;
-  if (leewayDeg < -180) leewayDeg += 360;
+  const hdgNum = normalize360(Math.round(safeNum(nav?.hdgDeg ?? telemetry?.hdgDeg, 252)));
+  const cogNum = normalize360(Math.round(safeNum(nav?.cogDeg ?? telemetry?.cogDeg, 242)));
+  const stwKn = safeNum(nav?.stwKn ?? telemetry?.stwKn, 5.4);
+  const sogKn = safeNum(nav?.sogKn ?? telemetry?.sogKn, 5.5);
+  const depthM = safeNum(nav?.depthM ?? telemetry?.depthM, 12.8);
+  const tideStatus = nav?.tideStatus ?? telemetry?.tideStatus ?? 'UnverifiedMissingData';
 
-  const awaSigned = telemetry.windAngleDeg;
+  const vec = computeSetDriftLeeway({ stw: stwKn, hdg: hdgNum, sog: sogKn, cog: cogNum });
+  const shoal =
+    shoalCoupling ??
+    evaluateShoalCoupling({
+      depthM,
+      draftM: 2.0,
+      bufferM: 0.8,
+      setDeg: vec.setDeg,
+      driftKn: vec.driftKn,
+      leewayDeg: vec.leewayDeg,
+      cog: cogNum,
+      shoalContourBearingDeg,
+      tideStatus,
+    });
+
+  const leewayDeg = vec.leewayDeg;
+  const awaSigned = safeNum(hydro?.windAngleDeg ?? telemetry?.windAngleDeg, -35);
   const isPortWind = awaSigned < 0;
   const awaAbs = Math.min(180, Math.round(Math.abs(awaSigned)));
-  const awsKn = telemetry.windKn;
+  const awsKn = safeNum(hydro?.windKn ?? telemetry?.windKn, 16.0);
 
-  const awaRad = (awaSigned * Math.PI) / 180;
-  const twx =
-    awsKn * Math.sin(awaRad) - telemetry.sogKn * Math.sin((leewayDeg * Math.PI) / 180);
-  const twy =
-    awsKn * Math.cos(awaRad) - telemetry.sogKn * Math.cos((leewayDeg * Math.PI) / 180);
+  const awaRad = toRad(awaSigned);
+  const twx = awsKn * Math.sin(awaRad) - sogKn * Math.sin(toRad(leewayDeg));
+  const twy = awsKn * Math.cos(awaRad) - sogKn * Math.cos(toRad(leewayDeg));
   const twsKn = Math.max(0, +Math.hypot(twx, twy).toFixed(1));
-  const twaSigned = (Math.atan2(twx, twy) * 180) / Math.PI;
+  const twaSigned = toDeg(Math.atan2(twx, twy));
   const twaAbs = Math.min(180, Math.round(Math.abs(twaSigned)));
   const twaSide = twaSigned < 0 ? 'P' : 'S';
 
   const windColor = isPortWind ? '#EF4444' : '#22C55E';
   const hdgColor = lightCanvas ? '#0F172A' : '#F8FAFC';
   const cogColor = '#38BDF8';
+  const setColor = '#F59E0B';
   const canvasBg = lightCanvas ? '#FFFFFF' : '#05080D';
   const cardBg = lightCanvas ? '#FFFFFF' : '#090A0D';
   const cornerBg = lightCanvas ? '#F8FAFC' : '#0D0E12';
   const ringStroke = lightCanvas ? '#0F172A' : '#334155';
+
+  const shoalBearing = normalize360(safeNum(shoalContourBearingDeg, 165));
+  const shoalSectorFill =
+    shoal.alertLevel === 'WARNING'
+      ? 'rgba(239, 68, 68, 0.24)'
+      : shoal.alertLevel === 'CAUTION'
+      ? 'rgba(245, 158, 11, 0.20)'
+      : 'rgba(56, 189, 248, 0.14)';
+  const shoalSectorStroke =
+    shoal.alertLevel === 'WARNING'
+      ? '#EF4444'
+      : shoal.alertLevel === 'CAUTION'
+      ? '#F59E0B'
+      : '#38BDF8';
 
   const mapAngleToDeg = (relDeg: number) => {
     if (!closeHauledZoom) return relDeg;
@@ -209,9 +472,11 @@ export function SailSteerRoseCard({
   const hdgTipDeg = mapAngleToDeg(0);
   const cogTipDeg = mapAngleToDeg(leewayDeg);
   const windTipDeg = mapAngleToDeg(awaSigned);
+  const setRelDeg = wrap180(vec.setDeg - hdgNum);
+  const setTipDeg = mapAngleToDeg(setRelDeg);
 
   const toPt = (degFromTop: number, r: number) => {
-    const rad = ((degFromTop - 90) * Math.PI) / 180;
+    const rad = toRad(degFromTop - 90);
     return {
       x: 110 + Math.cos(rad) * r,
       y: 110 + Math.sin(rad) * r,
@@ -222,6 +487,22 @@ export function SailSteerRoseCard({
   const cogTip = toPt(cogTipDeg, 68);
   const windOuter = toPt(windTipDeg, 90);
   const windInner = toPt(windTipDeg, 54);
+  const driftRadius = Math.min(58, Math.max(14, vec.driftKn * 18));
+  const setTip = toPt(setTipDeg, driftRadius);
+
+  const shoalRelStart = mapAngleToDeg(wrap180(shoalBearing - hdgNum - 22));
+  const shoalRelEnd = mapAngleToDeg(wrap180(shoalBearing - hdgNum + 22));
+  const pShoalStart = toPt(shoalRelStart, 88);
+  const pShoalEnd = toPt(shoalRelEnd, 88);
+  const pShoalInnerEnd = toPt(shoalRelEnd, 42);
+  const pShoalInnerStart = toPt(shoalRelStart, 42);
+  const shoalPathD = [
+    `M ${pShoalStart.x} ${pShoalStart.y}`,
+    `A 88 88 0 0 1 ${pShoalEnd.x} ${pShoalEnd.y}`,
+    `L ${pShoalInnerEnd.x} ${pShoalInnerEnd.y}`,
+    `A 42 42 0 0 0 ${pShoalInnerStart.x} ${pShoalInnerStart.y}`,
+    'Z',
+  ].join(' ');
 
   const pad3 = (n: number) => String(n).padStart(3, '0');
 
@@ -298,7 +579,7 @@ export function SailSteerRoseCard({
             viewBox="0 0 220 220"
             className="h-full w-full"
             role="img"
-            aria-label="Unified SailSteer compass rose showing Heading, COG, Leeway, and Wind"
+            aria-label="Unified SailSteer compass rose showing Heading, COG, Set vector, Leeway, and Shoal contour"
           >
             <circle
               cx="110"
@@ -316,6 +597,13 @@ export function SailSteerRoseCard({
               stroke="#38BDF8"
               strokeOpacity="0.22"
               strokeDasharray="3 4"
+            />
+            <path
+              d={shoalPathD}
+              fill={shoalSectorFill}
+              stroke={shoalSectorStroke}
+              strokeWidth="1.2"
+              strokeDasharray="3 2"
             />
             <path
               d="M 110 20 A 90 90 0 0 0 110 200"
@@ -360,6 +648,21 @@ export function SailSteerRoseCard({
               strokeLinecap="round"
             />
             <circle cx={cogTip.x} cy={cogTip.y} r="4" fill={cogColor} />
+
+            {vec.driftKn >= 0.05 && (
+              <>
+                <line
+                  x1="110"
+                  y1="110"
+                  x2={setTip.x}
+                  y2={setTip.y}
+                  stroke={setColor}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+                <circle cx={setTip.x} cy={setTip.y} r="3.5" fill={setColor} />
+              </>
+            )}
 
             <line
               x1={windOuter.x}
@@ -437,8 +740,8 @@ export function SailSteerRoseCard({
       </div>
 
       <div className="mt-1 flex items-center justify-between border-t border-[#38BDF8]/20 pt-1 font-mono text-[9px] font-semibold tabular-nums">
-        <span className="text-[#38BDF8]">
-          APP: AWA {pad3(awaAbs)}° {isPortWind ? 'P' : 'S'} · AWS {awsKn.toFixed(1)}kn
+        <span className="text-[#F59E0B]">
+          SET {pad3(Math.round(vec.setDeg))}° · DRIFT {vec.driftKn.toFixed(1)}kn
         </span>
         <span className="text-[#22C55E]">
           TRUE: TWA {pad3(twaAbs)}° {twaSide} · TWS {twsKn.toFixed(1)}kn
@@ -449,7 +752,7 @@ export function SailSteerRoseCard({
 }
 
 export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  const rad = toRad(angleDeg - 90);
   const tipX = 90 + Math.cos(rad) * 74;
   const tipY = 90 + Math.sin(rad) * 74;
   const pointerColor = angleDeg < 0 ? '#EF4444' : '#22C55E';
@@ -524,8 +827,8 @@ export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
 }
 
 export function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
-  const hRad = ((hdgDeg - 90) * Math.PI) / 180;
-  const cRad = ((cogDeg - 90) * Math.PI) / 180;
+  const hRad = toRad(hdgDeg - 90);
+  const cRad = toRad(cogDeg - 90);
   const hX = 90 + Math.cos(hRad) * 74;
   const hY = 90 + Math.sin(hRad) * 74;
   const cX = 90 + Math.cos(cRad) * 65;
