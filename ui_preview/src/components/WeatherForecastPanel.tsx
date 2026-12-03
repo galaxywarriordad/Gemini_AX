@@ -29,6 +29,7 @@ export function WeatherForecastPanel({
   onNotify: (msg: string) => void;
 }) {
   const [paneMode, setPaneMode] = useState<'forecast' | 'satellite'>('forecast');
+  const [weatherTransport, setWeatherTransport] = useState<'mock' | 'live'>('mock');
   const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
   const [satIdx, setSatIdx] = useState(0);
   const [source, setSource] = useState<'Open-Meteo' | 'Met Office' | 'EUMETSAT'>('Met Office');
@@ -36,7 +37,7 @@ export function WeatherForecastPanel({
   const [selectedSlotIdx, setSelectedSlotIdx] = useState(0);
   const [fetching, setFetching] = useState(false);
   const [fetchNote, setFetchNote] = useState(
-    'Proxy ready (/api/weather) · Sensor GPS Solent 50.74°N, 1.38°W'
+    'Mock mode active · Key stays in proxy server .env (never in GitHub)'
   );
 
   const slots = slotsBySource[source];
@@ -44,6 +45,7 @@ export function WeatherForecastPanel({
   const activeSlotMeta = MET_OFFICE_WEATHER[activeSlot.weatherLabel];
   const activeSat = satFrames[satIdx] ?? satFrames[0];
   const activeSatMeta = MET_OFFICE_WEATHER[activeSat.weatherLabel];
+  const effectiveStale = staleFeed || !telemetry.hydroWeather.msiHealth.valid;
 
   const handleWeatherPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
@@ -82,7 +84,20 @@ export function WeatherForecastPanel({
     return 'Cloudy';
   };
 
+  const applyMockForecast = () => {
+    setSlotsBySource(initialForecastSlots);
+    setSelectedSlotIdx(0);
+    const h3 = telemetry.baroHistory3h.length >= 2 ? telemetry.baroHistory3h : [1017, 1017, 1016, 1016];
+    onUpdateBaro(h3[h3.length - 1], h3, telemetry.baroTrend);
+    setFetchNote('Mock mode active · Local preset data (no network call)');
+    onNotify('Switched weather panel to Mock mode.');
+  };
+
   const syncProxyWeather = async (lane: 'routine' | 'hazard' | 'ai' = 'routine') => {
+    if (weatherTransport === 'mock') {
+      applyMockForecast();
+      return;
+    }
     setFetching(true);
     const sensorLat = 50.74;
     const sensorLon = -1.38;
@@ -94,8 +109,8 @@ export function WeatherForecastPanel({
 
       if (!res.ok || !data || !Array.isArray(data.hourly) || data.hourly.length === 0) {
         const msg = data?.error || data?.gateNote || `Proxy status ${res.status}`;
-        setFetchNote(`Kept cached forecast (${msg})`);
-        onNotify(`Weather proxy fallback: ${msg}`);
+        setFetchNote(`Kept cached/mock forecast (${msg})`);
+        onNotify(`Live /api/weather fallback: ${msg}`);
         return;
       }
 
@@ -146,14 +161,14 @@ export function WeatherForecastPanel({
       setSelectedSlotIdx(0);
       const qRem = data?.quota?.remaining;
       setFetchNote(
-        `${data.cached ? 'Cached' : 'Live'} proxy · ${data.stale ? 'STALE ' : ''}${
-          typeof qRem === 'number' ? `Quota rem: ${qRem}` : 'BPF + Marine'
-        }`
+        `Live /api/weather (${data.cached ? 'Cached' : 'Fresh'})${
+          data.stale ? ' · STALE' : ''
+        }${typeof qRem === 'number' ? ` · Quota rem: ${qRem}` : ''}`
       );
-      onNotify(`Weather updated via /api/weather (${lane} lane).`);
+      onNotify(`Weather updated via live /api/weather (${lane} lane).`);
     } catch {
-      setFetchNote('Proxy unreachable · Preserved last-known forecast data');
-      onNotify('Weather sync offline · Preserved existing forecast data.');
+      setFetchNote('Live /api/weather unreachable · Preserved existing forecast');
+      onNotify('Live /api/weather offline · Preserved existing forecast.');
     } finally {
       setFetching(false);
     }
@@ -166,7 +181,7 @@ export function WeatherForecastPanel({
       className="flex h-full select-none flex-col justify-between overflow-y-auto bg-[#090A0D] p-2.5 text-[#F59E0B]"
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1.5">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             aria-pressed={paneMode === 'forecast'}
@@ -185,8 +200,46 @@ export function WeatherForecastPanel({
                 : 'border-[#38BDF8]/40 bg-[#090A0D] text-[#38BDF8]'
             }`}
           >
-            2/2 · Satellite Forecast (Swipe)
+            2/2 · Sat (Swipe)
           </button>
+
+          {/* Mock / Live /api/weather toggle */}
+          <div
+            role="group"
+            aria-label="Weather feed mode"
+            className="ml-1 flex rounded-lg border border-[#F59E0B]/40 bg-[#0D0E12] p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={weatherTransport === 'mock'}
+              onClick={() => {
+                setWeatherTransport('mock');
+                applyMockForecast();
+              }}
+              className={`cursor-pointer rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                weatherTransport === 'mock'
+                  ? 'bg-[#F59E0B] text-[#090A0D]'
+                  : 'text-[#F59E0B]'
+              }`}
+            >
+              Mock
+            </button>
+            <button
+              type="button"
+              aria-pressed={weatherTransport === 'live'}
+              onClick={() => {
+                setWeatherTransport('live');
+                setFetchNote('Live mode selected · Calls /api/weather (key in server env)');
+              }}
+              className={`cursor-pointer rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                weatherTransport === 'live'
+                  ? 'bg-[#22C55E] text-[#090A0D]'
+                  : 'text-[#22C55E]'
+              }`}
+            >
+              Live
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -197,7 +250,11 @@ export function WeatherForecastPanel({
               onClick={() => syncProxyWeather('routine')}
               className="min-h-7 cursor-pointer rounded-lg border border-[#22C55E] bg-[#09150E] px-2 text-[10px] font-bold text-[#22C55E] disabled:opacity-50"
             >
-              {fetching ? 'Fetching…' : 'Sync /api/weather'}
+              {fetching
+                ? 'Fetching…'
+                : weatherTransport === 'live'
+                ? 'Fetch /api/weather'
+                : 'Reset Mock'}
             </button>
           ) : (
             <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
@@ -451,10 +508,10 @@ export function WeatherForecastPanel({
 
       <div
         className={`mt-1 border-t border-[#F59E0B]/30 pt-0.5 text-center text-[10px] font-bold ${
-          staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
+          effectiveStale ? 'text-[#EF4444]' : 'text-[#22C55E]'
         }`}
       >
-        {telemetryStatus}
+        {telemetryStatus} · {weatherTransport.toUpperCase()}
       </div>
     </div>
   );
