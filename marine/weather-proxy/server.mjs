@@ -1,4 +1,3 @@
-// server.mjs (drop-in fixes for AI budget check, empty-array fallbacks, and safe 3h pressure delta)
 import express from 'express';
 import {
   buildEdrPositionUrl,
@@ -23,6 +22,18 @@ const ROUTINE_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MINUTES || 30) * 60
 const HAZARD_RESERVE = Number(process.env.HAZARD_RESERVE_REQUESTS || 7);
 const AI_INTERVAL_MS = Number(process.env.AI_SPARE_POLL_MINUTES || 15) * 60 * 1000;
 const DAILY_QUOTA_CAP = Number(process.env.DAILY_QUOTA_CAP || 55);
+
+const DEFAULT_NINE_PARAMS = [
+  'windSpeed10m',
+  'windFromDirection10mMean',
+  'windSpeedOfGust10mMaximumPt01H',
+  'probabilityOfWindSpeedAboveThreshold10m',
+  'probabilityOfWindSpeedOfGustAboveThreshold10mMaximumPt01H',
+  'airPressureAtSeaLevel',
+  'visibilityInAir1p5m',
+  'rainfallRate',
+  'weatherCodeModel1hourPt01H',
+];
 
 const forecastCache = new Map();
 let lastAiPollAt = 0;
@@ -124,47 +135,84 @@ async function resolveCollectionAndInstance(apiKey) {
   }
 
   const cleanBase = EDR_BASE_URL.replace(/\/+$/, '');
-  const colsRes = await fetchEdrJson({ url: `${cleanBase}/collections`, apiKey });
-  const collections = Array.isArray(colsRes.data?.collections) ? colsRes.data.collections : [];
-  const chosenCol =
-    collections.find((c) => /uk|spot|blended/i.test(String(c?.id || ''))) || collections[0];
+  const preferredCol = process.env.MET_OFFICE_COLLECTION;
 
-  if (!chosenCol?.id) {
-    throw new Error('No collections returned by Met Office EDR /collections');
+  let chosenColId = preferredCol;
+  if (!chosenColId) {
+    const colsRes = await fetchEdrJson({ url: `${cleanBase}/collections`, apiKey });
+    const collections = Array.isArray(colsRes.data?.collections) ? colsRes.data.collections : [];
+    const chosenCol =
+      collections.find((c) => /uk|spot|blended/i.test(String(c?.id || ''))) || collections[0];
+    if (!chosenCol?.id) {
+      throw new Error('No collections returned by Met Office EDR /collections');
+    }
+    chosenColId = String(chosenCol.id);
   }
 
-  const instUrl = `${cleanBase}/collections/${encodeURIComponent(chosenCol.id)}/instances`;
+  if (process.env.MET_OFFICE_INSTANCE) {
+    return { collection: chosenColId, instance: process.env.MET_OFFICE_INSTANCE };
+  }
+
+  const instUrl = `${cleanBase}/collections/${encodeURIComponent(chosenColId)}/instances`;
   const instRes = await fetchEdrJson({ url: instUrl, apiKey });
   const instances = Array.isArray(instRes.data?.instances) ? instRes.data.instances : [];
   const chosenInst = instances[instances.length - 1] || instances[0];
 
   if (!chosenInst?.id) {
-    throw new Error(`No instances found for collection ${chosenCol.id}`);
+    throw new Error(`No instances found for collection ${chosenColId}`);
   }
 
-  return { collection: chosenCol.id, instance: String(chosenInst.id) };
+  return { collection: chosenColId, instance: String(chosenInst.id) };
 }
 
 function normalizeEdrCoverage(covJson) {
-  const windSeries = pickSeries(covJson, ['windSpeed10m', 'windSpeed10m50thPercentile']);
-  const gustSeries = pickSeries(covJson, ['windGustSpeed10m', 'windGustSpeed10m50thPercentile']);
-  const dirSeries = pickSeries(covJson, ['windDirectionFrom10m', 'windDirectionFrom10m50thPercentile']);
-  const mslpSeries = pickSeries(covJson, ['mslp', 'pressureReducedToMeanSeaLevel']);
-  const visSeries = pickSeries(covJson, ['visibility', 'visibilityInMetres']);
-  const codeSeries = pickSeries(covJson, ['significantWeatherCode', 'weatherSymbol']);
+  const windSeries = pickSeries(covJson, ['windSpeed10m', 'windSpeed10mMeanPt24H']);
+  const dirSeries = pickSeries(covJson, ['windFromDirection10mMean']);
+  const gustSeries = pickSeries(covJson, [
+    'windSpeedOfGust10mMaximumPt01H',
+    'windSpeedOfGust10mMaximumPt03H',
+    'windSpeedOfGust10mMaximumPt24H',
+  ]);
+  const windProbSeries = pickSeries(covJson, [
+    'probabilityOfWindSpeedAboveThreshold10m',
+    'probabilityOfWindSpeedAboveThreshold10mMeanPt24H',
+  ]);
+  const gustProbSeries = pickSeries(covJson, [
+    'probabilityOfWindSpeedOfGustAboveThreshold10mMaximumPt01H',
+    'probabilityOfWindSpeedOfGustAboveThreshold10mMaximumPt03H',
+    'probabilityOfWindSpeedOfGustAboveThreshold10mMaximumPt24H',
+  ]);
+  const mslpSeries = pickSeries(covJson, [
+    'airPressureAtSeaLevel',
+    'probabilityOfAirPressureAtSeaLevelAboveThreshold',
+  ]);
+  const visSeries = pickSeries(covJson, [
+    'visibilityInAir1p5m',
+    'probabilityOfVisibilityInAirBelowThreshold1p5m',
+  ]);
+  const rainSeries = pickSeries(covJson, [
+    'rainfallRate',
+    'thicknessOfRainfallAmountSumPt01H',
+  ]);
+  const codeSeries = pickSeries(covJson, [
+    'weatherCodeModel1hourPt01H',
+    'weatherCodePt01H',
+  ]);
 
   const baseAxis =
     windSeries.length > 0
       ? windSeries
+      : gustSeries.length > 0
+      ? gustSeries
       : mslpSeries.length > 0
       ? mslpSeries
       : codeSeries;
 
   const mslpByIndex = baseAxis.map((_, i) => {
     const raw = mslpSeries[i]?.value;
-    return typeof raw === 'number' && Number.isFinite(raw)
-      ? +(raw > 2000 ? raw / 100 : raw).toFixed(1)
-      : null;
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
+    // Pressure in Pa is typically ~95000–106000; convert Pa -> hPa
+    return +(raw > 2000 ? raw / 100 : raw).toFixed(1);
   });
 
   return baseAxis.slice(0, 12).map((pt, idx) => {
@@ -179,6 +227,11 @@ function normalizeEdrCoverage(covJson) {
         ? getPressureTrend3h([prev3h, mslpHpa], mslpHpa)
         : { deltaHpa: 0, arrow: '→', label: 'STEADY' };
     const visibilityFlag = getVisibilityFlag(visSeries[idx]?.value ?? null);
+    const rainRaw = rainSeries[idx]?.value;
+    const precipMm =
+      typeof rainRaw === 'number' && Number.isFinite(rainRaw)
+        ? +(rainRaw < 0.05 ? rainRaw * 3600 : rainRaw).toFixed(1)
+        : 0;
 
     return {
       time: pt.time,
@@ -188,9 +241,12 @@ function normalizeEdrCoverage(covJson) {
       windKn,
       gustKn,
       windDirDeg: dirSeries[idx]?.value ?? null,
+      windProb: windProbSeries[idx]?.value ?? null,
+      gustProb: gustProbSeries[idx]?.value ?? null,
       mslpHpa,
       pressureTrend,
       visibilityFlag,
+      precipMm,
     };
   });
 }
@@ -276,9 +332,9 @@ app.get('/api/weather', async (req, res) => {
 
   try {
     const { collection, instance } = await resolveCollectionAndInstance(MET_OFFICE_API_KEY);
-    const paramNames = process.env.MET_OFFICE_PARAMS
+    const parameterNames = process.env.MET_OFFICE_PARAMS
       ? process.env.MET_OFFICE_PARAMS.split(',').map((s) => s.trim()).filter(Boolean)
-      : [];
+      : DEFAULT_NINE_PARAMS;
 
     const edrUrl = buildEdrPositionUrl({
       baseUrl: EDR_BASE_URL,
