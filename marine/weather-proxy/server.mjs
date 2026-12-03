@@ -21,9 +21,10 @@ const EDR_BASE_URL =
 const ROUTINE_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MINUTES || 30) * 60 * 1000;
 const HAZARD_RESERVE = Number(process.env.HAZARD_RESERVE_REQUESTS || 7);
 const AI_INTERVAL_MS = Number(process.env.AI_SPARE_POLL_MINUTES || 15) * 60 * 1000;
+// Conservative daily cap guard (adjust to match your DataHub plan allowance)
 const DAILY_QUOTA_CAP = Number(process.env.DAILY_QUOTA_CAP || 55);
 
-const DEFAULT_NINE_PARAMS = [
+const DEFAULT_MARINE_PARAMS = [
   'windSpeed10m',
   'windFromDirection10mMean',
   'windSpeedOfGust10mMaximumPt01h',
@@ -32,12 +33,13 @@ const DEFAULT_NINE_PARAMS = [
   'airPressureAtSeaLevel',
   'visibilityInAir1p5m',
   'rainfallRate',
-  'weatherCodeModel1hourPt01h',
+  'weatherCodeMode1hourPt01h',
 ];
 
-const forecastCache = new Map();
+const forecastCache = new Map(); // key -> { fetchedAt, payload }
 let lastAiPollAt = 0;
 
+// Daily quota tracker resetting at 00:00 UTC
 const quotaState = {
   dayUtc: currentUtcDay(),
   usedToday: 0,
@@ -65,9 +67,11 @@ function canSpendRequest(lane) {
   if (rem <= 0) return { allowed: false, reason: 'Daily quota exhausted (00:00 UTC reset)' };
 
   if (lane === 'hazard') {
+    // Hazard lane is allowed to dip into the reserved 7 calls
     return { allowed: true, reason: 'Hazard/changing-weather reserve permitted' };
   }
 
+  // Routine and AI lanes must leave HAZARD_RESERVE untouched
   const nonReserveBudget = Math.max(0, rem - HAZARD_RESERVE);
   if (nonReserveBudget <= 0) {
     return {
@@ -84,10 +88,10 @@ function canSpendRequest(lane) {
         reason: `AI 15m cadence active (${Math.ceil((AI_INTERVAL_MS - elapsed) / 1000)}s left)`,
       };
     }
-    if (nonReserveBudget < 1) {
+    if (nonReserveBudget < 2) {
       return {
         allowed: false,
-        reason: 'No spare quota beyond hazard reserve',
+        reason: 'Insufficient spare quota beyond routine + hazard reserve',
       };
     }
   }
@@ -372,9 +376,9 @@ app.get('/api/weather', async (req, res) => {
 
   try {
     const { collection, instance } = await resolveCollectionAndInstance(MET_OFFICE_API_KEY);
-    const parameterNames = process.env.MET_OFFICE_PARAMS
+    const paramNames = process.env.MET_OFFICE_PARAMS
       ? process.env.MET_OFFICE_PARAMS.split(',').map((s) => s.trim()).filter(Boolean)
-      : DEFAULT_NINE_PARAMS;
+      : DEFAULT_MARINE_PARAMS;
 
     const edrUrl = buildEdrPositionUrl({
       baseUrl: EDR_BASE_URL,
