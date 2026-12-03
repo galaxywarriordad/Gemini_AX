@@ -277,7 +277,13 @@ function Chart({
                     strokeWidth="2.5"
                   />
                   {navProfile.textLabelsT && (
-                    <text x={hdEndX - 42} y={hdEndY - 8} fontSize="11" fontWeight="700" fill="#F59E0B">
+                    <text
+                      x={hdEndX - 42}
+                      y={hdEndY - 8}
+                      fontSize="11"
+                      fontWeight="700"
+                      fill="#F59E0B"
+                    >
                       HDG 264°
                     </text>
                   )}
@@ -296,7 +302,13 @@ function Chart({
                     strokeDasharray="6 3"
                   />
                   {navProfile.textLabelsT && (
-                    <text x={cogEndX - 42} y={cogEndY + 16} fontSize="11" fontWeight="700" fill="#22C55E">
+                    <text
+                      x={cogEndX - 42}
+                      y={cogEndY + 16}
+                      fontSize="11"
+                      fontWeight="700"
+                      fill="#22C55E"
+                    >
                       COG 245°
                     </text>
                   )}
@@ -662,7 +674,9 @@ function SwipeChartDeck({
 
           {navProfile.soundingsS && (
             <text x="72" y="205" fontSize="11" fontWeight="700" fill="#38BDF8">
-              {navProfile.declutteredText ? `SAFE ${safetyDepth}m` : `DRAFT ${navProfile.draftM.toFixed(1)}m + ${navProfile.bufferM.toFixed(1)}m`}
+              {navProfile.declutteredText
+                ? `SAFE ${safetyDepth}m`
+                : `DRAFT ${navProfile.draftM.toFixed(1)}m + ${navProfile.bufferM.toFixed(1)}m`}
             </text>
           )}
 
@@ -814,6 +828,9 @@ function App() {
   const monitorPalette = `tabular-nums border-[#F59E0B] bg-[#090A0D] text-[#F59E0B] ${
     alertWake ? 'ring-4 ring-[#EF4444]' : ''
   }`;
+
+  const safetyDepthNum = navProfile.draftM + navProfile.bufferM;
+  const keelClearanceM = (12.4 - safetyDepthNum).toFixed(1);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#090A0D] font-sans text-[#F59E0B] tabular-nums">
@@ -1191,7 +1208,9 @@ function App() {
                             }`}
                           />
                           <span className="text-xs font-bold text-[#F8FAFC]">
-                            {docked ? 'Docked · clean boot required' : `${navProfile.orientation} · Safe ${(navProfile.draftM + navProfile.bufferM).toFixed(1)}m`}
+                            {docked
+                              ? 'Docked · clean boot required'
+                              : `${navProfile.orientation} · Safe ${safetyDepthNum.toFixed(1)}m`}
                           </span>
                           <span className="ml-auto rounded border border-[#38BDF8]/50 bg-[#0B1926] px-2 py-1 text-xs font-semibold text-[#38BDF8]">
                             15:10 · OpenCPN baseline
@@ -1224,7 +1243,7 @@ function App() {
                                 </p>
                               </div>
                               <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-1 text-[11px] font-bold text-[#22C55E]">
-                                SAFE DEPTH: {(navProfile.draftM + navProfile.bufferM).toFixed(1)} m
+                                SAFE DEPTH: {safetyDepthNum.toFixed(1)} m
                               </span>
                             </div>
 
@@ -1402,7 +1421,7 @@ function App() {
                               North-Up for passage; Head-Up for tight harbour pilotage · HDG vs COG shows set/drift.
                             </span>
                             <span className="font-bold text-[#22C55E]">
-                              SAFE CONTOUR {(navProfile.draftM + navProfile.bufferM).toFixed(1)}M
+                              SAFE CONTOUR {safetyDepthNum.toFixed(1)}M
                             </span>
                           </div>
                         </div>
@@ -1414,67 +1433,137 @@ function App() {
                           navProfile={navProfile}
                         />
                       ) : (
-                        <div className="flex h-full flex-col items-center justify-center gap-4 overflow-auto bg-[#090A0D] p-5 text-[#F59E0B]">
-                          <h3 className="text-xl font-bold text-[#F8FAFC]">
-                            {!second ? 'Navigation safely set aside' : secondary}
-                          </h3>
+                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-4 text-[#F59E0B]">
                           {!second ? (
-                            <p className="max-w-xs text-center text-sm font-medium text-[#F59E0B]">
-                              Clean Docked Mode 3 preview. The independent watchkeeper remains on
-                              duty.
-                            </p>
+                            <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center">
+                              <h3 className="text-xl font-bold text-[#F8FAFC]">
+                                Navigation safely set aside
+                              </h3>
+                              <p className="max-w-xs text-sm font-medium text-[#F59E0B]">
+                                Clean Docked Mode 3 preview. The independent watchkeeper remains on
+                                duty.
+                              </p>
+                            </div>
                           ) : secondary === '2A · Instruments' ? (
                             <>
-                              <div className="grid w-full max-w-xl grid-cols-3 gap-4 text-center">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
+                                <div>
+                                  <h3 className="text-base font-bold text-[#F8FAFC]">
+                                    2A · Core Helm &amp; Passage Instruments
+                                  </h3>
+                                  <p className="text-xs text-[#38BDF8]">
+                                    STW vs SOG stream/leeway check · Keel clearance vs safe depth · GPS fix &amp; WP
+                                  </p>
+                                </div>
+                                <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[11px] font-bold text-[#22C55E]">
+                                  KEEL CLR {keelClearanceM} m
+                                </span>
+                              </div>
+
+                              <div className="my-2 grid grid-cols-3 gap-2.5 text-center sm:grid-cols-4">
                                 {[
-                                  ['Depth', '12.4 m', 'text-[#38BDF8]'],
-                                  ['Wind', '14.2 kn', 'text-[#38BDF8]'],
-                                  ['Heading', '264°', 'text-[#38BDF8]'],
-                                  ['Battery', '13.3 V', 'text-[#22C55E]'],
-                                  ['Charge', '84%', 'text-[#22C55E]'],
-                                  ['RO tank', '78%', 'text-[#38BDF8]'],
-                                ].map(([k, v, tone]) => (
+                                  ['Depth', '12.4 m', `Safe ${safetyDepthNum.toFixed(1)}m`, 'text-[#38BDF8]'],
+                                  ['STW', '6.2 kn', 'Paddlewheel · sim', 'text-[#38BDF8]'],
+                                  ['SOG', '5.8 kn', 'GNSS · -0.4kn set', 'text-[#22C55E]'],
+                                  ['Wind', '14.2 kn', 'AWA 038° P · sim', 'text-[#38BDF8]'],
+                                  ['Heading', '264°', 'Mag/HDG · sim', 'text-[#38BDF8]'],
+                                  ['Battery', '13.3 V', '84% · 126W solar', 'text-[#22C55E]'],
+                                  ['RO tank', '78%', 'Fresh reserve', 'text-[#38BDF8]'],
+                                  ['GPS / WP', 'NO FIX', 'WP: — · 0.0 nm', 'text-[#F59E0B]'],
+                                ].map(([k, v, sub, tone]) => (
                                   <div
                                     key={k}
-                                    className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-3"
+                                    className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2.5"
                                   >
-                                    <div className="text-xs font-semibold text-[#F59E0B]">{k}</div>
-                                    <div className={`mt-1 text-xl font-bold ${tone}`}>{v}</div>
+                                    <div className="text-[11px] font-semibold text-[#F59E0B]">
+                                      {k}
+                                    </div>
+                                    <div className={`mt-0.5 text-lg font-bold ${tone}`}>{v}</div>
+                                    <div className="mt-0.5 text-[10px] font-medium text-[#38BDF8]">
+                                      {sub}
+                                    </div>
                                   </div>
                                 ))}
                               </div>
-                              <p className="text-center text-sm font-semibold text-[#22C55E]">
-                                Steering · WINDVANE 0 W · Pypilot standby · Solar 126 W
+
+                              <div className="border-t border-[#F59E0B]/30 pt-2 text-center text-xs font-semibold text-[#22C55E]">
+                                Steering · WINDVANE 0 W · Pypilot standby · Compressor hold OFF
                                 <br />
                                 <span
-                                  className={`text-xs font-bold ${
+                                  className={`text-[11px] font-bold ${
                                     staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
                                   }`}
                                 >
-                                  Compressor hold OFF · {telemetryStatus}
+                                  {telemetryStatus}
                                 </span>
-                              </p>
+                              </div>
                             </>
                           ) : secondary === '2B · Weather / MSI' ? (
-                            <p className="max-w-md rounded-xl border border-[#38BDF8]/40 bg-[#0B1926] p-5 text-center text-sm font-semibold leading-7 text-[#38BDF8]">
-                              Solent · SW 3–4 · Sea slight
-                              <br />
-                              Visibility good · NAVTEX 518 / 490 kHz
-                              <br />
-                              HF Weatherfax / RTTY · HMCG MSI
-                              <br />
-                              Starlink OFF · On demand only
-                              <br />
-                              <span
-                                className={
+                            <>
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
+                                <div>
+                                  <h3 className="text-base font-bold text-[#F8FAFC]">
+                                    2B · Weather, MSI, Watch Log &amp; MOB
+                                  </h3>
+                                  <p className="text-xs text-[#38BDF8]">
+                                    Barometer trend · Warnings · Voyage log &amp; shock/MOB status
+                                  </p>
+                                </div>
+                                <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
+                                  BARO 1016 hPa (STEADY)
+                                </span>
+                              </div>
+
+                              <div className="my-2 grid gap-2.5 sm:grid-cols-2">
+                                <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-3 text-xs">
+                                  <div className="font-bold text-[#38BDF8]">
+                                    WEATHER &amp; MSI BRIEF
+                                  </div>
+                                  <p className="mt-1.5 leading-5 text-[#F8FAFC]">
+                                    Solent · SW 3–4 (14 kn) · Sea slight · Vis good
+                                    <br />
+                                    Barometer: <span className="font-bold text-[#22C55E]">1016 hPa</span> · NAVTEX 518/490 kHz · HMCG MSI
+                                    <br />
+                                    Alert level: <span className="font-bold text-[#22C55E]">{alert}</span> · Starlink OFF (on-demand)
+                                  </p>
+                                </div>
+
+                                <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-3 text-xs">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-[#F59E0B]">
+                                      LOGBOOK, SHOCK &amp; MOB
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        notify(
+                                          'MOB drill logged in preview only. No distress/DSC signal transmitted.'
+                                        )
+                                      }
+                                      className={`${button} min-h-8 border border-[#EF4444] bg-[#240B0E] px-2.5 text-[11px] font-extrabold text-[#EF4444]`}
+                                    >
+                                      MOB MARK
+                                    </button>
+                                  </div>
+                                  <p className="mt-1.5 leading-5 text-[#F8FAFC]">
+                                    Auto-log: Passage snapshot ready · Last shock:{' '}
+                                    <span className="font-bold text-[#22C55E]">0.0G (None)</span>
+                                    <br />
+                                    Watchkeeper: One-way Cubie A5E · Alerts never auto-cleared
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div
+                                className={`border-t border-[#F59E0B]/30 pt-2 text-center text-xs font-bold ${
                                   staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
-                                }
+                                }`}
                               >
                                 {telemetryStatus}
-                              </span>
-                            </p>
+                              </div>
+                            </>
                           ) : secondary.includes('Media') ? (
-                            <>
+                            <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
                               <p className="text-sm font-semibold text-[#22C55E]">
                                 Single-app · flac_ax · DAC exclusive
                               </p>
@@ -1493,10 +1582,10 @@ function App() {
                                   ? 'Pause audio preview'
                                   : 'Play audio preview'}
                               </button>
-                            </>
+                            </div>
                           ) : (
-                            <>
-                              <p className="text-center text-sm font-semibold text-[#38BDF8]">
+                            <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+                              <p className="text-sm font-semibold text-[#38BDF8]">
                                 {secondary.includes('Games')
                                   ? 'Piccolo-2go · FBNeo · BlastEm · Cannonball'
                                   : 'Light desktop · Notes · Files · Documents'}
@@ -1511,7 +1600,7 @@ function App() {
                               >
                                 Open launcher preview
                               </button>
-                            </>
+                            </div>
                           )}
                         </div>
                       )}
@@ -1633,7 +1722,7 @@ function App() {
                     <div
                       role="status"
                       className={`mt-2 border px-2 py-2 text-sm font-bold ${
-                        alert === 'High-Urgency' ? 'bg-[#000000] text-[#F5F5F0]' : ''
+                        alert === 'High-Urgency' ? 'bg-[#000000] text-[#F59E0B]' : ''
                       }`}
                     >
                       {alert === 'High-Urgency'
