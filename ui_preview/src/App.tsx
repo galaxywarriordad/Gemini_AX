@@ -166,6 +166,33 @@ const monitor1SatelliteImages = [
   },
 ] as const;
 
+const flacTracks = [
+  {
+    title: 'Three Little Birds',
+    album: 'Bob Marley & The Wailers • Legend (1984)',
+    spec: '24-BIT · 96.0 kHz · 2,842 kbps',
+    elapsed: '1:03',
+    duration: '3:00',
+    pct: 35,
+  },
+  {
+    title: 'No Woman, No Cry (Live)',
+    album: 'Bob Marley & The Wailers • Legend (1984)',
+    spec: '24-BIT · 96.0 kHz · 2,610 kbps',
+    elapsed: '2:18',
+    duration: '7:08',
+    pct: 32,
+  },
+  {
+    title: 'Is This Love',
+    album: 'Bob Marley & The Wailers • Legend (1984)',
+    spec: '24-BIT · 96.0 kHz · 2,754 kbps',
+    elapsed: '0:49',
+    duration: '3:20',
+    pct: 24,
+  },
+] as const;
+
 interface TelemetryState {
   depthM: number;
   stwKn: number;
@@ -536,10 +563,10 @@ function WindDialGauge({ angleDeg }: { angleDeg: number }) {
   const tipY = 90 + Math.sin(rad) * 74;
 
   return (
-    <div className="flex h-full min-h-[210px] items-center justify-center rounded-lg border border-[#38BDF8]/40 bg-[#070B10] p-1">
+    <div className="flex h-full min-h-[190px] items-center justify-center rounded-lg border border-[#38BDF8]/40 bg-[#070B10] p-1">
       <svg
         viewBox="0 0 180 180"
-        className="h-52 w-52 sm:h-56 sm:w-56"
+        className="h-44 w-44 sm:h-48 sm:w-48"
         role="img"
         aria-label="Wind angle dial"
       >
@@ -567,10 +594,10 @@ function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) 
   const cY = 90 + Math.sin(cRad) * 65;
 
   return (
-    <div className="flex h-full min-h-[210px] items-center justify-center rounded-lg border border-[#F59E0B]/40 bg-[#070B10] p-1">
+    <div className="flex h-full min-h-[190px] items-center justify-center rounded-lg border border-[#F59E0B]/40 bg-[#070B10] p-1">
       <svg
         viewBox="0 0 180 180"
-        className="h-52 w-52 sm:h-56 sm:w-56"
+        className="h-44 w-44 sm:h-48 sm:w-48"
         role="img"
         aria-label="Heading and course over ground dial"
       >
@@ -1195,32 +1222,32 @@ function SwipeChartDeck({
     <div
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
-      className="flex h-full select-none flex-col justify-between bg-[#090A0D] p-4 text-[#F59E0B] tabular-nums"
+      className="flex h-full select-none flex-col justify-between bg-[#090A0D] p-3 text-[#F59E0B] tabular-nums"
       role="region"
       aria-roledescription="carousel"
       aria-label="Monitor 02 chart switcher: Coastal, Harbour Approach, and Weather Routeing"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
+            <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]">
               CHART {chartIndex + 1}/{chartDeck.length} · SWIPE CHART L/R
             </span>
-            <span className="text-xs font-semibold text-[#22C55E]">{active.scale}</span>
-            <span className="text-xs font-semibold text-[#38BDF8]">
+            <span className="text-[11px] font-semibold text-[#22C55E]">{active.scale}</span>
+            <span className="text-[11px] font-semibold text-[#38BDF8]">
               {navProfile.orientation} · Safe {safetyDepth}m
             </span>
           </div>
-          <h3 className="mt-1.5 text-lg font-bold text-[#F8FAFC]">{active.title}</h3>
-          <p className="text-xs font-medium text-[#38BDF8]">{active.subtitle}</p>
+          <h3 className="mt-1 text-base font-bold text-[#F8FAFC]">{active.title}</h3>
+          <p className="text-[11px] font-medium text-[#38BDF8]">{active.subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             aria-label="Previous chart"
             onClick={prevChart}
-            className={`${button} border border-[#38BDF8]/60 bg-[#0B1926] px-3 text-xs font-bold text-[#38BDF8] hover:bg-[#112538]`}
+            className="min-h-8 cursor-pointer rounded-lg border border-[#38BDF8]/60 bg-[#0B1926] px-2.5 text-xs font-bold text-[#38BDF8] hover:bg-[#112538]"
           >
             ← Prev
           </button>
@@ -1228,14 +1255,14 @@ function SwipeChartDeck({
             type="button"
             aria-label="Next chart"
             onClick={nextChart}
-            className={`${button} border border-[#38BDF8]/60 bg-[#0B1926] px-3 text-xs font-bold text-[#38BDF8] hover:bg-[#112538]`}
+            className="min-h-8 cursor-pointer rounded-lg border border-[#38BDF8]/60 bg-[#0B1926] px-2.5 text-xs font-bold text-[#38BDF8] hover:bg-[#112538]"
           >
             Next →
           </button>
         </div>
       </div>
 
-      <div className="my-2 flex-1 rounded-xl border border-[#38BDF8]/35 bg-[#070B10] p-3">
+      <div className="my-1.5 min-h-0 flex-1 rounded-xl border border-[#38BDF8]/35 bg-[#070B10] p-2">
         <svg
           viewBox="0 0 600 280"
           className="h-full w-full"
@@ -1327,9 +1354,9 @@ function SwipeChartDeck({
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F59E0B]/30 pt-2.5 text-xs">
-        <span className="font-medium text-[#F59E0B]">{active.note}</span>
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 pt-2 text-[11px]">
+        <span className="truncate font-medium text-[#F59E0B]">{active.note}</span>
+        <div className="flex items-center gap-1.5">
           {chartDeck.map((item, idx) => (
             <button
               key={item.id}
@@ -1337,7 +1364,7 @@ function SwipeChartDeck({
               aria-label={`Select ${item.title}`}
               aria-pressed={chartIndex === idx}
               onClick={() => onChangeChart(idx)}
-              className={`${button} min-h-8 px-2.5 text-[11px] font-bold ${
+              className={`min-h-7 cursor-pointer rounded-lg px-2 text-[10px] font-bold ${
                 chartIndex === idx
                   ? 'border border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
                   : 'border border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
@@ -1349,7 +1376,7 @@ function SwipeChartDeck({
         </div>
       </div>
 
-      <div className="mt-1.5 text-[11px] font-semibold text-[#38BDF8]">
+      <div className="mt-1 text-[10px] font-semibold text-[#38BDF8]">
         Illustrative preview · {telemetryStatus}
         {staleFeed ? ' · CHECK WATCHDOG' : ''}
       </div>
@@ -1498,7 +1525,7 @@ function WeatherForecastPanel({
     <div
       onPointerDown={handleWeatherPointerDown}
       onPointerUp={handleWeatherPointerUp}
-      className="flex h-full select-none flex-col justify-between overflow-y-auto bg-[#090A0D] p-3 text-[#F59E0B]"
+      className="flex h-full select-none flex-col justify-between overflow-y-auto bg-[#090A0D] p-2.5 text-[#F59E0B]"
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1.5">
         <div className="flex items-center gap-1.5">
@@ -1506,11 +1533,7 @@ function WeatherForecastPanel({
             type="button"
             aria-pressed={paneMode === 'forecast'}
             onClick={() => setPaneMode('forecast')}
-            className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
-              paneMode === 'forecast'
-                ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
-            }`}
+            className="min-h-7 cursor-pointer rounded-lg border border-[#38BDF8] bg-[#38BDF8] px-2 text-[10px] font-bold text-[#090A0D]"
           >
             1/2 · Forecast &amp; Brief
           </button>
@@ -1518,7 +1541,7 @@ function WeatherForecastPanel({
             type="button"
             aria-pressed={paneMode === 'satellite'}
             onClick={() => setPaneMode('satellite')}
-            className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
+            className={`min-h-7 cursor-pointer rounded-lg border px-2 text-[10px] font-bold ${
               paneMode === 'satellite'
                 ? 'border-[#22C55E] bg-[#22C55E] text-[#090A0D]'
                 : 'border-[#38BDF8]/40 bg-[#090A0D] text-[#38BDF8]'
@@ -1534,25 +1557,25 @@ function WeatherForecastPanel({
               type="button"
               disabled={fetching}
               onClick={() => syncProxyWeather('routine')}
-              className={`${button} min-h-8 border border-[#22C55E] bg-[#09150E] px-2.5 text-[11px] font-bold text-[#22C55E] disabled:opacity-50`}
+              className="min-h-7 cursor-pointer rounded-lg border border-[#22C55E] bg-[#09150E] px-2 text-[10px] font-bold text-[#22C55E] disabled:opacity-50"
             >
               {fetching ? 'Fetching…' : 'Sync /api/weather'}
             </button>
           ) : (
-            <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[11px] font-bold text-[#22C55E]">
+            <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
               {activeSatMeta.emoji} {activeSat.weatherLabel} · {activeSat.satSource}
             </span>
           )}
-          <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
+          <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]">
             {telemetry.baroHpa} hPa · {telemetry.baroTrend}
           </span>
         </div>
       </div>
 
       {paneMode === 'satellite' ? (
-        <div className="my-1.5 flex flex-1 flex-col justify-between gap-2">
+        <div className="my-1 flex min-h-0 flex-1 flex-col justify-between gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               {satFrames.map((fr, idx) => {
                 const meta = MET_OFFICE_WEATHER[fr.weatherLabel];
                 return (
@@ -1562,7 +1585,7 @@ function WeatherForecastPanel({
                     aria-pressed={satIdx === idx}
                     title={`${fr.weatherLabel}: ${meta.note}`}
                     onClick={() => setSatIdx(idx)}
-                    className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
+                    className={`min-h-7 cursor-pointer rounded-lg border px-2 text-[10px] font-bold ${
                       satIdx === idx
                         ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
                         : 'border-[#F59E0B]/40 bg-[#0D0E12] text-[#F59E0B]'
@@ -1573,13 +1596,13 @@ function WeatherForecastPanel({
                 );
               })}
             </div>
-            <span className="text-[11px] font-semibold text-[#38BDF8]">
+            <span className="text-[10px] font-semibold text-[#38BDF8]">
               Rain <strong className="text-[#22C55E]">{activeSat.rainMm}mm</strong> · IR{' '}
               <strong className="text-[#F8FAFC]">{activeSat.irTemp}</strong>
             </span>
           </div>
 
-          <div className="relative flex-1 overflow-hidden rounded-lg border border-[#38BDF8]/40 bg-[#05080D]">
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border border-[#38BDF8]/40 bg-[#05080D]">
             <svg
               viewBox="0 0 520 190"
               className="h-full w-full"
@@ -1636,12 +1659,11 @@ function WeatherForecastPanel({
             </svg>
           </div>
 
-          <div className="rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/75 px-2.5 py-1.5 text-xs text-[#F8FAFC]">
+          <div className="rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/75 px-2.5 py-1 text-[11px] text-[#F8FAFC]">
             <div className="font-bold text-[#38BDF8]">
-              {activeSatMeta.emoji} {activeSat.weatherLabel} ({activeSatMeta.group})
+              {activeSatMeta.emoji} {activeSat.weatherLabel} ({activeSatMeta.group}) · {activeSat.summary}
             </div>
-            <div className="mt-0.5">{activeSat.summary}</div>
-            <div className="mt-0.5 text-[11px] text-[#F59E0B]">{activeSatMeta.note}</div>
+            <div className="text-[10px] text-[#F59E0B]">{activeSatMeta.note}</div>
           </div>
         </div>
       ) : (
@@ -1656,7 +1678,7 @@ function WeatherForecastPanel({
                   setSource(src);
                   setSelectedSlotIdx(0);
                 }}
-                className={`${button} min-h-8 border px-2 text-[11px] font-bold ${
+                className={`min-h-7 cursor-pointer rounded-lg border px-2 text-[10px] font-bold ${
                   source === src
                     ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
                     : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
@@ -1667,27 +1689,26 @@ function WeatherForecastPanel({
             ))}
           </div>
 
-          <div className="my-1 grid gap-2 sm:grid-cols-[156px_1fr]">
+          <div className="my-1 grid gap-2 sm:grid-cols-[148px_1fr]">
             <BarometerGauge
               hpa={telemetry.baroHpa}
               trend={telemetry.baroTrend}
               history3h={telemetry.baroHistory3h}
             />
 
-            <div className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 text-xs">
+            <div className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 text-[11px]">
               <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
                 <span>
                   {activeSlotMeta.emoji} {activeSlot.weatherLabel} · SHIPPING BRIEF
                 </span>
-                <span className="text-[10px] text-[#22C55E]">WIGHT · PORTLAND · PLYMOUTH</span>
+                <span className="text-[9px] text-[#22C55E]">WIGHT · PORTLAND · PLYMOUTH</span>
               </div>
-              <p className="mt-1 leading-4 text-[#F8FAFC]">
+              <p className="mt-0.5 leading-4 text-[#F8FAFC]">
                 <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Drizzle / Light rain; vis good, occ Mist / Fog.
                 <br />
                 <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 Portland). Light rain shower (day); vis mod/good.
               </p>
-              <p className="mt-1 text-[10px] leading-3.5 text-[#F59E0B]">{activeSlotMeta.note}</p>
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#38BDF8]/25 pt-1 text-[10px] text-[#38BDF8]">
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#38BDF8]/25 pt-1 text-[9px] text-[#38BDF8]">
                 <span>{fetchNote}</span>
                 <span className="font-bold text-[#22C55E]">{activeSlot.note}</span>
               </div>
@@ -1695,14 +1716,14 @@ function WeatherForecastPanel({
           </div>
 
           <div className="my-1">
-            <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
+            <div className="mb-1 flex items-center justify-between text-[10px] font-bold">
               <span className="text-[#38BDF8]">FORECAST HORIZON (SCROLL L/R OR SELECT)</span>
               <span className="text-[#22C55E]">
                 {activeSlotMeta.emoji} {activeSlot.label} · {activeSlot.weatherLabel}: {activeSlot.windKn} kn ({activeSlot.windDir}) · Rain {activeSlot.rainMm}mm · {activeSlot.baroHpa} hPa
               </span>
             </div>
 
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
               {slots.map((slot, idx) => {
                 const meta = MET_OFFICE_WEATHER[slot.weatherLabel];
                 const active = selectedSlotIdx === idx;
@@ -1713,13 +1734,13 @@ function WeatherForecastPanel({
                     aria-pressed={active}
                     title={`${slot.weatherLabel}: ${meta.note}`}
                     onClick={() => setSelectedSlotIdx(idx)}
-                    className={`${button} min-h-0 min-w-[144px] shrink-0 border p-2 text-left ${
+                    className={`min-w-[132px] shrink-0 cursor-pointer rounded-lg border p-1.5 text-left ${
                       active
                         ? 'border-[#38BDF8] bg-[#0B1926] text-[#F8FAFC]'
                         : 'border-[#F59E0B]/35 bg-[#0D0E12] text-[#F59E0B]'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[11px] font-extrabold">
+                    <div className="flex items-center justify-between text-[10px] font-extrabold">
                       <span className="text-[#38BDF8]">
                         {meta.emoji} {slot.label}
                       </span>
@@ -1728,14 +1749,11 @@ function WeatherForecastPanel({
                     <div className="mt-0.5 truncate text-[10px] font-bold text-[#F8FAFC]">
                       {slot.weatherLabel}
                     </div>
-                    <div className="mt-0.5 text-sm font-bold text-[#F8FAFC]">
-                      {slot.windKn} <span className="text-[10px] text-[#38BDF8]">kn</span>
+                    <div className="text-xs font-bold text-[#F8FAFC]">
+                      {slot.windKn} <span className="text-[9px] text-[#38BDF8]">kn</span>
                     </div>
-                    <div className="text-[10px] font-semibold text-[#F59E0B]">
-                      {slot.windDir} · G{slot.gustKn}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-[#22C55E]">
-                      Rain {slot.rainMm}mm · {slot.waveM}m
+                    <div className="text-[9px] font-semibold text-[#F59E0B]">
+                      {slot.windDir} · G{slot.gustKn} · {slot.rainMm}mm
                     </div>
                   </button>
                 );
@@ -1743,7 +1761,7 @@ function WeatherForecastPanel({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-2.5 py-1.5 text-xs">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-2 py-1 text-[11px]">
             <div>
               <span className="font-bold text-[#F59E0B]">MSI &amp; SHOCK: </span>
               <span
@@ -1753,7 +1771,7 @@ function WeatherForecastPanel({
               >
                 {telemetry.shockG.toFixed(1)}G
               </span>
-              <span className="ml-2 text-[10px] text-[#38BDF8]">
+              <span className="ml-2 text-[9px] text-[#38BDF8]">
                 NAVTEX 518/490 kHz · Alert: {alert} · Starlink OFF
               </span>
             </div>
@@ -1762,7 +1780,7 @@ function WeatherForecastPanel({
               onClick={() =>
                 onNotify('MOB drill logged in preview only. No distress/DSC signal transmitted.')
               }
-              className={`${button} min-h-8 border border-[#EF4444] bg-[#240B0E] px-2.5 text-[11px] font-extrabold text-[#EF4444]`}
+              className="min-h-7 cursor-pointer rounded-lg border border-[#EF4444] bg-[#240B0E] px-2 text-[10px] font-extrabold text-[#EF4444]"
             >
               MOB MARK
             </button>
@@ -1771,11 +1789,194 @@ function WeatherForecastPanel({
       )}
 
       <div
-        className={`mt-1 border-t border-[#F59E0B]/30 pt-1 text-center text-[11px] font-bold ${
+        className={`mt-1 border-t border-[#F59E0B]/30 pt-0.5 text-center text-[10px] font-bold ${
           staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
         }`}
       >
         {telemetryStatus}
+      </div>
+    </div>
+  );
+}
+
+function FlacNowPlayingPanel({
+  alertWake,
+  playing,
+  onTogglePlay,
+}: {
+  alertWake: boolean;
+  playing: boolean;
+  onTogglePlay: () => void;
+}) {
+  const [trackIdx, setTrackIdx] = useState(0);
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState(false);
+  const track = flacTracks[trackIdx] ?? flacTracks[0];
+
+  const prevTrack = () =>
+    setTrackIdx((prev) => (prev + flacTracks.length - 1) % flacTracks.length);
+  const nextTrack = () => {
+    if (shuffle) {
+      setTrackIdx((prev) => (prev + 1) % flacTracks.length);
+    } else {
+      setTrackIdx((prev) => (prev + 1) % flacTracks.length);
+    }
+  };
+
+  return (
+    <div className="relative flex h-full flex-col justify-between overflow-hidden bg-[#11100e] p-3 text-[#f5f5f0] tabular-nums">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-1"
+        style={{
+          background:
+            'linear-gradient(90deg, #1db954 0% 33.3%, #f4b41a 33.3% 66.6%, #d93829 66.6% 100%)',
+        }}
+      />
+
+      <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-[#9e9b91]">
+        <span>24-Bit Direct Output · DAC Exclusive</span>
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-[#f4b41a]/40 bg-[#f4b41a]/15 px-2 py-0.5 text-[9px] font-bold text-[#f4b41a]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#f4b41a]" />
+          FLAC
+        </span>
+      </div>
+
+      <div className="my-1.5 flex min-h-0 flex-1 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#1c1a17] p-3">
+        <div
+          className="flex h-full w-44 shrink-0 flex-col justify-between rounded-xl p-2.5"
+          style={{
+            background:
+              'radial-gradient(circle at 80% 20%, rgba(244, 180, 26, 0.25), transparent 55%), radial-gradient(circle at 20% 85%, rgba(217, 56, 41, 0.22), transparent 55%), linear-gradient(145deg, #2b2419 0%, #14120e 100%)',
+          }}
+        >
+          <div>
+            <div className="text-lg font-black tracking-[0.14em] text-[#f4b41a]">LEGEND</div>
+            <div className="text-[9px] uppercase tracking-widest text-white/80">
+              Bob Marley &amp; The Wailers
+            </div>
+          </div>
+          <div className="flex h-12 w-12 items-center justify-center self-end rounded-full bg-[#141414] shadow-md">
+            <div
+              className="flex h-5 w-5 items-center justify-center rounded-full"
+              style={{
+                background:
+                  'conic-gradient(#1db954 0deg 120deg, #f4b41a 120deg 240deg, #d93829 240deg 360deg)',
+              }}
+            >
+              <div className="h-1.5 w-1.5 rounded-full bg-[#1c1a17]" />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between">
+          <div>
+            <div className="truncate text-base font-bold text-[#f8fafc]">{track.title}</div>
+            <div className="truncate text-xs text-[#9e9b91]">{track.album}</div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[10px] text-[#b5b1a6]">
+              <span className="rounded bg-white/5 px-2 py-0.5">24-BIT</span>
+              <span className="rounded bg-white/5 px-2 py-0.5">96.0 kHz</span>
+              <span className="rounded bg-white/5 px-2 py-0.5">
+                {track.spec.split('·')[2]?.trim() || '2,842 kbps'}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-2">
+            <div className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${track.pct}%`,
+                  background: 'linear-gradient(90deg, #1db954, #f4b41a)',
+                }}
+              />
+            </div>
+            <div className="flex justify-between font-mono text-[10px] text-[#9e9b91]">
+              <span>{track.elapsed}</span>
+              <span>{track.duration}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#1c1a17] px-3 py-1.5">
+        <button
+          type="button"
+          aria-label="Shuffle"
+          aria-pressed={shuffle}
+          onClick={() => setShuffle(!shuffle)}
+          className={`cursor-pointer rounded p-1.5 ${
+            shuffle ? 'text-[#f4b41a]' : 'text-[#9e9b91] hover:text-[#f5f5f0]'
+          }`}
+        >
+          <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+            <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          aria-label="Previous"
+          onClick={prevTrack}
+          className="cursor-pointer rounded p-1.5 text-[#9e9b91] hover:text-[#f5f5f0]"
+        >
+          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          disabled={alertWake}
+          aria-label={playing ? 'Pause' : 'Play'}
+          onClick={onTogglePlay}
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#f4b41a] text-[#14120e] shadow-md disabled:cursor-not-allowed disabled:border disabled:border-[#EF4444] disabled:bg-[#240B0E] disabled:text-[#EF4444]"
+        >
+          {alertWake ? (
+            <Icon name="bell" className="h-4 w-4" />
+          ) : playing ? (
+            <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+            </svg>
+          ) : (
+            <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          )}
+        </button>
+
+        <button
+          type="button"
+          aria-label="Next"
+          onClick={nextTrack}
+          className="cursor-pointer rounded p-1.5 text-[#9e9b91] hover:text-[#f5f5f0]"
+        >
+          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M16 6h2v12h-2zm-10 12 8.5-6L6 6z" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          aria-label="Repeat"
+          aria-pressed={repeat}
+          onClick={() => setRepeat(!repeat)}
+          className={`cursor-pointer rounded p-1.5 ${
+            repeat ? 'text-[#f4b41a]' : 'text-[#9e9b91] hover:text-[#f5f5f0]'
+          }`}
+        >
+          <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+            <path d="M17 1l4 4-4 4" />
+            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <path d="M7 23l-4-4 4-4" />
+            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="mt-1 text-center text-[10px] font-semibold text-[#f4b41a]">
+        {alertWake ? 'Priority alert · Playback suspended' : playing ? 'Playing · flac_ax' : 'Paused · flac_ax'}
       </div>
     </div>
   );
@@ -1798,7 +1999,7 @@ function App() {
   const [page, setPage] = useState(0);
   const [brightness, setBrightness] = useState(75);
   const [notice, setNotice] = useState('');
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(true);
   const [refresh, setRefresh] = useState('14:32:08');
 
   const [navProfile, setNavProfile] = useState<NavProfile>({
@@ -1871,14 +2072,14 @@ function App() {
   const total = rails.reduce((n, r) => n + r.watts, 0);
   const nearestCpa = Math.min(...targets.map((t) => t.cpa));
   const tabs = docked
-    ? ['3A · Games', '3B · Media', '3C · Desktop']
+    ? ['3A · Games', '3B · Now playing', '3C · Desktop']
     : [
         'AIS traffic',
         'Charts (Swipe)',
         '2A · Instruments',
         '2B · Weather / MSI',
         'OpenCPN Profile',
-        'Media',
+        'Now playing',
       ];
 
   const cycleSecondaryView = (direction: -1 | 1) => {
@@ -2316,7 +2517,7 @@ function App() {
                       </div>
                     )}
 
-                    <div className="min-h-[340px] w-full flex-1 sm:min-h-[390px]">
+                    <div className="h-[410px] w-full overflow-hidden sm:h-[450px]">
                       {second && secondary === 'AIS traffic' ? (
                         <CpaPlot staleFeed={staleFeed} />
                       ) : second && secondary === 'Charts (Swipe)' && !docked ? (
@@ -2329,28 +2530,28 @@ function App() {
                           telemetry={telemetry}
                         />
                       ) : second && secondary === 'OpenCPN Profile' && !docked ? (
-                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-4 text-[#F59E0B]">
+                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-3 text-[#F59E0B]">
                           <div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
                               <div>
-                                <h3 className="text-base font-bold text-[#F8FAFC]">
+                                <h3 className="text-sm font-bold text-[#F8FAFC]">
                                   OpenCPN / OpenPlotter Core &amp; Chart Settings
                                 </h3>
-                                <p className="text-xs text-[#38BDF8]">
+                                <p className="text-[11px] text-[#38BDF8]">
                                   UK tidal safety, vector rendering &amp; quick layer hotkeys (S / T / A)
                                 </p>
                               </div>
-                              <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-1 text-[11px] font-bold text-[#22C55E]">
+                              <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
                                 SAFE DEPTH: {safetyDepthNum.toFixed(1)} m
                               </span>
                             </div>
 
-                            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                              <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-3">
-                                <div className="text-xs font-bold text-[#38BDF8]">
+                            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                              <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2.5">
+                                <div className="text-[11px] font-bold text-[#38BDF8]">
                                   ORIENTATION &amp; RELATIVE MOTION
                                 </div>
-                                <div className="mt-2 flex gap-2">
+                                <div className="mt-1.5 flex gap-2">
                                   {(['North-Up', 'Head-Up'] as const).map((mode) => (
                                     <button
                                       key={mode}
@@ -2359,7 +2560,7 @@ function App() {
                                       onClick={() =>
                                         setNavProfile((prev) => ({ ...prev, orientation: mode }))
                                       }
-                                      className={`${button} min-h-9 flex-1 border px-2 text-xs font-bold ${
+                                      className={`min-h-8 flex-1 cursor-pointer rounded-lg border px-2 text-xs font-bold ${
                                         navProfile.orientation === mode
                                           ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
                                           : 'border-[#F59E0B]/40 text-[#F59E0B]'
@@ -2369,7 +2570,7 @@ function App() {
                                     </button>
                                   ))}
                                 </div>
-                                <div className="mt-2.5 flex flex-wrap gap-2">
+                                <div className="mt-2 flex flex-wrap gap-1.5">
                                   <button
                                     type="button"
                                     aria-pressed={navProfile.lookAhead}
@@ -2379,7 +2580,7 @@ function App() {
                                         lookAhead: !prev.lookAhead,
                                       }))
                                     }
-                                    className={`${button} min-h-9 border px-2.5 text-xs font-bold ${
+                                    className={`min-h-8 cursor-pointer rounded-lg border px-2 text-[11px] font-bold ${
                                       navProfile.lookAhead
                                         ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                                         : 'border-[#F59E0B]/40 text-[#F59E0B]'
@@ -2396,7 +2597,7 @@ function App() {
                                         showHeading: !prev.showHeading,
                                       }))
                                     }
-                                    className={`${button} min-h-9 border px-2.5 text-xs font-bold ${
+                                    className={`min-h-8 cursor-pointer rounded-lg border px-2 text-[11px] font-bold ${
                                       navProfile.showHeading
                                         ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
                                         : 'border-[#F59E0B]/30 text-[#F59E0B]/60'
@@ -2413,7 +2614,7 @@ function App() {
                                         showCog: !prev.showCog,
                                       }))
                                     }
-                                    className={`${button} min-h-9 border px-2.5 text-xs font-bold ${
+                                    className={`min-h-8 cursor-pointer rounded-lg border px-2 text-[11px] font-bold ${
                                       navProfile.showCog
                                         ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                                         : 'border-[#F59E0B]/30 text-[#F59E0B]/60'
@@ -2424,11 +2625,11 @@ function App() {
                                 </div>
                               </div>
 
-                              <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-3">
-                                <div className="text-xs font-bold text-[#38BDF8]">
+                              <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2.5">
+                                <div className="text-[11px] font-bold text-[#38BDF8]">
                                   SAFETY DEPTH &amp; BUFFER (M)
                                 </div>
-                                <div className="mt-2 grid grid-cols-2 gap-3 text-xs">
+                                <div className="mt-1.5 grid grid-cols-2 gap-2.5 text-xs">
                                   <label className="block">
                                     <span className="font-semibold text-[#F59E0B]">
                                       Draft: {navProfile.draftM.toFixed(1)}m
@@ -2468,17 +2669,17 @@ function App() {
                                     />
                                   </label>
                                 </div>
-                                <p className="mt-2 text-[11px] text-[#38BDF8]">
+                                <p className="mt-1.5 text-[10px] text-[#38BDF8]">
                                   4-colour depth shading uses draft + safety buffer to flag shoals.
                                 </p>
                               </div>
                             </div>
 
-                            <div className="mt-3 rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/60 p-3">
-                              <div className="text-xs font-bold text-[#38BDF8]">
+                            <div className="mt-2.5 rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/60 p-2.5">
+                              <div className="text-[11px] font-bold text-[#38BDF8]">
                                 OPENCPN CHART ENGINE &amp; HOTKEY LAYERS (S / T / A)
                               </div>
-                              <div className="mt-2 flex flex-wrap gap-2">
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
                                 {[
                                   ['OpenGL', 'openGl'],
                                   ['Quilt [Q]', 'quiltingQ'],
@@ -2500,7 +2701,7 @@ function App() {
                                           [key]: !active,
                                         }))
                                       }
-                                      className={`${button} min-h-8 border px-2.5 text-xs font-bold ${
+                                      className={`min-h-7 cursor-pointer rounded-lg border px-2 text-[11px] font-bold ${
                                         active
                                           ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                                           : 'border-[#F59E0B]/35 bg-[#090A0D] text-[#F59E0B]'
@@ -2514,7 +2715,7 @@ function App() {
                             </div>
                           </div>
 
-                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 pt-2 text-xs text-[#38BDF8]">
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 pt-1.5 text-[11px] text-[#38BDF8]">
                             <span>
                               North-Up for passage; Head-Up for tight harbour pilotage · HDG vs COG shows set/drift.
                             </span>
@@ -2636,27 +2837,12 @@ function App() {
                               telemetryStatus={telemetryStatus}
                               onNotify={notify}
                             />
-                          ) : secondary.includes('Media') ? (
-                            <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-                              <p className="text-sm font-semibold text-[#22C55E]">
-                                Single-app · flac_ax · DAC exclusive
-                              </p>
-                              <button
-                                disabled={alertWake}
-                                className={`${button} border px-6 text-sm font-bold disabled:cursor-not-allowed disabled:border-[#EF4444] disabled:bg-[#240B0E] disabled:text-[#EF4444] ${
-                                  playing
-                                    ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
-                                    : 'border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]'
-                                }`}
-                                onClick={() => setPlaying(!playing)}
-                              >
-                                {alertWake
-                                  ? 'Priority alert · Playback suspended'
-                                  : playing
-                                  ? 'Pause audio preview'
-                                  : 'Play audio preview'}
-                              </button>
-                            </div>
+                          ) : secondary.includes('Now playing') ? (
+                            <FlacNowPlayingPanel
+                              alertWake={alertWake}
+                              playing={playing}
+                              onTogglePlay={() => setPlaying(!playing)}
+                            />
                           ) : (
                             <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
                               <p className="text-sm font-semibold text-[#38BDF8]">
