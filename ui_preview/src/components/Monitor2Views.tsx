@@ -148,8 +148,8 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
               const x = 130 + ((Math.sin(angle) * clampedRange) / rangeNm) * radius;
               const y = 110 - ((Math.cos(angle) * clampedRange) / rangeNm) * radius;
               const cpaRatio = Math.min(1, t.cpa / rangeNm);
-              const cpaX = 130 + ((Math.sin(angle) * cpaRatio) / 1) * radius;
-              const cpaY = 110 - ((Math.cos(angle) * cpaRatio) / 1) * radius;
+              const cpaX = 130 + (Math.sin(angle) * cpaRatio) * radius;
+              const cpaY = 110 - (Math.cos(angle) * cpaRatio) * radius;
               const tightCpa = t.cpa < 1.0;
               const strokeColor = tightCpa ? '#EF4444' : '#22C55E';
 
@@ -480,6 +480,11 @@ export function FlacNowPlayingPanel({
     }
   };
 
+  const bitrateLabel =
+    activeEntry.spec.split('·')[2]?.trim() ||
+    fallbackTrack?.spec.split('·')[2]?.trim() ||
+    '2,842 kbps';
+
   return (
     <div className="relative flex h-full flex-col justify-between overflow-hidden bg-[#11100e] p-2.5 text-[#f5f5f0] tabular-nums">
       <div
@@ -491,72 +496,41 @@ export function FlacNowPlayingPanel({
         }}
       />
 
-      <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-[#9e9b91]">
-        <span>24-Bit Direct Output · DAC Exclusive</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-1.5 text-[10px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="uppercase tracking-wider text-[#9e9b91]">
+            24-Bit Direct Output · DAC Exclusive
+          </span>
+          <span className="font-mono text-[9px] text-[#b5b1a6]">
+            24-BIT · 96.0 kHz · {bitrateLabel}
+          </span>
+        </div>
         <span className="inline-flex items-center gap-1.5 rounded-md border border-[#f4b41a]/40 bg-[#f4b41a]/15 px-2 py-0.5 text-[9px] font-bold text-[#f4b41a]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#f4b41a]" />
           FLAC
         </span>
       </div>
 
-      <div className="my-1 flex min-h-0 flex-1 items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-[#1c1a17] p-2.5">
-        <div
-          className="flex h-full w-40 shrink-0 flex-col justify-between rounded-xl p-2.5"
-          style={{
-            background:
-              'radial-gradient(circle at 80% 20%, rgba(244, 180, 26, 0.25), transparent 55%), radial-gradient(circle at 20% 85%, rgba(217, 56, 41, 0.22), transparent 55%), linear-gradient(145deg, #2b2419 0%, #14120e 100%)',
-          }}
-        >
-          <div>
-            <div className="text-lg font-black tracking-[0.14em] text-[#f4b41a]">LEGEND</div>
-            <div className="text-[9px] uppercase tracking-widest text-white/80">
-              Bob Marley &amp; The Wailers
-            </div>
+      <div className="my-1 flex min-h-0 flex-1 flex-col justify-between rounded-xl border border-white/10 bg-[#1c1a17] px-3 py-2">
+        {prevEntry ? (
+          <div className="truncate font-mono text-[10px] text-[#9CA3AF]">
+            {prevEntry.trackNumber}. {prevEntry.title} · {prevEntry.artist} · {prevEntry.album} ·{' '}
+            {prevEntry.duration}
           </div>
-          <div className="self-end rounded border border-[#f4b41a]/40 bg-[#141414]/90 px-2 py-0.5 font-mono text-[9px] font-bold tracking-wider text-[#f4b41a]">
-            24/96 FLAC
+        ) : (
+          <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
+        )}
+
+        <div className="my-1">
+          <div className="truncate text-sm font-bold text-[#f8fafc]">
+            {activeEntry.trackNumber}. {activeEntry.title}
           </div>
-        </div>
-
-        <div className="flex min-w-0 flex-1 flex-col justify-between">
-          {prevEntry ? (
-            <div className="truncate font-mono text-[10px] text-[#9CA3AF]">
-              {prevEntry.trackNumber}. {prevEntry.title} · {prevEntry.artist} · {prevEntry.album} ·{' '}
-              {prevEntry.duration}
-            </div>
-          ) : (
-            <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
-          )}
-
-          <div className="my-0.5">
-            <div className="truncate text-sm font-bold text-[#f8fafc]">
-              {activeEntry.trackNumber}. {activeEntry.title}
-            </div>
-            <div className="truncate text-[11px] text-[#9e9b91]">
-              {activeEntry.artist} · {activeEntry.album} · {activeEntry.duration}
-            </div>
-            <div className="mt-1 flex flex-wrap gap-1.5 font-mono text-[9px] text-[#b5b1a6]">
-              <span className="rounded bg-white/5 px-1.5 py-0.5">24-BIT</span>
-              <span className="rounded bg-white/5 px-1.5 py-0.5">96.0 kHz</span>
-              <span className="rounded bg-white/5 px-1.5 py-0.5">
-                {activeEntry.spec.split('·')[2]?.trim() ||
-                  fallbackTrack?.spec.split('·')[2]?.trim() ||
-                  '2,842 kbps'}
-              </span>
-            </div>
+          <div className="truncate text-[11px] text-[#9e9b91]">
+            {activeEntry.artist} · {activeEntry.album} · {activeEntry.duration}
           </div>
-
-          {nextEntry ? (
-            <div className="truncate font-mono text-[10px] text-[#9CA3AF]">
-              {nextEntry.trackNumber}. {nextEntry.title} · {nextEntry.artist} · {nextEntry.album} ·{' '}
-              {nextEntry.duration}
-            </div>
-          ) : (
-            <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
-          )}
 
           <div className="mt-1.5">
-            <div className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+            <div className="mb-0.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
               <div
                 className="h-full rounded-full"
                 style={{
@@ -571,9 +545,17 @@ export function FlacNowPlayingPanel({
             </div>
           </div>
         </div>
+
+        {nextEntry ? (
+          <div className="truncate font-mono text-[10px] text-[#9CA3AF]">
+            {nextEntry.trackNumber}. {nextEntry.title} · {nextEntry.artist} · {nextEntry.album} ·{' '}
+            {nextEntry.duration}
+          </div>
+        ) : (
+          <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
+        )}
       </div>
 
-      {/* Crisp 24x24 Play / Pause / Stop + Prev / Next / Shuffle / Repeat */}
       <div className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-[#1c1a17] px-2.5 py-1.5">
         <button
           type="button"
