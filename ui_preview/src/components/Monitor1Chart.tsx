@@ -159,20 +159,17 @@ export function Chart({
 
   return (
     <div className="flex h-full flex-col bg-[#090A0D] text-[#F59E0B] tabular-nums">
-      {/* Slim ~16px top bar so ~90%+ of height stays dedicated to chart/satellite */}
       <div className="flex h-4 shrink-0 items-center justify-between gap-1.5 overflow-hidden whitespace-nowrap border-b border-[#F59E0B]/25 px-1.5 text-[8px]">
-        <div className="flex min-w-0 items-center gap-1.5 truncate">
-          <span className="font-bold text-[#38BDF8]">
-            {viewKind === 'satellite'
-              ? `SAT ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
-              : `OpenSeaMap · ${navProfile.orientation.toUpperCase()} · SAFE ${safetyDepth}M`}
-          </span>
-        </div>
+        <span className="truncate font-bold text-[#38BDF8]">
+          {viewKind === 'satellite'
+            ? `SAT ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
+            : `OpenSeaMap · ${navProfile.orientation.toUpperCase()} · SAFE ${safetyDepth}M`}
+        </span>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             aria-pressed={viewKind === 'satellite'}
-            className={`cursor-pointer rounded border px-1 leading-none py-0.5 text-[7px] font-bold ${
+            className={`cursor-pointer rounded border px-1 py-0.5 text-[7px] font-bold leading-none ${
               viewKind === 'satellite'
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
@@ -231,9 +228,17 @@ export function Chart({
               </button>
               <button
                 type="button"
+                aria-pressed={hidden}
+                className="cursor-pointer rounded border border-[#F59E0B]/40 px-1 py-0.5 text-[7px] font-semibold leading-none text-[#F59E0B]"
+                onClick={() => setHidden(!hidden)}
+              >
+                {hidden ? 'Show' : 'Hide'}
+              </button>
+              <button
+                type="button"
                 className="cursor-pointer rounded border border-[#F59E0B]/50 px-1 py-0.5 text-[7px] font-semibold leading-none text-[#F59E0B]"
                 onClick={() => {
-                  setAttempt(attempt + 1);
+                  setAttempt((a) => a + 1);
                   setHidden(false);
                   setUseFallbackChart(false);
                 }}
@@ -253,7 +258,6 @@ export function Chart({
         </div>
       </div>
 
-      {/* Main Chart / Satellite Viewport (~90%+ of Monitor 01 height) */}
       <div
         onPointerDown={handleViewportPointerDown}
         onPointerUp={handleViewportPointerUp}
