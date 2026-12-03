@@ -1,0 +1,1309 @@
+﻿{
+    "type":  "CoverageCollection",
+    "domainType":  "PointSeries",
+    "referencing":  [
+                        {
+                            "coordinates":  [
+                                                "locationId"
+                                            ],
+                            "system":  {
+                                           "type":  "IdentifierRS",
+                                           "label":  {
+                                                         "en":  "location identifier"
+                                                     },
+                                           "targetConcept":  {
+                                                                 "label":  {
+                                                                               "en":  "location identifier"
+                                                                           }
+                                                             },
+                                           "identifiers":  {
+                                                               "00322632":  {
+                                                                                "label":  {
+                                                                                              "en":  "00322632"
+                                                                                          }
+                                                                            }
+                                                           }
+                                       }
+                        },
+                        {
+                            "coordinates":  [
+                                                "t"
+                                            ],
+                            "system":  {
+                                           "type":  "TemporalRS",
+                                           "calendar":  "Gregorian"
+                                       }
+                        },
+                        {
+                            "coordinates":  [
+                                                "x",
+                                                "y",
+                                                "z"
+                                            ],
+                            "system":  {
+                                           "type":  "GeographicCRS",
+                                           "id":  "https://www.opengis.net/def/crs/EPSG/0/4979"
+                                       }
+                        },
+                        {
+                            "coordinates":  [
+                                                "percentiles"
+                                            ],
+                            "system":  {
+                                           "type":  "IdentifierRS",
+                                           "label":  {
+                                                         "en":  "percentiles"
+                                                     },
+                                           "targetConcept":  {
+                                                                 "label":  {
+                                                                               "en":  "percentiles"
+                                                                           }
+                                                             },
+                                           "identifiers":  {
+                                                               "5":  {
+                                                                         "label":  {
+                                                                                       "en":  "5th percentile"
+                                                                                   }
+                                                                     },
+                                                               "10":  {
+                                                                          "label":  {
+                                                                                        "en":  "10th percentile"
+                                                                                    }
+                                                                      },
+                                                               "15":  {
+                                                                          "label":  {
+                                                                                        "en":  "15th percentile"
+                                                                                    }
+                                                                      },
+                                                               "20":  {
+                                                                          "label":  {
+                                                                                        "en":  "20th percentile"
+                                                                                    }
+                                                                      },
+                                                               "25":  {
+                                                                          "label":  {
+                                                                                        "en":  "25th percentile"
+                                                                                    }
+                                                                      },
+                                                               "30":  {
+                                                                          "label":  {
+                                                                                        "en":  "30th percentile"
+                                                                                    }
+                                                                      },
+                                                               "40":  {
+                                                                          "label":  {
+                                                                                        "en":  "40th percentile"
+                                                                                    }
+                                                                      },
+                                                               "50":  {
+                                                                          "label":  {
+                                                                                        "en":  "50th percentile"
+                                                                                    }
+                                                                      },
+                                                               "60":  {
+                                                                          "label":  {
+                                                                                        "en":  "60th percentile"
+                                                                                    }
+                                                                      },
+                                                               "70":  {
+                                                                          "label":  {
+                                                                                        "en":  "70th percentile"
+                                                                                    }
+                                                                      },
+                                                               "75":  {
+                                                                          "label":  {
+                                                                                        "en":  "75th percentile"
+                                                                                    }
+                                                                      },
+                                                               "80":  {
+                                                                          "label":  {
+                                                                                        "en":  "80th percentile"
+                                                                                    }
+                                                                      },
+                                                               "85":  {
+                                                                          "label":  {
+                                                                                        "en":  "85th percentile"
+                                                                                    }
+                                                                      },
+                                                               "90":  {
+                                                                          "label":  {
+                                                                                        "en":  "90th percentile"
+                                                                                    }
+                                                                      },
+                                                               "95":  {
+                                                                          "label":  {
+                                                                                        "en":  "95th percentile"
+                                                                                    }
+                                                                      }
+                                                           }
+                                       }
+                        }
+                    ],
+    "coverages":  [
+                      {
+                          "type":  "Coverage",
+                          "id":  "airPressureAtSeaLevel",
+                          "parameters":  {
+                                             "airPressureAtSeaLevel":  {
+                                                                           "type":  "Parameter",
+                                                                           "observedProperty":  {
+                                                                                                    "label":  {
+                                                                                                                  "en":  "air_pressure_at_sea_level"
+                                                                                                              }
+                                                                                                },
+                                                                           "unit":  {
+                                                                                        "symbol":  "Pa"
+                                                                                    },
+                                                                           "custom":  {
+                                                                                          "fileSuffix":  {
+                                                                                                             "label":  {
+                                                                                                                           "en":  "pressure_at_mean_sea_level.nc"
+                                                                                                                       }
+                                                                                                         }
+                                                                                      }
+                                                                       }
+                                         },
+                          "domain":  {
+                                         "type":  "Domain",
+                                         "axes":  {
+                                                      "locationId":  {
+                                                                         "values":  [
+                                                                                        "00322632"
+                                                                                    ]
+                                                                     },
+                                                      "percentiles":  {
+                                                                          "values":  [
+                                                                                         "5",
+                                                                                         "10",
+                                                                                         "15",
+                                                                                         "20",
+                                                                                         "25",
+                                                                                         "30",
+                                                                                         "40",
+                                                                                         "50",
+                                                                                         "60",
+                                                                                         "70",
+                                                                                         "75",
+                                                                                         "80",
+                                                                                         "85",
+                                                                                         "90",
+                                                                                         "95"
+                                                                                     ]
+                                                                      },
+                                                      "t":  {
+                                                                "values":  [
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ]
+                                                            },
+                                                      "x":  {
+                                                                "values":  [
+                                                                               -0.75
+                                                                           ]
+                                                            },
+                                                      "y":  {
+                                                                "values":  [
+                                                                               45.2
+                                                                           ]
+                                                            },
+                                                      "z":  {
+                                                                "values":  [
+                                                                               2.0
+                                                                           ]
+                                                            }
+                                                  }
+                                     },
+                          "ranges":  {
+                                         "airPressureAtSeaLevel":  {
+                                                                       "type":  "NdArray",
+                                                                       "dataType":  "float",
+                                                                       "axisNames":  [
+                                                                                         "percentiles",
+                                                                                         "t"
+                                                                                     ],
+                                                                       "shape":  [
+                                                                                     15,
+                                                                                     6
+                                                                                 ],
+                                                                       "values":  [
+                                                                                      103010.0,
+                                                                                      103020.0,
+                                                                                      103030.0,
+                                                                                      103040.0,
+                                                                                      103050.0,
+                                                                                      103060.0,
+                                                                                      103380.0,
+                                                                                      103390.0,
+                                                                                      103209.0,
+                                                                                      103219.0,
+                                                                                      103229.0,
+                                                                                      103239.0,
+                                                                                      103360.0,
+                                                                                      103370.0,
+                                                                                      103380.0,
+                                                                                      103390.0,
+                                                                                      103211.0,
+                                                                                      103222.0,
+                                                                                      103367.0,
+                                                                                      103379.0,
+                                                                                      103391.0,
+                                                                                      103413.0,
+                                                                                      103475.0,
+                                                                                      103538.0,
+                                                                                      103300.0,
+                                                                                      103321.0,
+                                                                                      103342.0,
+                                                                                      103353.0,
+                                                                                      103363.0,
+                                                                                      103374.0,
+                                                                                      103276.0,
+                                                                                      103303.0,
+                                                                                      103329.0,
+                                                                                      103356.0,
+                                                                                      103383.0,
+                                                                                      103397.0,
+                                                                                      103427.0,
+                                                                                      103438.0,
+                                                                                      103449.0,
+                                                                                      103472.0,
+                                                                                      103494.0,
+                                                                                      103516.0,
+                                                                                      103426.0,
+                                                                                      103459.0,
+                                                                                      103492.0,
+                                                                                      103526.0,
+                                                                                      103559.0,
+                                                                                      103612.0,
+                                                                                      103773.0,
+                                                                                      103374.0,
+                                                                                      103418.0,
+                                                                                      103438.0,
+                                                                                      103459.0,
+                                                                                      103480.0,
+                                                                                      103767.0,
+                                                                                      103790.0,
+                                                                                      103874.0,
+                                                                                      103368.0,
+                                                                                      103430.0,
+                                                                                      103467.0,
+                                                                                      103702.0,
+                                                                                      103736.0,
+                                                                                      103770.0,
+                                                                                      103810.0,
+                                                                                      103905.0,
+                                                                                      102874.0,
+                                                                                      103041.0,
+                                                                                      103133.0,
+                                                                                      103179.0,
+                                                                                      103246.0,
+                                                                                      103330.0,
+                                                                                      103446.0,
+                                                                                      103013.0,
+                                                                                      103183.0,
+                                                                                      103331.0,
+                                                                                      103467.0,
+                                                                                      103531.0,
+                                                                                      103595.0,
+                                                                                      102938.0,
+                                                                                      103022.0,
+                                                                                      103107.0,
+                                                                                      103192.0,
+                                                                                      103271.0,
+                                                                                      103349.0,
+                                                                                      102042.0,
+                                                                                      102204.0,
+                                                                                      102261.0,
+                                                                                      102318.0,
+                                                                                      102471.0,
+                                                                                      102662.0
+                                                                                  ]
+                                                                   }
+                                     }
+                      },
+                      {
+                          "type":  "Coverage",
+                          "id":  "rainfallRate",
+                          "parameters":  {
+                                             "rainfallRate":  {
+                                                                  "type":  "Parameter",
+                                                                  "observedProperty":  {
+                                                                                           "label":  {
+                                                                                                         "en":  "rainfall_rate"
+                                                                                                     }
+                                                                                       },
+                                                                  "unit":  {
+                                                                               "symbol":  "m s-1"
+                                                                           },
+                                                                  "custom":  {
+                                                                                 "fileSuffix":  {
+                                                                                                    "label":  {
+                                                                                                                  "en":  "rainfall_rate.nc"
+                                                                                                              }
+                                                                                                }
+                                                                             }
+                                                              }
+                                         },
+                          "domain":  {
+                                         "type":  "Domain",
+                                         "axes":  {
+                                                      "locationId":  {
+                                                                         "values":  [
+                                                                                        "00322632"
+                                                                                    ]
+                                                                     },
+                                                      "percentiles":  {
+                                                                          "values":  [
+                                                                                         "5",
+                                                                                         "10",
+                                                                                         "15",
+                                                                                         "20",
+                                                                                         "25",
+                                                                                         "30",
+                                                                                         "40",
+                                                                                         "50",
+                                                                                         "60",
+                                                                                         "70",
+                                                                                         "75",
+                                                                                         "80",
+                                                                                         "85",
+                                                                                         "90",
+                                                                                         "95"
+                                                                                     ]
+                                                                      },
+                                                      "t":  {
+                                                                "values":  [
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ]
+                                                            },
+                                                      "x":  {
+                                                                "values":  [
+                                                                               -0.75
+                                                                           ]
+                                                            },
+                                                      "y":  {
+                                                                "values":  [
+                                                                               45.2
+                                                                           ]
+                                                            },
+                                                      "z":  {
+                                                                "values":  [
+                                                                               2.0
+                                                                           ]
+                                                            }
+                                                  }
+                                     },
+                          "ranges":  {
+                                         "rainfallRate":  {
+                                                              "type":  "NdArray",
+                                                              "dataType":  "float",
+                                                              "axisNames":  [
+                                                                                "percentiles",
+                                                                                "t"
+                                                                            ],
+                                                              "shape":  [
+                                                                            15,
+                                                                            6
+                                                                        ],
+                                                              "values":  [
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             1.8626451E-09,
+                                                                             3.7252903E-09,
+                                                                             4.656613E-09,
+                                                                             6.519258E-09,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             1.8626451E-09,
+                                                                             2.7939677E-09,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             4.656613E-09,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             9.313226E-10,
+                                                                             3.7252903E-09,
+                                                                             5.5879354E-09,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             9.313226E-10,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0,
+                                                                             0.0
+                                                                         ]
+                                                          }
+                                     }
+                      },
+                      {
+                          "type":  "Coverage",
+                          "id":  "visibilityInAir1p5m",
+                          "parameters":  {
+                                             "visibilityInAir1p5m":  {
+                                                                         "type":  "Parameter",
+                                                                         "observedProperty":  {
+                                                                                                  "label":  {
+                                                                                                                "en":  "visibility_in_air"
+                                                                                                            }
+                                                                                              },
+                                                                         "unit":  {
+                                                                                      "symbol":  "m"
+                                                                                  },
+                                                                         "custom":  {
+                                                                                        "fileSuffix":  {
+                                                                                                           "label":  {
+                                                                                                                         "en":  "visibility_at_screen_level.nc"
+                                                                                                                     }
+                                                                                                       },
+                                                                                        "height":  {
+                                                                                                       "label":  {
+                                                                                                                     "en":  "height 1.5m"
+                                                                                                                 }
+                                                                                                   }
+                                                                                    }
+                                                                     }
+                                         },
+                          "domain":  {
+                                         "type":  "Domain",
+                                         "axes":  {
+                                                      "locationId":  {
+                                                                         "values":  [
+                                                                                        "00322632"
+                                                                                    ]
+                                                                     },
+                                                      "percentiles":  {
+                                                                          "values":  [
+                                                                                         "5",
+                                                                                         "10",
+                                                                                         "15",
+                                                                                         "20",
+                                                                                         "25",
+                                                                                         "30",
+                                                                                         "40",
+                                                                                         "50",
+                                                                                         "60",
+                                                                                         "70",
+                                                                                         "75",
+                                                                                         "80",
+                                                                                         "85",
+                                                                                         "90",
+                                                                                         "95"
+                                                                                     ]
+                                                                      },
+                                                      "t":  {
+                                                                "values":  [
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ]
+                                                            },
+                                                      "x":  {
+                                                                "values":  [
+                                                                               -0.75
+                                                                           ]
+                                                            },
+                                                      "y":  {
+                                                                "values":  [
+                                                                               45.2
+                                                                           ]
+                                                            },
+                                                      "z":  {
+                                                                "values":  [
+                                                                               2.0
+                                                                           ]
+                                                            }
+                                                  }
+                                     },
+                          "ranges":  {
+                                         "visibilityInAir1p5m":  {
+                                                                     "type":  "NdArray",
+                                                                     "dataType":  "float",
+                                                                     "axisNames":  [
+                                                                                       "percentiles",
+                                                                                       "t"
+                                                                                   ],
+                                                                     "shape":  [
+                                                                                   15,
+                                                                                   6
+                                                                               ],
+                                                                     "values":  [
+                                                                                    10271.0,
+                                                                                    10870.0,
+                                                                                    11469.0,
+                                                                                    12068.0,
+                                                                                    12667.0,
+                                                                                    13265.0,
+                                                                                    24250.0,
+                                                                                    24625.0,
+                                                                                    18814.0,
+                                                                                    20093.0,
+                                                                                    20365.0,
+                                                                                    20638.0,
+                                                                                    17257.0,
+                                                                                    17515.0,
+                                                                                    17772.0,
+                                                                                    18204.0,
+                                                                                    7900.0,
+                                                                                    8800.0,
+                                                                                    11102.0,
+                                                                                    12000.0,
+                                                                                    13205.0,
+                                                                                    14243.0,
+                                                                                    14959.0,
+                                                                                    15676.0,
+                                                                                    18164.0,
+                                                                                    18765.0,
+                                                                                    19365.0,
+                                                                                    19666.0,
+                                                                                    19966.0,
+                                                                                    21141.0,
+                                                                                    99.0,
+                                                                                    385.0,
+                                                                                    6000.0,
+                                                                                    6800.0,
+                                                                                    8650.0,
+                                                                                    8876.0,
+                                                                                    8100.0,
+                                                                                    9500.0,
+                                                                                    11796.0,
+                                                                                    16695.0,
+                                                                                    18281.0,
+                                                                                    19311.0,
+                                                                                    5800.0,
+                                                                                    9200.0,
+                                                                                    10082.0,
+                                                                                    10803.0,
+                                                                                    11524.0,
+                                                                                    13595.0,
+                                                                                    20509.0,
+                                                                                    95.0,
+                                                                                    4800.0,
+                                                                                    5700.0,
+                                                                                    10136.0,
+                                                                                    11341.0,
+                                                                                    21632.0,
+                                                                                    22754.0,
+                                                                                    23877.0,
+                                                                                    14898.0,
+                                                                                    15796.0,
+                                                                                    16214.0,
+                                                                                    16664.0,
+                                                                                    17064.0,
+                                                                                    17464.0,
+                                                                                    17864.0,
+                                                                                    18795.0,
+                                                                                    80.0,
+                                                                                    22422.0,
+                                                                                    23114.0,
+                                                                                    23459.0,
+                                                                                    23805.0,
+                                                                                    24151.0,
+                                                                                    24497.0,
+                                                                                    9639.0,
+                                                                                    10000.0,
+                                                                                    12639.0,
+                                                                                    14204.0,
+                                                                                    16000.0,
+                                                                                    16898.0,
+                                                                                    8876.0,
+                                                                                    9400.0,
+                                                                                    12932.0,
+                                                                                    17000.0,
+                                                                                    19041.0,
+                                                                                    20660.0,
+                                                                                    3700.0,
+                                                                                    4296.0,
+                                                                                    4750.0,
+                                                                                    5204.0,
+                                                                                    6200.0,
+                                                                                    7500.0
+                                                                                ]
+                                                                 }
+                                     }
+                      },
+                      {
+                          "type":  "Coverage",
+                          "id":  "weatherCodeMode1hourPt01h",
+                          "parameters":  {
+                                             "weatherCodeMode1hourPt01h":  {
+                                                                               "type":  "Parameter",
+                                                                               "observedProperty":  {
+                                                                                                        "label":  {
+                                                                                                                      "en":  "weather_code"
+                                                                                                                  }
+                                                                                                    },
+                                                                               "unit":  {
+                                                                                            "symbol":  "1"
+                                                                                        },
+                                                                               "custom":  {
+                                                                                              "cellMethods":  {
+                                                                                                                  "label":  {
+                                                                                                                                "en":  "time: mode (interval: 1 hour)"
+                                                                                                                            }
+                                                                                                              },
+                                                                                              "fileSuffix":  {
+                                                                                                                 "label":  {
+                                                                                                                               "en":  "modal_weather_symbol_from_PT01H_symbols_PT01H.nc"
+                                                                                                                           }
+                                                                                                             },
+                                                                                              "timePeriod":  {
+                                                                                                                 "label":  {
+                                                                                                                               "en":  "PT01H"
+                                                                                                                           }
+                                                                                                             }
+                                                                                          }
+                                                                           }
+                                         },
+                          "domain":  {
+                                         "type":  "Domain",
+                                         "axes":  {
+                                                      "locationId":  {
+                                                                         "values":  [
+                                                                                        "00322632"
+                                                                                    ]
+                                                                     },
+                                                      "percentiles":  {
+                                                                          "values":  [
+                                                                                         "50"
+                                                                                     ]
+                                                                      },
+                                                      "t":  {
+                                                                "values":  [
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ],
+                                                                "bounds":  [
+                                                                               "2026-12-03T00:00:00Z",
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ]
+                                                            },
+                                                      "x":  {
+                                                                "values":  [
+                                                                               -0.75
+                                                                           ]
+                                                            },
+                                                      "y":  {
+                                                                "values":  [
+                                                                               45.2
+                                                                           ]
+                                                            },
+                                                      "z":  {
+                                                                "values":  [
+                                                                               2.0
+                                                                           ]
+                                                            }
+                                                  }
+                                     },
+                          "ranges":  {
+                                         "weatherCodeMode1hourPt01h":  {
+                                                                           "type":  "NdArray",
+                                                                           "dataType":  "float",
+                                                                           "axisNames":  [
+                                                                                             "percentiles",
+                                                                                             "t"
+                                                                                         ],
+                                                                           "shape":  [
+                                                                                         1,
+                                                                                         6
+                                                                                     ],
+                                                                           "values":  [
+                                                                                          1.0,
+                                                                                          1.0,
+                                                                                          1.0,
+                                                                                          1.0,
+                                                                                          3.0,
+                                                                                          3.0
+                                                                                      ]
+                                                                       }
+                                     }
+                      },
+                      {
+                          "type":  "Coverage",
+                          "id":  "windFromDirection10mMean",
+                          "parameters":  {
+                                             "windFromDirection10mMean":  {
+                                                                              "type":  "Parameter",
+                                                                              "observedProperty":  {
+                                                                                                       "label":  {
+                                                                                                                     "en":  "wind_from_direction"
+                                                                                                                 }
+                                                                                                   },
+                                                                              "unit":  {
+                                                                                           "symbol":  "degrees"
+                                                                                       },
+                                                                              "custom":  {
+                                                                                             "cellMethods":  {
+                                                                                                                 "label":  {
+                                                                                                                               "en":  "realization: mean"
+                                                                                                                           }
+                                                                                                             },
+                                                                                             "fileSuffix":  {
+                                                                                                                "label":  {
+                                                                                                                              "en":  "wind_direction_at_10m.nc"
+                                                                                                                          }
+                                                                                                            },
+                                                                                             "height":  {
+                                                                                                            "label":  {
+                                                                                                                          "en":  "height 10.0m"
+                                                                                                                      }
+                                                                                                        }
+                                                                                         }
+                                                                          }
+                                         },
+                          "domain":  {
+                                         "type":  "Domain",
+                                         "axes":  {
+                                                      "locationId":  {
+                                                                         "values":  [
+                                                                                        "00322632"
+                                                                                    ]
+                                                                     },
+                                                      "percentiles":  {
+                                                                          "values":  [
+                                                                                         "50"
+                                                                                     ]
+                                                                      },
+                                                      "t":  {
+                                                                "values":  [
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ]
+                                                            },
+                                                      "x":  {
+                                                                "values":  [
+                                                                               -0.75
+                                                                           ]
+                                                            },
+                                                      "y":  {
+                                                                "values":  [
+                                                                               45.2
+                                                                           ]
+                                                            },
+                                                      "z":  {
+                                                                "values":  [
+                                                                               2.0
+                                                                           ]
+                                                            }
+                                                  }
+                                     },
+                          "ranges":  {
+                                         "windFromDirection10mMean":  {
+                                                                          "type":  "NdArray",
+                                                                          "dataType":  "float",
+                                                                          "axisNames":  [
+                                                                                            "percentiles",
+                                                                                            "t"
+                                                                                        ],
+                                                                          "shape":  [
+                                                                                        1,
+                                                                                        6
+                                                                                    ],
+                                                                          "values":  [
+                                                                                         114.736885,
+                                                                                         110.13167,
+                                                                                         110.696075,
+                                                                                         114.98849,
+                                                                                         112.60649,
+                                                                                         120.50267
+                                                                                     ]
+                                                                      }
+                                     }
+                      },
+                      {
+                          "type":  "Coverage",
+                          "id":  "windSpeed10m",
+                          "parameters":  {
+                                             "windSpeed10m":  {
+                                                                  "type":  "Parameter",
+                                                                  "observedProperty":  {
+                                                                                           "label":  {
+                                                                                                         "en":  "wind_speed"
+                                                                                                     }
+                                                                                       },
+                                                                  "unit":  {
+                                                                               "symbol":  "m s-1"
+                                                                           },
+                                                                  "custom":  {
+                                                                                 "fileSuffix":  {
+                                                                                                    "label":  {
+                                                                                                                  "en":  "wind_speed_at_10m.nc"
+                                                                                                              }
+                                                                                                },
+                                                                                 "height":  {
+                                                                                                "label":  {
+                                                                                                              "en":  "height 10.0m"
+                                                                                                          }
+                                                                                            }
+                                                                             }
+                                                              }
+                                         },
+                          "domain":  {
+                                         "type":  "Domain",
+                                         "axes":  {
+                                                      "locationId":  {
+                                                                         "values":  [
+                                                                                        "00322632"
+                                                                                    ]
+                                                                     },
+                                                      "percentiles":  {
+                                                                          "values":  [
+                                                                                         "5",
+                                                                                         "10",
+                                                                                         "15",
+                                                                                         "20",
+                                                                                         "25",
+                                                                                         "30",
+                                                                                         "40",
+                                                                                         "50",
+                                                                                         "60",
+                                                                                         "70",
+                                                                                         "75",
+                                                                                         "80",
+                                                                                         "85",
+                                                                                         "90",
+                                                                                         "95"
+                                                                                     ]
+                                                                      },
+                                                      "t":  {
+                                                                "values":  [
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ]
+                                                            },
+                                                      "x":  {
+                                                                "values":  [
+                                                                               -0.75
+                                                                           ]
+                                                            },
+                                                      "y":  {
+                                                                "values":  [
+                                                                               45.2
+                                                                           ]
+                                                            },
+                                                      "z":  {
+                                                                "values":  [
+                                                                               2.0
+                                                                           ]
+                                                            }
+                                                  }
+                                     },
+                          "ranges":  {
+                                         "windSpeed10m":  {
+                                                              "type":  "NdArray",
+                                                              "dataType":  "float",
+                                                              "axisNames":  [
+                                                                                "percentiles",
+                                                                                "t"
+                                                                            ],
+                                                              "shape":  [
+                                                                            15,
+                                                                            6
+                                                                        ],
+                                                              "values":  [
+                                                                             1.0,
+                                                                             1.125,
+                                                                             1.1875,
+                                                                             1.25,
+                                                                             1.3125,
+                                                                             1.375,
+                                                                             2.25,
+                                                                             2.625,
+                                                                             0.625,
+                                                                             1.0,
+                                                                             1.0625,
+                                                                             1.125,
+                                                                             1.8125,
+                                                                             1.875,
+                                                                             1.9375,
+                                                                             2.0,
+                                                                             0.375,
+                                                                             0.75,
+                                                                             1.6875,
+                                                                             1.75,
+                                                                             1.875,
+                                                                             1.9375,
+                                                                             2.0,
+                                                                             2.375,
+                                                                             1.3125,
+                                                                             1.5,
+                                                                             1.625,
+                                                                             1.6875,
+                                                                             1.75,
+                                                                             1.8125,
+                                                                             2.1875,
+                                                                             2.375,
+                                                                             2.5625,
+                                                                             2.75,
+                                                                             2.875,
+                                                                             3.0,
+                                                                             1.9375,
+                                                                             2.0625,
+                                                                             2.125,
+                                                                             2.375,
+                                                                             2.5625,
+                                                                             2.75,
+                                                                             1.0625,
+                                                                             1.1875,
+                                                                             1.25,
+                                                                             1.375,
+                                                                             1.4375,
+                                                                             1.625,
+                                                                             3.0625,
+                                                                             1.0,
+                                                                             1.125,
+                                                                             1.1875,
+                                                                             1.25,
+                                                                             1.3125,
+                                                                             2.4375,
+                                                                             2.6875,
+                                                                             2.875,
+                                                                             0.1875,
+                                                                             0.4375,
+                                                                             0.625,
+                                                                             1.875,
+                                                                             2.0,
+                                                                             2.3125,
+                                                                             2.5625,
+                                                                             2.875,
+                                                                             0.25,
+                                                                             2.8125,
+                                                                             3.3125,
+                                                                             3.5625,
+                                                                             3.875,
+                                                                             4.3125,
+                                                                             4.9375,
+                                                                             2.1875,
+                                                                             2.5625,
+                                                                             2.875,
+                                                                             3.4375,
+                                                                             3.75,
+                                                                             4.125,
+                                                                             1.375,
+                                                                             1.5625,
+                                                                             1.875,
+                                                                             2.125,
+                                                                             2.5,
+                                                                             2.8125,
+                                                                             1.625,
+                                                                             2.0,
+                                                                             2.1875,
+                                                                             2.375,
+                                                                             2.6875,
+                                                                             3.0625
+                                                                         ]
+                                                          }
+                                     }
+                      },
+                      {
+                          "type":  "Coverage",
+                          "id":  "windSpeedOfGust10mMaximumPt01h",
+                          "parameters":  {
+                                             "windSpeedOfGust10mMaximumPt01h":  {
+                                                                                    "type":  "Parameter",
+                                                                                    "observedProperty":  {
+                                                                                                             "label":  {
+                                                                                                                           "en":  "wind_speed_of_gust"
+                                                                                                                       }
+                                                                                                         },
+                                                                                    "unit":  {
+                                                                                                 "symbol":  "m s-1"
+                                                                                             },
+                                                                                    "custom":  {
+                                                                                                   "cellMethods":  {
+                                                                                                                       "label":  {
+                                                                                                                                     "en":  "time: maximum"
+                                                                                                                                 }
+                                                                                                                   },
+                                                                                                   "fileSuffix":  {
+                                                                                                                      "label":  {
+                                                                                                                                    "en":  "wind_gust_at_10m_max-PT01H.nc"
+                                                                                                                                }
+                                                                                                                  },
+                                                                                                   "height":  {
+                                                                                                                  "label":  {
+                                                                                                                                "en":  "height 10.0m"
+                                                                                                                            }
+                                                                                                              },
+                                                                                                   "timePeriod":  {
+                                                                                                                      "label":  {
+                                                                                                                                    "en":  "PT01H"
+                                                                                                                                }
+                                                                                                                  }
+                                                                                               }
+                                                                                }
+                                         },
+                          "domain":  {
+                                         "type":  "Domain",
+                                         "axes":  {
+                                                      "locationId":  {
+                                                                         "values":  [
+                                                                                        "00322632"
+                                                                                    ]
+                                                                     },
+                                                      "percentiles":  {
+                                                                          "values":  [
+                                                                                         "5",
+                                                                                         "10",
+                                                                                         "15",
+                                                                                         "20",
+                                                                                         "25",
+                                                                                         "30",
+                                                                                         "40",
+                                                                                         "50",
+                                                                                         "60",
+                                                                                         "70",
+                                                                                         "75",
+                                                                                         "80",
+                                                                                         "85",
+                                                                                         "90",
+                                                                                         "95"
+                                                                                     ]
+                                                                      },
+                                                      "t":  {
+                                                                "values":  [
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ],
+                                                                "bounds":  [
+                                                                               "2026-12-03T00:00:00Z",
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T01:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T02:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T03:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T04:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T05:00:00Z",
+                                                                               "2026-12-03T06:00:00Z"
+                                                                           ]
+                                                            },
+                                                      "x":  {
+                                                                "values":  [
+                                                                               -0.75
+                                                                           ]
+                                                            },
+                                                      "y":  {
+                                                                "values":  [
+                                                                               45.2
+                                                                           ]
+                                                            },
+                                                      "z":  {
+                                                                "values":  [
+                                                                               2.0
+                                                                           ]
+                                                            }
+                                                  }
+                                     },
+                          "ranges":  {
+                                         "windSpeedOfGust10mMaximumPt01h":  {
+                                                                                "type":  "NdArray",
+                                                                                "dataType":  "float",
+                                                                                "axisNames":  [
+                                                                                                  "percentiles",
+                                                                                                  "t"
+                                                                                              ],
+                                                                                "shape":  [
+                                                                                              15,
+                                                                                              6
+                                                                                          ],
+                                                                                "values":  [
+                                                                                               1.5,
+                                                                                               1.9375,
+                                                                                               2.0625,
+                                                                                               2.1875,
+                                                                                               2.3125,
+                                                                                               2.375,
+                                                                                               3.3125,
+                                                                                               3.5,
+                                                                                               3.625,
+                                                                                               3.8125,
+                                                                                               3.875,
+                                                                                               3.9375,
+                                                                                               3.5,
+                                                                                               3.6875,
+                                                                                               3.8125,
+                                                                                               1.5625,
+                                                                                               2.0,
+                                                                                               2.125,
+                                                                                               2.125,
+                                                                                               2.1875,
+                                                                                               2.25,
+                                                                                               2.375,
+                                                                                               2.5625,
+                                                                                               2.6875,
+                                                                                               3.0,
+                                                                                               3.125,
+                                                                                               3.3125,
+                                                                                               3.5,
+                                                                                               3.6875,
+                                                                                               3.875,
+                                                                                               1.1875,
+                                                                                               1.375,
+                                                                                               1.5,
+                                                                                               1.6875,
+                                                                                               1.875,
+                                                                                               2.0,
+                                                                                               1.75,
+                                                                                               1.9375,
+                                                                                               2.125,
+                                                                                               2.4375,
+                                                                                               2.5625,
+                                                                                               2.6875,
+                                                                                               3.6875,
+                                                                                               3.8125,
+                                                                                               3.9375,
+                                                                                               1.5,
+                                                                                               1.9375,
+                                                                                               2.125,
+                                                                                               3.4375,
+                                                                                               3.6875,
+                                                                                               4.0,
+                                                                                               4.25,
+                                                                                               4.4375,
+                                                                                               4.6875,
+                                                                                               6.0,
+                                                                                               6.1875,
+                                                                                               6.4375,
+                                                                                               6.625,
+                                                                                               6.8125,
+                                                                                               7.0625,
+                                                                                               3.875,
+                                                                                               4.125,
+                                                                                               4.25,
+                                                                                               4.375,
+                                                                                               4.5,
+                                                                                               4.625,
+                                                                                               3.875,
+                                                                                               4.1875,
+                                                                                               4.4375,
+                                                                                               4.75,
+                                                                                               4.875,
+                                                                                               5.0625,
+                                                                                               5.125,
+                                                                                               5.5,
+                                                                                               5.8125,
+                                                                                               2.25,
+                                                                                               2.5,
+                                                                                               2.75,
+                                                                                               3.375,
+                                                                                               3.5,
+                                                                                               3.6875,
+                                                                                               3.9375,
+                                                                                               4.25,
+                                                                                               4.5,
+                                                                                               3.5,
+                                                                                               3.9375,
+                                                                                               4.1875,
+                                                                                               4.4375,
+                                                                                               4.6875,
+                                                                                               4.875
+                                                                                           ]
+                                                                            }
+                                     }
+                      }
+                  ]
+}
