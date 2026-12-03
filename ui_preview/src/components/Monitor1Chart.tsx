@@ -272,7 +272,7 @@ export function Chart({
                 {activeSat.label} ({satIndex + 1}/{monitor1SatelliteImages.length})
               </span>
               <span className="rounded bg-[#090A0D]/80 px-1.5 py-0.5 text-[#22C55E]">
-                Swipe ←/→ Rotate
+                Sat Controls ←/→
               </span>
             </div>
           </div>
@@ -310,7 +310,7 @@ export function Chart({
       <div className="flex h-4 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 bg-[#090A0D] px-2 text-[8px] font-semibold">
         <span className={`truncate ${staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'}`}>
           {viewKind === 'satellite'
-            ? `Satellite ${activeSat.label} · Swipe ←/→ image · ${telemetryStatus}`
+            ? `Satellite ${activeSat.label} (${satIndex + 1}/${monitor1SatelliteImages.length}) · ${telemetryStatus}`
             : `Draft ${navProfile.draftM.toFixed(1)}+${navProfile.bufferM.toFixed(1)}m (Safe ${safetyDepth}m) · oeSENC pending · ${telemetryStatus}`}
         </span>
         {viewKind === 'chart' ? (
