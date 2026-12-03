@@ -1,22 +1,62 @@
-export type MetOfficeWeatherLabel =
-  | 'Sunny day'
-  | 'Clear night'
-  | 'Sunny intervals'
-  | 'Partly cloudy (night)'
-  | 'Cloudy'
-  | 'Overcast'
-  | 'Mist / Fog'
-  | 'Drizzle / Light rain'
-  | 'Light rain shower (day)'
-  | 'Light rain shower (night)'
-  | 'Heavy rain'
-  | 'Heavy rain shower (day)'
-  | 'Thunder shower'
-  | 'Thunder'
-  | 'Sleet / Hail'
-  | 'Light snow / Heavy snow';
+export interface MarineStreamHealth {
+  ageMs: number;
+  maxAgeMs: number;
+  lastUpdateUtc: string;
+  valid: boolean;
+}
+
+export interface MarineNavBucket {
+  depthM: number;
+  stwKn: number;
+  sogKn: number;
+  hdgDeg: number;
+  cogDeg: number;
+  rollDeg: number;
+  pitchDeg: number;
+  rotDegPerMin: number;
+  fixAgeMs: number;
+  hdop: number;
+  wgs84DatumOk: boolean;
+  tideStatus: 'Verified' | 'StaleData' | 'UnverifiedMissingData';
+  wpLabel: string;
+  wpNm: number;
+  chartScaleK: number;
+  ttwMin: number;
+  etaUtc: string;
+  gnssHealth: MarineStreamHealth;
+  navHealth: MarineStreamHealth;
+}
+
+export interface MarineHydroWeatherBucket {
+  windKn: number;
+  windAngleDeg: number;
+  baroHpa: number;
+  baroTrend: 'FALLING' | 'STEADY' | 'RISING';
+  baroHistory3h: number[];
+  shockG: number;
+  hydroHealth: MarineStreamHealth;
+  msiHealth: MarineStreamHealth;
+}
+
+export interface MarineTrafficPowerBucket {
+  batteryV: number;
+  batteryPct: number;
+  netCurrentA: number;
+  chargeSource: 'solar' | 'alternator' | 'shore' | 'discharging';
+  solarW: number;
+  freezerTempC: number;
+  tankPct: number;
+  roPct: number;
+  bilgeDry: boolean;
+  aisHealth: MarineStreamHealth;
+  powerHealth: MarineStreamHealth;
+}
 
 export interface TelemetryState {
+  nav: MarineNavBucket;
+  hydroWeather: MarineHydroWeatherBucket;
+  trafficPower: MarineTrafficPowerBucket;
+  // Flat convenience fields kept in sync for gauges & sub-panels
   depthM: number;
   stwKn: number;
   sogKn: number;
@@ -25,40 +65,139 @@ export interface TelemetryState {
   windKn: number;
   windAngleDeg: number;
   baroHpa: number;
+  baroTrend: 'FALLING' | 'STEADY' | 'RISING';
   baroHistory3h: number[];
-  baroTrend: 'STEADY' | 'RISING' | 'FALLING';
   batteryV: number;
   batteryPct: number;
+  netCurrentA: number;
+  chargeSource: 'solar' | 'alternator' | 'shore' | 'discharging';
   solarW: number;
+  freezerTempC: number;
+  tankPct: number;
   roPct: number;
-  gpsFix: boolean;
+  bilgeDry: boolean;
+  shockG: number;
   wpLabel: string;
   wpNm: number;
-  shockG: number;
+  chartScaleK: number;
+  ttwMin: number;
+  etaUtc: string;
+  rollDeg: number;
+  pitchDeg: number;
+  rotDegPerMin: number;
+  fixAgeMs: number;
+  hdop: number;
+  wgs84DatumOk: boolean;
+  tideStatus: 'Verified' | 'StaleData' | 'UnverifiedMissingData';
 }
 
-export interface ForecastSlot {
-  label: string;
-  weatherLabel: MetOfficeWeatherLabel;
-  windKn: number;
-  gustKn: number;
-  windDir: string;
-  baroHpa: number;
-  rainMm: number;
-  waveM: number;
-  solarWm2: number;
-  note: string;
-}
+function buildTelemetryState(
+  base: Omit<
+    TelemetryState,
+    'nav' | 'hydroWeather' | 'trafficPower'
+  >,
+  healthOverrides?: {
+    gnssAgeMs?: number;
+    navAgeMs?: number;
+    hydroAgeMs?: number;
+    aisAgeMs?: number;
+    msiAgeMs?: number;
+    powerAgeMs?: number;
+    utc?: string;
+  }
+): TelemetryState {
+  const utc = healthOverrides?.utc ?? '14:32:08 UTC';
+  const gnssAgeMs = healthOverrides?.gnssAgeMs ?? 850;
+  const navAgeMs = healthOverrides?.navAgeMs ?? 420;
+  const hydroAgeMs = healthOverrides?.hydroAgeMs ?? 600;
+  const aisAgeMs = healthOverrides?.aisAgeMs ?? 12000;
+  const msiAgeMs = healthOverrides?.msiAgeMs ?? 1800000;
+  const powerAgeMs = healthOverrides?.powerAgeMs ?? 1100;
 
-export interface SatFrame {
-  step: string;
-  weatherLabel: MetOfficeWeatherLabel;
-  satSource: string;
-  cloudBandY: number;
-  frontOffsetX: number;
-  irTemp: string;
-  rainMm: number;
-  summary: string;
+  const gnssHealth: MarineStreamHealth = {
+    ageMs: gnssAgeMs,
+    maxAgeMs: 5000,
+    lastUpdateUtc: utc,
+    valid: gnssAgeMs <= 5000 && base.wgs84DatumOk,
+  };
+  const navHealth: MarineStreamHealth = {
+    ageMs: navAgeMs,
+    maxAgeMs: 2000,
+    lastUpdateUtc: utc,
+    valid: navAgeMs <= 2000,
+  };
+  const hydroHealth: MarineStreamHealth = {
+    ageMs: hydroAgeMs,
+    maxAgeMs: 2000,
+    lastUpdateUtc: utc,
+    valid: hydroAgeMs <= 2000,
+  };
+  const msiHealth: MarineStreamHealth = {
+    ageMs: msiAgeMs,
+    maxAgeMs: 14400000,
+    lastUpdateUtc: utc,
+    valid: msiAgeMs <= 14400000,
+  };
+  const aisHealth: MarineStreamHealth = {
+    ageMs: aisAgeMs,
+    maxAgeMs: 600000,
+    lastUpdateUtc: utc,
+    valid: aisAgeMs <= 600000,
+  };
+  const powerHealth: MarineStreamHealth = {
+    ageMs: powerAgeMs,
+    maxAgeMs: 5000,
+    lastUpdateUtc: utc,
+    valid: powerAgeMs <= 5000,
+  };
+
+  return {
+    ...base,
+    nav: {
+      depthM: base.depthM,
+      stwKn: base.stwKn,
+      sogKn: base.sogKn,
+      hdgDeg: base.hdgDeg,
+      cogDeg: base.cogDeg,
+      rollDeg: base.rollDeg,
+      pitchDeg: base.pitchDeg,
+      rotDegPerMin: base.rotDegPerMin,
+      fixAgeMs: base.fixAgeMs,
+      hdop: base.hdop,
+      wgs84DatumOk: base.wgs84DatumOk,
+      tideStatus: base.tideStatus,
+      wpLabel: base.wpLabel,
+      wpNm: base.wpNm,
+      chartScaleK: base.chartScaleK,
+      ttwMin: base.ttwMin,
+      etaUtc: base.etaUtc,
+      gnssHealth,
+      navHealth,
+    },
+    hydroWeather: {
+      windKn: base.windKn,
+      windAngleDeg: base.windAngleDeg,
+      baroHpa: base.baroHpa,
+      baroTrend: base.baroTrend,
+      baroHistory3h: base.baroHistory3h,
+      shockG: base.shockG,
+      hydroHealth,
+      msiHealth,
+    },
+    trafficPower: {
+      batteryV: base.batteryV,
+      batteryPct: base.batteryPct,
+      netCurrentA: base.netCurrentA,
+      chargeSource: base.chargeSource,
+      solarW: base.solarW,
+      freezerTempC: base.freezerTempC,
+      tankPct: base.tankPct,
+      roPct: base.roPct,
+      bilgeDry: base.bilgeDry,
+      aisHealth,
+      powerHealth,
+    },
+  };
 }
 
 export interface NavProfile {
@@ -77,334 +216,323 @@ export interface NavProfile {
   anchoringA: boolean;
 }
 
-export const MET_OFFICE_WEATHER: Record<
-  MetOfficeWeatherLabel,
-  { emoji: string; group: string; note: string }
-> = {
-  'Sunny day': {
-    emoji: '☀️',
-    group: 'Clear, Cloud & Visibility',
-    note: 'Standard bright sun.',
-  },
-  'Clear night': {
-    emoji: '🌙',
-    group: 'Clear, Cloud & Visibility',
-    note: 'Crescent moon for clear night skies.',
-  },
-  'Sunny intervals': {
-    emoji: '⛅',
-    group: 'Clear, Cloud & Visibility',
-    note: 'Sun behind small cloud.',
-  },
-  'Partly cloudy (night)': {
-    emoji: '☁️',
-    group: 'Clear, Cloud & Visibility',
-    note: 'Plain cloud for night cloud cover.',
-  },
-  Cloudy: {
-    emoji: '🌥️',
-    group: 'Clear, Cloud & Visibility',
-    note: 'Sun mostly obscured behind a large cloud.',
-  },
-  Overcast: {
-    emoji: '☁️',
-    group: 'Clear, Cloud & Visibility',
-    note: 'Solid grey/white cloud for full sky cover.',
-  },
-  'Mist / Fog': {
-    emoji: '🌫️',
-    group: 'Clear, Cloud & Visibility',
-    note: 'Standard fog/mist cloud glyph.',
-  },
-  'Drizzle / Light rain': {
-    emoji: '🌧️',
-    group: 'Rain & Drizzle',
-    note: 'Standard rain cloud.',
-  },
-  'Light rain shower (day)': {
-    emoji: '🌦️',
-    group: 'Rain & Drizzle',
-    note: 'Sun behind rain cloud for intermittent daytime showers.',
-  },
-  'Light rain shower (night)': {
-    emoji: '🌧️',
-    group: 'Rain & Drizzle',
-    note: 'Nighttime rain shower glyph.',
-  },
-  'Heavy rain': {
-    emoji: '🌧️',
-    group: 'Rain & Drizzle',
-    note: 'Heavy rain glyph.',
-  },
-  'Heavy rain shower (day)': {
-    emoji: '🌦️',
-    group: 'Rain & Drizzle',
-    note: 'Daytime heavy shower glyph.',
-  },
-  'Thunder shower': {
-    emoji: '⛈️',
-    group: 'Thunder, Sleet, Hail & Snow',
-    note: 'Cloud with lightning and rain.',
-  },
-  Thunder: {
-    emoji: '🌩️',
-    group: 'Thunder, Sleet, Hail & Snow',
-    note: 'Cloud with lightning bolt.',
-  },
-  'Sleet / Hail': {
-    emoji: '🌨️',
-    group: 'Thunder, Sleet, Hail & Snow',
-    note: 'Cloud with snow/ice pellets.',
-  },
-  'Light snow / Heavy snow': {
-    emoji: '❄️',
-    group: 'Thunder, Sleet, Hail & Snow',
-    note: 'Snowflake glyph for general snow.',
-  },
-};
+export const button =
+  'min-h-11 cursor-pointer rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8]';
 
-export const monitor1SatelliteImages = [
-  {
-    src: './wmsMap_2026-12-03T0730_base.png',
-    label: '0730 UTC · Base',
-  },
-  {
-    src: './wmsMap_2026-12-03T0730.png',
-    label: '0730 UTC · IR/RGB',
-  },
-  {
-    src: './wmsMap_2026-12-03T0745.png',
-    label: '0745 UTC · Latest',
-  },
-] as const;
-
-export const flacTracks = [
-  {
-    title: 'Three Little Birds',
-    album: 'Bob Marley & The Wailers • Legend (1984)',
-    spec: '24-BIT · 96.0 kHz · 2,842 kbps',
-    elapsed: '1:03',
-    duration: '3:00',
-    pct: 35,
-  },
-  {
-    title: 'No Woman, No Cry (Live)',
-    album: 'Bob Marley & The Wailers • Legend (1984)',
-    spec: '24-BIT · 96.0 kHz · 2,610 kbps',
-    elapsed: '2:18',
-    duration: '7:08',
-    pct: 32,
-  },
-  {
-    title: 'Is This Love',
-    album: 'Bob Marley & The Wailers • Legend (1984)',
-    spec: '24-BIT · 96.0 kHz · 2,754 kbps',
-    elapsed: '0:49',
-    duration: '3:20',
-    pct: 24,
-  },
-] as const;
-
-export const satFrames: SatFrame[] = [
-  {
-    step: 'NOW',
-    weatherLabel: 'Sunny intervals',
-    satSource: 'EUMETSAT MSG IR10.8',
-    cloudBandY: 98,
-    frontOffsetX: 0,
-    irTemp: '-24°C',
-    rainMm: 0.4,
-    summary: 'Sunny intervals over Central Solent; light rain approaching from SW.',
-  },
-  {
-    step: '+3h',
-    weatherLabel: 'Light rain shower (day)',
-    satSource: 'EUMETSAT HRV / VIS',
-    cloudBandY: 112,
-    frontOffsetX: 26,
-    irTemp: '-29°C',
-    rainMm: 2.8,
-    summary: 'Light rain shower (day) across Wight and Portland; visibility dropping in showers.',
-  },
-  {
-    step: '+6h',
-    weatherLabel: 'Heavy rain',
-    satSource: 'EUMETSAT IR10.8 + SOLAR',
-    cloudBandY: 128,
-    frontOffsetX: 54,
-    irTemp: '-33°C',
-    rainMm: 4.2,
-    summary: 'Heavy rain & overcast cloud over Channel; solar irradiance dipping.',
-  },
-  {
-    step: '+12h',
-    weatherLabel: 'Cloudy',
-    satSource: 'EUMETSAT POST-FRONTAL',
-    cloudBandY: 82,
-    frontOffsetX: 88,
-    irTemp: '-14°C',
-    rainMm: 0.2,
-    summary: 'Cloudy behind trough with easing rain and lighter swell.',
-  },
+export const rails = [
+  { name: 'Buck Rail 1 · Watchkeeper', node: 'Radxa Cubie A5E · NMEA / AIS', watts: 10.4 },
+  { name: 'Buck Rail 2 · Host & Bridge', node: 'Main host · 15:10 displays', watts: 14.2 },
+  { name: 'Buck Rail 3 · Audio & Cabin', node: 'DAC / speakers · isolated rail', watts: 6.8 },
 ];
 
-export const initialForecastSlots: Record<'Open-Meteo' | 'Met Office' | 'EUMETSAT', ForecastSlot[]> = {
-  'Open-Meteo': [
-    { label: '+3h', weatherLabel: 'Sunny intervals', windKn: 14.2, gustKn: 19.0, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.4, waveM: 0.8, solarWm2: 240, note: 'Sunny intervals · slight chop' },
-    { label: '+6h', weatherLabel: 'Light rain shower (day)', windKn: 16.5, gustKn: 22.0, windDir: 'WSW 245°', baroHpa: 1014, rainMm: 2.6, waveM: 1.0, solarWm2: 185, note: 'Light rain shower (day) · flood backing' },
-    { label: '+12h', weatherLabel: 'Heavy rain', windKn: 18.8, gustKn: 25.0, windDir: 'W 268°', baroHpa: 1011, rainMm: 4.5, waveM: 1.3, solarWm2: 90, note: 'Heavy rain & gusts · Solent' },
-    { label: '+24h', weatherLabel: 'Cloudy', windKn: 12.4, gustKn: 16.5, windDir: 'NW 310°', baroHpa: 1015, rainMm: 0.6, waveM: 0.9, solarWm2: 310, note: 'Cloudy · easing rain' },
-    { label: '+48h', weatherLabel: 'Sunny day', windKn: 9.5, gustKn: 13.0, windDir: 'NNE 025°', baroHpa: 1021, rainMm: 0.0, waveM: 0.6, solarWm2: 360, note: 'Sunny day · light cloud' },
-  ],
-  'Met Office': [
-    { label: '+3h', weatherLabel: 'Sunny intervals', windKn: 15.0, gustKn: 20.5, windDir: 'SW 220°', baroHpa: 1016, rainMm: 0.5, waveM: 0.9, solarWm2: 225, note: 'Sunny intervals · overcast/rain' },
-    { label: '+6h', weatherLabel: 'Light rain shower (day)', windKn: 17.5, gustKn: 24.0, windDir: 'WSW 240°', baroHpa: 1013, rainMm: 3.1, waveM: 1.1, solarWm2: 165, note: 'Light rain shower (day) · coastal band' },
-    { label: '+12h', weatherLabel: 'Heavy rain', windKn: 19.5, gustKn: 26.5, windDir: 'W 270°', baroHpa: 1010, rainMm: 5.0, waveM: 1.4, solarWm2: 75, note: 'Heavy rain · mod/rough' },
-    { label: '+24h', weatherLabel: 'Cloudy', windKn: 13.0, gustKn: 17.0, windDir: 'NW 315°', baroHpa: 1016, rainMm: 0.8, waveM: 0.9, solarWm2: 295, note: 'Cloudy · vis improving' },
-    { label: '+48h', weatherLabel: 'Sunny day', windKn: 10.0, gustKn: 13.5, windDir: 'NE 040°', baroHpa: 1022, rainMm: 0.0, waveM: 0.6, solarWm2: 345, note: 'Sunny day · calm spells' },
-  ],
-  EUMETSAT: [
-    { label: '+3h', weatherLabel: 'Overcast', windKn: 14.5, gustKn: 19.5, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.3, waveM: 0.8, solarWm2: 230, note: 'Overcast IR · cloud deck' },
-    { label: '+6h', weatherLabel: 'Drizzle / Light rain', windKn: 17.0, gustKn: 23.0, windDir: 'WSW 245°', baroHpa: 1013, rainMm: 2.4, waveM: 1.1, solarWm2: 150, note: 'Drizzle / Light rain frontal cell' },
-    { label: '+12h', weatherLabel: 'Heavy rain shower (day)', windKn: 18.5, gustKn: 24.5, windDir: 'W 265°', baroHpa: 1011, rainMm: 3.8, waveM: 1.3, solarWm2: 80, note: 'Heavy rain shower (day) across Channel' },
-    { label: '+24h', weatherLabel: 'Partly cloudy (night)', windKn: 12.0, gustKn: 16.0, windDir: 'NW 305°', baroHpa: 1015, rainMm: 0.5, waveM: 0.9, solarWm2: 305, note: 'Partly cloudy (night) post-front' },
-    { label: '+48h', weatherLabel: 'Clear night', windKn: 9.0, gustKn: 12.5, windDir: 'NNE 030°', baroHpa: 1020, rainMm: 0.0, waveM: 0.6, solarWm2: 350, note: 'Clear night · low cloud cover' },
-  ],
-};
-
 export const scenarioPresets: Record<string, TelemetryState> = {
-  'Normal Passage': {
-    depthM: 12.4,
-    stwKn: 6.2,
-    sogKn: 5.8,
-    hdgDeg: 264,
-    cogDeg: 245,
-    windKn: 14.2,
-    windAngleDeg: -38,
+  'Normal Passage': buildTelemetryState({
+    depthM: 12.8,
+    stwKn: 5.4,
+    sogKn: 5.5,
+    hdgDeg: 252,
+    cogDeg: 242,
+    windKn: 16.0,
+    windAngleDeg: -35,
     baroHpa: 1016,
-    baroHistory3h: [1016, 1016, 1016, 1016],
     baroTrend: 'STEADY',
+    baroHistory3h: [1017, 1017, 1016, 1016],
     batteryV: 13.3,
     batteryPct: 84,
-    solarW: 126,
-    roPct: 78,
-    gpsFix: true,
+    netCurrentA: 6.8,
+    chargeSource: 'solar',
+    solarW: 145,
+    freezerTempC: -18.0,
+    tankPct: 78,
+    roPct: 82,
+    bilgeDry: true,
+    shockG: 0.4,
     wpLabel: 'HURST N',
     wpNm: 4.3,
-    shockG: 0.0,
-  },
-  'Spring Set/Drift': {
-    depthM: 9.6,
-    stwKn: 5.5,
+    chartScaleK: 25000,
+    ttwMin: 47,
+    etaUtc: '15:19 UTC',
+    rollDeg: -4.5,
+    pitchDeg: 1.8,
+    rotDegPerMin: 2.0,
+    fixAgeMs: 850,
+    hdop: 0.9,
+    wgs84DatumOk: true,
+    tideStatus: 'UnverifiedMissingData',
+  }),
+  'Spring Set/Drift': buildTelemetryState({
+    depthM: 18.4,
+    stwKn: 5.2,
     sogKn: 7.4,
-    hdgDeg: 252,
-    cogDeg: 284,
-    windKn: 18.5,
-    windAngleDeg: 52,
-    baroHpa: 1012,
-    baroHistory3h: [1017, 1015, 1014, 1012],
+    hdgDeg: 92,
+    cogDeg: 98,
+    windKn: 18.4,
+    windAngleDeg: -34,
+    baroHpa: 1009,
     baroTrend: 'FALLING',
-    batteryV: 13.2,
-    batteryPct: 82,
-    solarW: 95,
-    roPct: 77,
-    gpsFix: true,
-    wpLabel: 'NEEDLES',
-    wpNm: 7.8,
-    shockG: 0.2,
-  },
-  'Shoal Alert': {
-    depthM: 3.1,
-    stwKn: 4.1,
-    sogKn: 3.7,
-    hdgDeg: 78,
-    cogDeg: 86,
-    windKn: 11.0,
-    windAngleDeg: 24,
-    baroHpa: 1015,
-    baroHistory3h: [1013, 1014, 1014, 1015],
-    baroTrend: 'RISING',
+    baroHistory3h: [1014, 1012, 1010, 1009],
     batteryV: 13.1,
-    batteryPct: 80,
-    solarW: 110,
-    roPct: 76,
-    gpsFix: true,
-    wpLabel: 'COWES ENT',
-    wpNm: 1.4,
-    shockG: 0.1,
-  },
-  'Shock / MOB': {
-    depthM: 8.8,
-    stwKn: 6.6,
-    sogKn: 6.1,
-    hdgDeg: 215,
-    cogDeg: 210,
-    windKn: 22.4,
-    windAngleDeg: -65,
-    baroHpa: 1004,
-    baroHistory3h: [1012, 1009, 1006, 1004],
+    batteryPct: 76,
+    netCurrentA: 5.2,
+    chargeSource: 'solar',
+    solarW: 118,
+    freezerTempC: -18.0,
+    tankPct: 74,
+    roPct: 79,
+    bilgeDry: true,
+    shockG: 0.8,
+    wpLabel: 'SOLENT E',
+    wpNm: 6.8,
+    chartScaleK: 25000,
+    ttwMin: 55,
+    etaUtc: '15:27 UTC',
+    rollDeg: -7.2,
+    pitchDeg: 2.4,
+    rotDegPerMin: -4.5,
+    fixAgeMs: 1100,
+    hdop: 1.0,
+    wgs84DatumOk: true,
+    tideStatus: 'Verified',
+  }),
+  'Shoal Alert': buildTelemetryState({
+    depthM: 3.1,
+    stwKn: 3.8,
+    sogKn: 3.4,
+    hdgDeg: 198,
+    cogDeg: 204,
+    windKn: 12.2,
+    windAngleDeg: 42,
+    baroHpa: 1012,
     baroTrend: 'FALLING',
+    baroHistory3h: [1015, 1014, 1013, 1012],
     batteryV: 13.0,
-    batteryPct: 79,
-    solarW: 68,
+    batteryPct: 71,
+    netCurrentA: -3.4,
+    chargeSource: 'discharging',
+    solarW: 64,
+    freezerTempC: -18.0,
+    tankPct: 70,
     roPct: 75,
-    gpsFix: true,
+    bilgeDry: true,
+    shockG: 0.6,
+    wpLabel: 'NEEDLES',
+    wpNm: 1.9,
+    chartScaleK: 12000,
+    ttwMin: 34,
+    etaUtc: '15:06 UTC',
+    rollDeg: 3.1,
+    pitchDeg: 1.2,
+    rotDegPerMin: 6.0,
+    fixAgeMs: 1400,
+    hdop: 1.1,
+    wgs84DatumOk: true,
+    tideStatus: 'UnverifiedMissingData',
+  }),
+  'Shock / MOB': buildTelemetryState({
+    depthM: 8.6,
+    stwKn: 4.1,
+    sogKn: 3.9,
+    hdgDeg: 315,
+    cogDeg: 310,
+    windKn: 24.5,
+    windAngleDeg: -52,
+    baroHpa: 1004,
+    baroTrend: 'FALLING',
+    baroHistory3h: [1010, 1008, 1006, 1004],
+    batteryV: 12.8,
+    batteryPct: 64,
+    netCurrentA: -8.6,
+    chargeSource: 'discharging',
+    solarW: 38,
+    freezerTempC: -17.5,
+    tankPct: 68,
+    roPct: 72,
+    bilgeDry: false,
+    shockG: 2.6,
     wpLabel: 'MOB MARK',
     wpNm: 0.2,
-    shockG: 3.4,
-  },
+    chartScaleK: 12000,
+    ttwMin: 3,
+    etaUtc: '14:35 UTC',
+    rollDeg: -14.8,
+    pitchDeg: 6.2,
+    rotDegPerMin: 18.0,
+    fixAgeMs: 1650,
+    hdop: 1.3,
+    wgs84DatumOk: true,
+    tideStatus: 'UnverifiedMissingData',
+  }),
 };
 
 export const targets = [
-  { name: 'SOLENT SPIRIT', type: 'Sailing', range: 1.2, cpa: 0.6, speed: 5.1 },
-  { name: 'WIGHT SKY', type: 'Passenger', range: 2.4, cpa: 0.8, speed: 12.6 },
-  { name: 'SEAFARER', type: 'Sailing', range: 3.1, cpa: 1.4, speed: 6.2 },
-  { name: 'NORDIC BREEZE', type: 'Cargo', range: 4.8, cpa: 2.1, speed: 10.4 },
-  { name: 'NEEDLES STAR', type: 'Fishing', range: 6.2, cpa: 2.9, speed: 7.0 },
-  { name: 'COWES TRADER', type: 'Pilot', range: 8.5, cpa: 3.6, speed: 9.2 },
+  { name: 'SOLENT SPIRIT', range: 1.2, cpa: 0.6, speed: 5.1 },
+  { name: 'WIGHT SKY', range: 2.4, cpa: 0.8, speed: 12.6 },
+  { name: 'SEAFARER', range: 3.1, cpa: 1.4, speed: 6.2 },
+  { name: 'NORDIC BREEZE', range: 4.8, cpa: 2.1, speed: 10.4 },
+  { name: 'NEEDLES STAR', range: 6.2, cpa: 2.9, speed: 7.0 },
+  { name: 'COWES TRADER', range: 8.5, cpa: 3.6, speed: 9.2 },
 ];
 
-export const rails = [
-  { name: 'Watchkeeper', node: 'Cubie A5E · Rail 1', watts: 10.2 },
-  { name: 'Display host', node: 'Zero · Rail 2', watts: 6.4 },
-  { name: 'Displays & audio', node: 'ZSUS × 2 · Rail 3', watts: 14.8 },
+export const seaMapUrl =
+  'https://www.openseamap.org/?zoom=12&lat=50.745&lon=-1.385&layers=BFTFF0FFFFTF0FF';
+
+export const monitor1SatelliteImages = [
+  { label: 'WMS 07:30 UTC', src: './wmsMap_2026-12-03T0730.png' },
+  { label: 'WMS 07:30 Base', src: './wmsMap_2026-12-03T0730_base.png' },
+  { label: 'WMS 07:45 UTC', src: './wmsMap_2026-12-03T0745.png' },
 ];
 
 export const chartDeck = [
   {
     id: 'coastal',
-    title: 'Coastal / Sailing Chart',
-    subtitle: 'Central Solent & Needles Channel · Passage & Tidal Atlas',
-    scale: '1:75,000 · SCALE 18 NM',
-    stream: 'SPRING FLOOD · 1.8 kn WSW (245°)',
-    contour: 'M 40 120 Q 170 95, 290 125 T 550 115',
-    shoal: 'M 55 245 Q 210 215, 360 250 T 565 235',
-    note: 'Coastal passage planning, leading marks, fairway buoys & hourly tidal stream vectors.',
+    title: 'Coastal · Western Solent & Needles Channel',
+    subtitle: 'Overview & tidal stream corridor · oeSENC / OpenSeaMap',
+    scale: '1:25,000',
+    stream: 'AIS-catcher UDP · OpenCPN Core',
+    note: 'Check shoal contours and main channel traffic before altering course.',
+    contour: 'M30 220 C140 190, 220 130, 340 120 S490 75, 570 55',
+    shoal: 'M45 245 C165 215, 250 165, 365 152 S505 110, 565 92',
   },
   {
     id: 'harbour',
-    title: 'Harbour / Approach Chart',
-    subtitle: 'Cowes & Portsmouth Approach · Pilotage & Berthing',
-    scale: '1:12,500 · SCALE 3.0 NM',
-    stream: 'SLACK -> EBB · 0.9 kn ENE (068°)',
-    contour: 'M 45 105 L 185 105 L 235 148 L 555 148',
-    shoal: 'M 65 230 C 175 255, 315 190, 550 225',
-    note: 'Harbour entrance soundings, channel markers, ferry lanes & close-quarters approach detail.',
+    title: 'Harbour Approach · Yarmouth / Cowes Fairway',
+    subtitle: 'Close-quarters buoyage, ferry lane & depth contour check',
+    scale: '1:12,000',
+    stream: 'NMEA 0183 / Signal K · Local',
+    note: 'Maintain visual lookout and verify depth soundings in narrow fairways.',
+    contour: 'M35 195 C135 205, 240 175, 330 135 S470 95, 565 115',
+    shoal: 'M60 230 C160 225, 255 195, 350 165 S485 130, 560 150',
   },
   {
     id: 'routeing',
-    title: 'Weather / Routeing & Tidal',
-    subtitle: 'English Channel Surface Flow · Wind, Pressure & Tidal Atlas',
-    scale: 'ROUTEING · 60 NM WINDOW',
-    stream: 'SW 14 kn (225°) · BARO 1016 hPa',
-    contour: 'M 35 135 C 150 75, 320 185, 560 110',
-    shoal: 'M 40 225 C 185 180, 350 265, 565 205',
-    note: 'Wind vectors, sea-state bands, tidal stream atlas overlay & passage leg timing.',
+    title: 'Weather Routeing · English Channel Passage',
+    subtitle: 'Wind/baro trend overlay & offshore CPA watch corridor',
+    scale: '1:75,000',
+    stream: 'NAVTEX / GRIB · Offline Cache',
+    note: 'Cross-check barometric tendency and shipping forecasts ahead of departure.',
+    contour: 'M25 145 C150 110, 275 165, 395 125 S505 85, 575 70',
+    shoal: 'M40 185 C170 155, 285 195, 405 160 S515 125, 570 110',
   },
-] as const;
+];
 
-export const button =
-  'min-h-11 cursor-pointer rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]';
+export const flacTracks = [
+  {
+    title: 'Three Little Birds',
+    album: 'Legend (Remastered)',
+    spec: '24-Bit · 96.0 kHz · 2,842 kbps · FLAC',
+    elapsed: '01:18',
+    duration: '03:00',
+    pct: 43,
+  },
+  {
+    title: 'No Woman, No Cry (Live)',
+    album: 'Legend (Remastered)',
+    spec: '24-Bit · 96.0 kHz · 2,790 kbps · FLAC',
+    elapsed: '02:44',
+    duration: '07:08',
+    pct: 38,
+  },
+  {
+    title: 'Is This Love',
+    album: 'Legend (Remastered)',
+    spec: '24-Bit · 96.0 kHz · 2,910 kbps · FLAC',
+    elapsed: '01:52',
+    duration: '03:52',
+    pct: 48,
+  },
+];
 
-export const seaMapUrl =
-  'https://map.openseamap.org/?googsrc=ai-uk&zoom=12&lat=50.74&lon=-1.38&layers=BFTFFFTFFTF0FFFFFFFF';
+export type MetOfficeWeatherLabel =
+  | 'Clear night'
+  | 'Sunny day'
+  | 'Partly cloudy (night)'
+  | 'Sunny intervals'
+  | 'Mist / Fog'
+  | 'Cloudy'
+  | 'Overcast'
+  | 'Light rain shower (night)'
+  | 'Light rain shower (day)'
+  | 'Drizzle / Light rain'
+  | 'Heavy rain'
+  | 'Heavy rain shower (day)'
+  | 'Sleet / Hail'
+  | 'Light snow / Heavy snow'
+  | 'Thunder shower'
+  | 'Thunder';
+
+export const MET_OFFICE_WEATHER: Record<
+  MetOfficeWeatherLabel,
+  { emoji: string; group: string; note: string }
+> = {
+  'Clear night': { emoji: '🌙', group: 'Clear / Dry', note: 'Clear night sky; watch radiation cooling.' },
+  'Sunny day': { emoji: '☀️', group: 'Clear / Dry', note: 'Bright sun; good solar input and visibility.' },
+  'Partly cloudy (night)': { emoji: '🌤️', group: 'Dry / Mixed', note: 'Partly cloudy overnight.' },
+  'Sunny intervals': { emoji: '⛅', group: 'Dry / Mixed', note: 'Sunny spells with scattered cloud.' },
+  'Mist / Fog': { emoji: '🌫️', group: 'Visibility Hazard', note: 'Reduced visibility; keep radar/AIS/lookout watch.' },
+  Cloudy: { emoji: '☁️', group: 'Cloudy / Overcast', note: 'Cloud cover; moderate solar output.' },
+  Overcast: { emoji: '🌥️', group: 'Cloudy / Overcast', note: 'Overcast sky; low solar yield.' },
+  'Light rain shower (night)': { emoji: '🌦️', group: 'Showers', note: 'Passing night shower; check cockpit/hatch seals.' },
+  'Light rain shower (day)': { emoji: '🌦️', group: 'Showers', note: 'Passing daytime shower; brief gust shifts possible.' },
+  'Drizzle / Light rain': { emoji: '🌧️', group: 'Rain', note: 'Light rain or drizzle; damp decks.' },
+  'Heavy rain': { emoji: '🌧️', group: 'Rain', note: 'Heavy rain; visibility may drop.' },
+  'Heavy rain shower (day)': { emoji: '⛈️', group: 'Heavy / Convective', note: 'Heavy convective shower; squall gusts possible.' },
+  'Sleet / Hail': { emoji: '🌨️', group: 'Winter / Frozen', note: 'Sleet or hail; deck/spray hazard.' },
+  'Light snow / Heavy snow': { emoji: '❄️', group: 'Winter / Frozen', note: 'Snow precipitation; cold/icing watch.' },
+  'Thunder shower': { emoji: '⛈️', group: 'Heavy / Convective', note: 'Thunder shower; lightning & gust risk.' },
+  Thunder: { emoji: '⚡', group: 'Heavy / Convective', note: 'Thunder activity nearby.' },
+};
+
+export interface ForecastSlot {
+  label: string;
+  weatherLabel: MetOfficeWeatherLabel;
+  windKn: number;
+  gustKn: number;
+  windDir: string;
+  baroHpa: number;
+  rainMm: number;
+  waveM: number;
+  solarWm2: number;
+  note: string;
+}
+
+export const initialForecastSlots: Record<'Open-Meteo' | 'Met Office' | 'EUMETSAT', ForecastSlot[]> = {
+  'Met Office': [
+    { label: '+3h', weatherLabel: 'Sunny intervals', windKn: 14, gustKn: 18, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.0, waveM: 0.9, solarWm2: 340, note: 'SW 4 · Solent breeze' },
+    { label: '+6h', weatherLabel: 'Light rain shower (day)', windKn: 17, gustKn: 23, windDir: 'WSW 240°', baroHpa: 1014, rainMm: 0.8, waveM: 1.1, solarWm2: 210, note: 'Passing shower · gust 23kn' },
+    { label: '+12h', weatherLabel: 'Cloudy', windKn: 15, gustKn: 20, windDir: 'W 265°', baroHpa: 1013, rainMm: 0.2, waveM: 1.0, solarWm2: 140, note: 'Veering W · steady' },
+    { label: '+24h', weatherLabel: 'Clear night', windKn: 11, gustKn: 15, windDir: 'NW 310°', baroHpa: 1018, rainMm: 0.0, waveM: 0.7, solarWm2: 60, note: 'Easing NW · cool night' },
+    { label: '+48h', weatherLabel: 'Sunny day', windKn: 13, gustKn: 17, windDir: 'NNE 025°', baroHpa: 1022, rainMm: 0.0, waveM: 0.8, solarWm2: 410, note: 'High building · good vis' },
+  ],
+  'Open-Meteo': [
+    { label: '+3h', weatherLabel: 'Partly cloudy (night)', windKn: 13.5, gustKn: 17.5, windDir: 'SW 222°', baroHpa: 1016, rainMm: 0.0, waveM: 0.8, solarWm2: 310, note: 'Model blend · SW' },
+    { label: '+6h', weatherLabel: 'Drizzle / Light rain', windKn: 16.5, gustKn: 22.0, windDir: 'WSW 238°', baroHpa: 1014, rainMm: 0.6, waveM: 1.1, solarWm2: 190, note: 'Light rain band' },
+    { label: '+12h', weatherLabel: 'Overcast', windKn: 14.8, gustKn: 19.2, windDir: 'W 262°', baroHpa: 1013, rainMm: 0.1, waveM: 1.0, solarWm2: 120, note: 'Overcast · moderate' },
+    { label: '+24h', weatherLabel: 'Sunny intervals', windKn: 11.4, gustKn: 15.0, windDir: 'NW 308°', baroHpa: 1018, rainMm: 0.0, waveM: 0.7, solarWm2: 290, note: 'Settling NW' },
+    { label: '+48h', weatherLabel: 'Sunny day', windKn: 12.8, gustKn: 16.4, windDir: 'NNE 022°', baroHpa: 1021, rainMm: 0.0, waveM: 0.8, solarWm2: 395, note: 'Ridge building' },
+  ],
+  EUMETSAT: [
+    { label: '+3h', weatherLabel: 'Sunny intervals', windKn: 14.2, gustKn: 18.4, windDir: 'SW 226°', baroHpa: 1016, rainMm: 0.0, waveM: 0.9, solarWm2: 330, note: 'IR/VIS clear over Wight' },
+    { label: '+6h', weatherLabel: 'Light rain shower (day)', windKn: 17.4, gustKn: 23.5, windDir: 'WSW 242°', baroHpa: 1014, rainMm: 0.9, waveM: 1.2, solarWm2: 180, note: 'Convective cell west' },
+    { label: '+12h', weatherLabel: 'Cloudy', windKn: 15.1, gustKn: 19.8, windDir: 'W 266°', baroHpa: 1013, rainMm: 0.2, waveM: 1.0, solarWm2: 135, note: 'Stratus deck clearing' },
+    { label: '+24h', weatherLabel: 'Clear night', windKn: 10.9, gustKn: 14.5, windDir: 'NW 312°', baroHpa: 1018, rainMm: 0.0, waveM: 0.7, solarWm2: 50, note: 'Clear channel skies' },
+    { label: '+48h', weatherLabel: 'Sunny day', windKn: 13.1, gustKn: 17.0, windDir: 'NNE 024°', baroHpa: 1022, rainMm: 0.0, waveM: 0.8, solarWm2: 405, note: 'High pressure ridge' },
+  ],
+};
+
+export interface SatFrame {
+  step: string;
+  weatherLabel: MetOfficeWeatherLabel;
+  satSource: string;
+  rainMm: number;
+  irTemp: string;
+  frontOffsetX: number;
+  cloudBandY: number;
+  summary: string;
+}
+
+export const satFrames: SatFrame[] = [
+  { step: 'T+0h', weatherLabel: 'Sunny intervals', satSource: 'MSG4 HRV', rainMm: 0.0, irTemp: '-12°C', frontOffsetX: -20, cloudBandY: 74, summary: 'Scattered cumulus over central Channel' },
+  { step: 'T+3h', weatherLabel: 'Light rain shower (day)', satSource: 'MSG4 IR10.8', rainMm: 0.7, irTemp: '-24°C', frontOffsetX: 8, cloudBandY: 86, summary: 'Shower band approaching western Solent' },
+  { step: 'T+6h', weatherLabel: 'Cloudy', satSource: 'Metop AVHRR', rainMm: 0.2, irTemp: '-18°C', frontOffsetX: 32, cloudBandY: 96, summary: 'Mid-level cloud band crossing Wight' },
+  { step: 'T+12h', weatherLabel: 'Clear night', satSource: 'MSG4 IR10.8', rainMm: 0.0, irTemp: '-8°C', frontOffsetX: 55, cloudBandY: 62, summary: 'Clearing behind trough into NW flow' },
+];
