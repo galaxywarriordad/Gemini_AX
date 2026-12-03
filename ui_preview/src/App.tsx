@@ -770,7 +770,7 @@ function Chart({
 
   return (
     <div className="flex h-full flex-col bg-[#090A0D] text-[#F59E0B] tabular-nums">
-      <div className="flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-b border-[#F59E0B]/35 px-2 text-[10px]">
+      <div className="flex h-5 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-b border-[#F59E0B]/30 px-2 text-[9px]">
         <div className="flex min-w-0 items-center gap-1.5 truncate">
           <span className="font-bold text-[#38BDF8]">OpenCPN / OpenSeaMap · Solent</span>
           <span className="font-semibold text-[#F59E0B]">
@@ -782,7 +782,7 @@ function Chart({
             <button
               type="button"
               aria-pressed={nightBoost}
-              className={`cursor-pointer rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+              className={`cursor-pointer rounded border px-1 py-0.2 text-[8px] font-bold ${
                 nightBoost
                   ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                   : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
@@ -795,7 +795,7 @@ function Chart({
           <button
             type="button"
             aria-pressed={useFallbackChart}
-            className={`cursor-pointer rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+            className={`cursor-pointer rounded border px-1 py-0.2 text-[8px] font-bold ${
               useFallbackChart
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
@@ -806,7 +806,7 @@ function Chart({
           </button>
           <button
             type="button"
-            className="cursor-pointer rounded border border-[#F59E0B]/50 px-1.5 py-0.5 text-[9px] font-semibold text-[#F59E0B]"
+            className="cursor-pointer rounded border border-[#F59E0B]/50 px-1 py-0.2 text-[8px] font-semibold text-[#F59E0B]"
             onClick={() => {
               setAttempt(attempt + 1);
               setHidden(false);
@@ -816,7 +816,7 @@ function Chart({
             Reload
           </button>
           <a
-            className="text-[9px] font-semibold text-[#38BDF8] underline"
+            className="text-[8px] font-semibold text-[#38BDF8] underline"
             href={seaMapUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -858,14 +858,14 @@ function Chart({
         )}
       </div>
 
-      <div className="flex h-5 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/35 bg-[#090A0D] px-2 text-[9px] font-semibold">
+      <div className="flex h-4 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 bg-[#090A0D] px-2 text-[8px] font-semibold">
         <span className={`truncate ${staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'}`}>
           Draft {navProfile.draftM.toFixed(1)}+{navProfile.bufferM.toFixed(1)}m (Safe {safetyDepth}m) · oeSENC pending · {telemetryStatus}
         </span>
         <button
           type="button"
           aria-pressed={hidden}
-          className="shrink-0 cursor-pointer text-[9px] font-bold text-[#F59E0B] underline"
+          className="shrink-0 cursor-pointer text-[8px] font-bold text-[#F59E0B] underline"
           onClick={() => setHidden(!hidden)}
         >
           {hidden ? 'Show' : 'Hide'}
@@ -981,13 +981,13 @@ function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
         </div>
       </div>
 
-      <div className="mt-1 grid min-h-0 flex-1 grid-cols-3 grid-rows-2 gap-1 border-t border-[#F59E0B]/35 pt-1 text-[9px] leading-tight">
+      <div className="mt-1 grid min-h-0 flex-1 grid-cols-3 grid-rows-2 gap-1.5 border-t border-[#F59E0B]/35 pt-1.5 text-[10px] leading-tight">
         {sixTargets.map((t, idx) => {
           const tightCpa = t.cpa < 1.0;
           return (
             <div
               key={t.name}
-              className={`truncate rounded border px-1.5 py-0.5 ${
+              className={`truncate rounded border px-2 py-1 ${
                 tightCpa
                   ? 'border-[#EF4444]/70 bg-[#240B0E]/60 text-[#EF4444]'
                   : 'border-[#F59E0B]/25 bg-[#0D0E12] text-[#F59E0B]'
@@ -996,7 +996,7 @@ function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
               <div className="truncate font-bold">
                 {idx + 1}·{t.name}
               </div>
-              <div className="truncate text-[8px] font-semibold text-[#38BDF8]">
+              <div className="truncate text-[9px] font-semibold text-[#38BDF8]">
                 R{t.range.toFixed(1)} · CPA{t.cpa.toFixed(1)} · {t.speed.toFixed(1)}kn
               </div>
             </div>
@@ -2126,10 +2126,14 @@ function App() {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between border-b border-[#F59E0B]/30 px-3 py-1.5">
+                    <div
+                      className={`flex items-center justify-between border-b border-[#F59E0B]/30 px-3 ${
+                        !second ? 'py-1' : 'py-1.5'
+                      }`}
+                    >
                       <div className="flex min-w-0 items-center gap-2 truncate">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]">
-                          <Icon name="screen" className="h-3.5 w-3.5" />
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]">
+                          <Icon name="screen" className="h-3 w-3" />
                         </span>
                         <div className="truncate text-xs font-bold text-[#F8FAFC]">
                           Monitor {second ? '02' : '01'}
@@ -2171,7 +2175,13 @@ function App() {
                       </div>
                     )}
 
-                    <div className={`${!second ? 'aspect-[15/11]' : 'aspect-[15/10]'} w-full`}>
+                    <div
+                      className={
+                        !second
+                          ? 'min-h-[280px] w-full flex-1 sm:min-h-[340px]'
+                          : 'aspect-[15/10] w-full'
+                      }
+                    >
                       {second && secondary === 'AIS traffic' ? (
                         <CpaPlot staleFeed={staleFeed} />
                       ) : second && secondary === 'Charts (Swipe)' && !docked ? (
@@ -2535,7 +2545,11 @@ function App() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 divide-x divide-[#F59E0B]/30 border-t border-[#F59E0B]/40 py-1">
+                    <div
+                      className={`grid grid-cols-3 divide-x divide-[#F59E0B]/30 border-t border-[#F59E0B]/40 ${
+                        !second ? 'py-0.5' : 'py-1'
+                      }`}
+                    >
                       {(second
                         ? [
                             ['TARGETS', String(targets.length), 'tracked', 'text-[#22C55E]'],
@@ -2574,21 +2588,21 @@ function App() {
                           ]
                       ).map(([k, v, u, uTone]) => (
                         <div key={k} className="px-2.5">
-                          <div className="text-[9px] font-bold tracking-wide text-[#38BDF8]">{k}</div>
-                          <div className="text-xs font-bold text-[#F8FAFC]">
-                            {v} <span className={`text-[9px] font-bold ${uTone}`}>{u}</span>
+                          <div className="text-[8px] font-bold tracking-wide text-[#38BDF8]">{k}</div>
+                          <div className="text-[11px] font-bold text-[#F8FAFC]">
+                            {v} <span className={`text-[8px] font-bold ${uTone}`}>{u}</span>
                           </div>
                         </div>
                       ))}
                     </div>
 
-                    <div className="flex h-6 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 px-2.5 text-[9px] font-semibold">
+                    <div className="flex h-5 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 px-2.5 text-[8px] font-semibold">
                       <span
                         className={`flex items-center gap-1 truncate ${
                           staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
                         }`}
                       >
-                        <Icon name={second ? 'check' : 'anchor'} className="h-3 w-3" />
+                        <Icon name={second ? 'check' : 'anchor'} className="h-2.5 w-2.5" />
                         {second
                           ? `${telemetryStatus} · Swipe L/R views · ${
                               docked ? 'Docked 3A/3B/3C' : 'Games/desktop locked'
@@ -2607,7 +2621,7 @@ function App() {
                           );
                         }}
                       >
-                        <Icon name="expand" className="h-3 w-3" />
+                        <Icon name="expand" className="h-2.5 w-2.5" />
                       </button>
                     </div>
                   </article>
