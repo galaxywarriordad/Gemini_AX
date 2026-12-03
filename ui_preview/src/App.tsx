@@ -491,7 +491,7 @@ function App() {
                   </span>
                 </h2>
                 <span className="flex items-center gap-2 text-xs font-semibold text-[#38BDF8]">
-                  <Icon name="screen" className="h-4 w-4 text-[#38BDF8]" />
+                  <img src="./favicon.png" alt="AX" className="h-4 w-4 rounded object-contain" />
                   1920 × 1280 · 15:10 · Dry cabin only
                 </span>
               </div>
@@ -521,8 +521,12 @@ function App() {
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2 truncate">
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]">
-                          <Icon name="screen" className="h-3 w-3" />
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-[#38BDF8]/50 bg-[#0B1926]">
+                          <img
+                            src="./favicon.png"
+                            alt={second ? 'Monitor 02 icon' : 'Monitor 01 icon'}
+                            className="h-3.5 w-3.5 object-contain"
+                          />
                         </span>
                         <div className="truncate text-xs font-bold text-[#F8FAFC]">
                           Monitor {second ? '02' : '01'}
