@@ -23,9 +23,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ui_preview
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,14 +38,16 @@ jobs:
           version: '10'
 
       - name: Install dependencies
+        working-directory: ui_preview
         env:
           NODE_OPTIONS: --no-deprecation
         run: pnpm install --frozen-lockfile
 
       - name: Build preview
+        working-directory: ui_preview
         env:
           NODE_OPTIONS: --no-deprecation
-        run: pnpm build
+        run: pnpm build && ls -la dist
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
