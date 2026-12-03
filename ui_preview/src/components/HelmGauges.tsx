@@ -113,6 +113,13 @@ export function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number 
 }
 
 export function AttitudeGnssSummaryCard({ telemetry }: { telemetry: TelemetryState }) {
+  const tp = telemetry?.trafficPower;
+  const netCurrentA = Number(tp?.netCurrentA ?? telemetry?.netCurrentA ?? 6.8);
+  const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? 'solar';
+  const freezerTempC = Number(tp?.freezerTempC ?? telemetry?.freezerTempC ?? -18.0);
+  const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? 78);
+  const bilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? true;
+
   return (
     <div className="flex flex-1 flex-col justify-between rounded-lg border border-[#38BDF8]/30 bg-[#0D0E12] p-2 font-mono text-[10px] tabular-nums">
       <div className="flex items-center justify-between font-sans text-[10px] font-bold text-[#38BDF8]">
@@ -139,6 +146,14 @@ export function AttitudeGnssSummaryCard({ telemetry }: { telemetry: TelemetrySta
           <span className="text-[#94A3B8]">WP / TTW / ETA</span>
           <span className="text-[#38BDF8]">
             {telemetry.wpLabel} · {telemetry.ttwMin}m · {telemetry.etaUtc}
+          </span>
+        </div>
+        <div className="flex justify-between border-t border-white/10 pt-0.5">
+          <span className="text-[#94A3B8]">
+            {chargeSource.toUpperCase()} {netCurrentA >= 0 ? `+${netCurrentA.toFixed(1)}` : netCurrentA.toFixed(1)}A
+          </span>
+          <span className={bilgeDry ? 'text-[#22C55E]' : 'text-[#EF4444]'}>
+            65L {freezerTempC.toFixed(0)}°C · H2O {Math.round(tankPct)}% · {bilgeDry ? 'DRY' : 'WET'}
           </span>
         </div>
       </div>
