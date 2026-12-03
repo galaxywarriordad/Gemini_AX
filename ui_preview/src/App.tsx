@@ -54,7 +54,7 @@ interface TelemetryState {
   hdgDeg: number;
   cogDeg: number;
   windKn: number;
-  windAngleDeg: number; // -180 (port) to +180 (stbd)
+  windAngleDeg: number;
   baroHpa: number;
   baroTrend: 'STEADY' | 'RISING' | 'FALLING';
   batteryV: number;
@@ -214,124 +214,37 @@ interface NavProfile {
   anchoringA: boolean;
 }
 
-function WindDialGauge({ speedKn, angleDeg }: { speedKn: number; angleDeg: number }) {
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const tipX = 64 + Math.cos(rad) * 40;
-  const tipY = 64 + Math.sin(rad) * 40;
-  const side = angleDeg < 0 ? 'PORT' : 'STBD';
-
-  return (
-    <div className="flex flex-col items-center rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
-      <div className="flex w-full items-center justify-between text-[11px] font-bold">
-        <span className="text-[#38BDF8]">WIND DIAL</span>
-        <span className="text-[#22C55E]">{side}</span>
-      </div>
-      <svg
-        viewBox="0 0 128 128"
-        className="my-1 h-24 w-24"
-        role="img"
-        aria-label={`Wind ${speedKn.toFixed(1)} knots at ${Math.abs(Math.round(angleDeg))} degrees ${side}`}
-      >
-        <circle cx="64" cy="64" r="50" fill="#070B10" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="2" />
-        <circle cx="64" cy="64" r="30" fill="none" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
-        <line x1="64" y1="10" x2="64" y2="118" stroke="#38BDF8" strokeOpacity="0.22" />
-        <line x1="10" y1="64" x2="118" y2="64" stroke="#38BDF8" strokeOpacity="0.22" />
-        <text x="60" y="9" fontSize="9" fontWeight="700" fill="#F59E0B">B</text>
-        <text x="16" y="67" fontSize="9" fontWeight="700" fill="#EF4444">P</text>
-        <text x="106" y="67" fontSize="9" fontWeight="700" fill="#22C55E">S</text>
-        <line x1="64" y1="64" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
-        <circle cx={tipX} cy={tipY} r="4" fill="#22C55E" />
-        <circle cx="64" cy="64" r="5" fill="#F59E0B" />
-      </svg>
-      <div className="text-base font-bold text-[#F8FAFC]">
-        {speedKn.toFixed(1)} <span className="text-xs font-semibold text-[#38BDF8]">kn</span>
-      </div>
-      <div className="text-[11px] font-semibold text-[#38BDF8]">
-        AWA {Math.abs(Math.round(angleDeg))}° {angleDeg < 0 ? 'P' : 'S'}
-      </div>
-    </div>
-  );
-}
-
-function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
-  const hRad = ((hdgDeg - 90) * Math.PI) / 180;
-  const cRad = ((cogDeg - 90) * Math.PI) / 180;
-  const hX = 64 + Math.cos(hRad) * 40;
-  const hY = 64 + Math.sin(hRad) * 40;
-  const cX = 64 + Math.cos(cRad) * 36;
-  const cY = 64 + Math.sin(cRad) * 36;
-
-  return (
-    <div className="flex flex-col items-center rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
-      <div className="flex w-full items-center justify-between text-[11px] font-bold">
-        <span className="text-[#F59E0B]">HDG / COG</span>
-        <span className="text-[#22C55E]">SET/DRIFT</span>
-      </div>
-      <svg
-        viewBox="0 0 128 128"
-        className="my-1 h-24 w-24"
-        role="img"
-        aria-label={`Heading ${Math.round(hdgDeg)} degrees and COG ${Math.round(cogDeg)} degrees`}
-      >
-        <circle cx="64" cy="64" r="50" fill="#070B10" stroke="#F59E0B" strokeOpacity="0.45" strokeWidth="2" />
-        <line x1="64" y1="12" x2="64" y2="116" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
-        <line x1="12" y1="64" x2="116" y2="64" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
-        <text x="60" y="9" fontSize="9" fontWeight="700" fill="#38BDF8">N</text>
-        <line x1="64" y1="64" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="2.8" />
-        <circle cx={hX} cy={hY} r="3.5" fill="#F59E0B" />
-        <line x1="64" y1="64" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="2.4" strokeDasharray="4 2" />
-        <circle cx={cX} cy={cY} r="3.5" fill="#22C55E" />
-        <circle cx="64" cy="64" r="4" fill="#F8FAFC" />
-      </svg>
-      <div className="text-sm font-bold text-[#F8FAFC]">
-        <span className="text-[#F59E0B]">H {Math.round(hdgDeg)}°</span>{' '}
-        <span className="text-[#38BDF8]">/</span>{' '}
-        <span className="text-[#22C55E]">C {Math.round(cogDeg)}°</span>
-      </div>
-      <div className="text-[11px] font-semibold text-[#38BDF8]">
-        Amber HDG · Green COG
-      </div>
-    </div>
-  );
-}
-
-function DepthSpeedGaugePanel({
-  telemetry,
+function DepthGaugeCard({
+  depthM,
   safetyDepthM,
 }: {
-  telemetry: TelemetryState;
+  depthM: number;
   safetyDepthM: number;
 }) {
-  const clearanceM = +(telemetry.depthM - safetyDepthM).toFixed(1);
+  const clearanceM = +(depthM - safetyDepthM).toFixed(1);
   const shoalRisk = clearanceM < 1.5;
-  const maxDepthScale = Math.max(20, Math.ceil(telemetry.depthM * 1.15));
-  const depthPct = Math.min(100, Math.max(4, (telemetry.depthM / maxDepthScale) * 100));
+  const maxDepthScale = Math.max(20, Math.ceil(depthM * 1.15));
+  const depthPct = Math.min(100, Math.max(4, (depthM / maxDepthScale) * 100));
   const safePct = Math.min(95, Math.max(4, (safetyDepthM / maxDepthScale) * 100));
 
-  const maxSpeedScale = Math.max(12, Math.ceil(Math.max(telemetry.stwKn, telemetry.sogKn) * 1.25));
-  const stwPct = Math.min(100, Math.max(5, (telemetry.stwKn / maxSpeedScale) * 100));
-  const sogPct = Math.min(100, Math.max(5, (telemetry.sogKn / maxSpeedScale) * 100));
-  const deltaKn = +(telemetry.sogKn - telemetry.stwKn).toFixed(1);
-
   return (
-    <div className="grid gap-2.5 sm:grid-cols-2">
-      <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-3">
-        <div className="flex items-center justify-between text-xs font-bold">
-          <span className="text-[#38BDF8]">DEPTH &amp; KEEL CLEARANCE</span>
-          <span className={shoalRisk ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
-            {shoalRisk ? 'SHALLOW' : `CLR ${clearanceM}m`}
-          </span>
-        </div>
-        <div className="mt-1 flex items-baseline justify-between">
-          <span className={`text-2xl font-bold ${shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'}`}>
-            {telemetry.depthM.toFixed(1)} <span className="text-xs text-[#38BDF8]">m</span>
-          </span>
-          <span className="text-[11px] font-semibold text-[#F59E0B]">
-            Safe {safetyDepthM.toFixed(1)}m
-          </span>
-        </div>
-
-        <div className="relative mt-2.5 h-5 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
+    <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
+      <div className="flex items-center justify-between text-[11px] font-bold">
+        <span className="text-[#38BDF8]">DEPTH &amp; KEEL</span>
+        <span className={shoalRisk ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
+          {shoalRisk ? 'SHALLOW' : `CLR ${clearanceM}m`}
+        </span>
+      </div>
+      <div className="my-1 flex items-baseline justify-between">
+        <span className={`text-xl font-bold ${shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'}`}>
+          {depthM.toFixed(1)} <span className="text-xs text-[#38BDF8]">m</span>
+        </span>
+        <span className="text-[11px] font-semibold text-[#F59E0B]">
+          Safe {safetyDepthM.toFixed(1)}m
+        </span>
+      </div>
+      <div>
+        <div className="relative h-4 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
           <div
             className={`h-full transition-all duration-300 ${
               shoalRisk ? 'bg-[#EF4444]' : 'bg-[#38BDF8]'
@@ -350,42 +263,128 @@ function DepthSpeedGaugePanel({
           <span>{maxDepthScale}m</span>
         </div>
       </div>
+    </div>
+  );
+}
 
-      <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-3">
-        <div className="flex items-center justify-between text-xs font-bold">
-          <span className="text-[#38BDF8]">STW vs SOG SPEED</span>
-          <span className={deltaKn >= 0 ? 'text-[#22C55E]' : 'text-[#F59E0B]'}>
-            {deltaKn >= 0 ? `+${deltaKn}` : deltaKn} kn delta
-          </span>
-        </div>
+function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
+  const maxSpeedScale = Math.max(12, Math.ceil(Math.max(stwKn, sogKn) * 1.25));
+  const stwPct = Math.min(100, Math.max(5, (stwKn / maxSpeedScale) * 100));
+  const sogPct = Math.min(100, Math.max(5, (sogKn / maxSpeedScale) * 100));
+  const deltaKn = +(sogKn - stwKn).toFixed(1);
 
-        <div className="mt-2 space-y-2 text-xs">
-          <div>
-            <div className="flex justify-between font-semibold">
-              <span className="text-[#38BDF8]">STW (Water)</span>
-              <span className="font-bold text-[#F8FAFC]">{telemetry.stwKn.toFixed(1)} kn</span>
-            </div>
-            <div className="mt-1 h-2.5 overflow-hidden rounded bg-[#070B10]">
-              <div
-                className="h-full bg-[#38BDF8] transition-all duration-300"
-                style={{ width: `${stwPct}%` }}
-              />
-            </div>
+  return (
+    <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
+      <div className="flex items-center justify-between text-[11px] font-bold">
+        <span className="text-[#38BDF8]">STW vs SOG</span>
+        <span className={deltaKn >= 0 ? 'text-[#22C55E]' : 'text-[#F59E0B]'}>
+          {deltaKn >= 0 ? `+${deltaKn}` : deltaKn} kn
+        </span>
+      </div>
+
+      <div className="my-1 space-y-1.5 text-xs">
+        <div>
+          <div className="flex justify-between font-semibold">
+            <span className="text-[#38BDF8]">STW</span>
+            <span className="font-bold text-[#F8FAFC]">{stwKn.toFixed(1)} kn</span>
           </div>
-
-          <div>
-            <div className="flex justify-between font-semibold">
-              <span className="text-[#22C55E]">SOG (Ground)</span>
-              <span className="font-bold text-[#F8FAFC]">{telemetry.sogKn.toFixed(1)} kn</span>
-            </div>
-            <div className="mt-1 h-2.5 overflow-hidden rounded bg-[#070B10]">
-              <div
-                className="h-full bg-[#22C55E] transition-all duration-300"
-                style={{ width: `${sogPct}%` }}
-              />
-            </div>
+          <div className="mt-0.5 h-2 overflow-hidden rounded bg-[#070B10]">
+            <div
+              className="h-full bg-[#38BDF8] transition-all duration-300"
+              style={{ width: `${stwPct}%` }}
+            />
           </div>
         </div>
+
+        <div>
+          <div className="flex justify-between font-semibold">
+            <span className="text-[#22C55E]">SOG</span>
+            <span className="font-bold text-[#F8FAFC]">{sogKn.toFixed(1)} kn</span>
+          </div>
+          <div className="mt-0.5 h-2 overflow-hidden rounded bg-[#070B10]">
+            <div
+              className="h-full bg-[#22C55E] transition-all duration-300"
+              style={{ width: `${sogPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WindDialGauge({ speedKn, angleDeg }: { speedKn: number; angleDeg: number }) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  const tipX = 64 + Math.cos(rad) * 38;
+  const tipY = 64 + Math.sin(rad) * 38;
+  const side = angleDeg < 0 ? 'PORT' : 'STBD';
+
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
+      <svg
+        viewBox="0 0 128 128"
+        className="h-20 w-20 shrink-0"
+        role="img"
+        aria-label={`Wind ${speedKn.toFixed(1)} knots at ${Math.abs(Math.round(angleDeg))} degrees ${side}`}
+      >
+        <circle cx="64" cy="64" r="48" fill="#070B10" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="2" />
+        <line x1="64" y1="12" x2="64" y2="116" stroke="#38BDF8" strokeOpacity="0.22" />
+        <line x1="12" y1="64" x2="116" y2="64" stroke="#38BDF8" strokeOpacity="0.22" />
+        <text x="60" y="9" fontSize="9" fontWeight="700" fill="#F59E0B">B</text>
+        <text x="16" y="67" fontSize="9" fontWeight="700" fill="#EF4444">P</text>
+        <text x="106" y="67" fontSize="9" fontWeight="700" fill="#22C55E">S</text>
+        <line x1="64" y1="64" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
+        <circle cx={tipX} cy={tipY} r="4" fill="#22C55E" />
+        <circle cx="64" cy="64" r="5" fill="#F59E0B" />
+      </svg>
+      <div className="min-w-0 flex-1 text-right">
+        <div className="text-[11px] font-bold text-[#38BDF8]">WIND · {side}</div>
+        <div className="mt-0.5 text-xl font-bold text-[#F8FAFC]">
+          {speedKn.toFixed(1)} <span className="text-xs font-semibold text-[#38BDF8]">kn</span>
+        </div>
+        <div className="mt-0.5 text-[11px] font-semibold text-[#22C55E]">
+          AWA {Math.abs(Math.round(angleDeg))}° {angleDeg < 0 ? 'P' : 'S'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
+  const hRad = ((hdgDeg - 90) * Math.PI) / 180;
+  const cRad = ((cogDeg - 90) * Math.PI) / 180;
+  const hX = 64 + Math.cos(hRad) * 38;
+  const hY = 64 + Math.sin(hRad) * 38;
+  const cX = 64 + Math.cos(cRad) * 34;
+  const cY = 64 + Math.sin(cRad) * 34;
+
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
+      <svg
+        viewBox="0 0 128 128"
+        className="h-20 w-20 shrink-0"
+        role="img"
+        aria-label={`Heading ${Math.round(hdgDeg)} degrees and COG ${Math.round(cogDeg)} degrees`}
+      >
+        <circle cx="64" cy="64" r="48" fill="#070B10" stroke="#F59E0B" strokeOpacity="0.45" strokeWidth="2" />
+        <line x1="64" y1="12" x2="64" y2="116" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
+        <line x1="12" y1="64" x2="116" y2="64" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
+        <text x="60" y="9" fontSize="9" fontWeight="700" fill="#38BDF8">N</text>
+        <line x1="64" y1="64" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="2.8" />
+        <circle cx={hX} cy={hY} r="3.5" fill="#F59E0B" />
+        <line x1="64" y1="64" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="2.4" strokeDasharray="4 2" />
+        <circle cx={cX} cy={cY} r="3.5" fill="#22C55E" />
+        <circle cx="64" cy="64" r="4" fill="#F8FAFC" />
+      </svg>
+      <div className="min-w-0 flex-1 text-right">
+        <div className="text-[11px] font-bold text-[#F59E0B]">HDG / COG</div>
+        <div className="mt-0.5 text-base font-bold text-[#F8FAFC]">
+          <span className="text-[#F59E0B]">H {Math.round(hdgDeg)}°</span>
+        </div>
+        <div className="text-sm font-bold text-[#22C55E]">
+          C {Math.round(cogDeg)}°
+        </div>
+        <div className="text-[10px] font-semibold text-[#38BDF8]">Amber HDG · Green COG</div>
       </div>
     </div>
   );
@@ -397,25 +396,27 @@ function BarometerGauge({ hpa, trend }: { hpa: number; trend: TelemetryState['ba
     trend === 'FALLING' ? 'text-[#EF4444]' : trend === 'RISING' ? 'text-[#22C55E]' : 'text-[#38BDF8]';
 
   return (
-    <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-3">
-      <div className="flex items-center justify-between text-xs font-bold">
+    <div className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-2.5">
+      <div className="flex items-center justify-between text-[11px] font-bold">
         <span className="text-[#38BDF8]">BAROMETER</span>
         <span className={trendColor}>{trend}</span>
       </div>
-      <div className="mt-1 flex items-baseline gap-1.5">
-        <span className="text-xl font-bold text-[#F8FAFC]">{hpa}</span>
-        <span className="text-xs font-semibold text-[#38BDF8]">hPa</span>
+      <div className="my-1 flex items-baseline gap-1">
+        <span className="text-lg font-bold text-[#F8FAFC]">{hpa}</span>
+        <span className="text-[11px] font-semibold text-[#38BDF8]">hPa</span>
       </div>
-      <div className="mt-2 h-2.5 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
-        <div
-          className="h-full bg-[#38BDF8] transition-all duration-300"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <div className="mt-1 flex justify-between text-[10px] font-semibold text-[#F59E0B]">
-        <span>970</span>
-        <span>1013 STD</span>
-        <span>1050</span>
+      <div>
+        <div className="h-2 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
+          <div
+            className="h-full bg-[#38BDF8] transition-all duration-300"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <div className="mt-1 flex justify-between text-[10px] font-semibold text-[#F59E0B]">
+          <span>970</span>
+          <span>1013</span>
+          <span>1050</span>
+        </div>
       </div>
     </div>
   );
@@ -1803,7 +1804,7 @@ function App() {
                           telemetry={telemetry}
                         />
                       ) : (
-                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-4 text-[#F59E0B]">
+                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-3.5 text-[#F59E0B]">
                           {!second ? (
                             <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center">
                               <h3 className="text-xl font-bold text-[#F8FAFC]">
@@ -1816,13 +1817,13 @@ function App() {
                             </div>
                           ) : secondary === '2A · Instruments' ? (
                             <>
-                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1.5">
                                 <div>
                                   <h3 className="text-base font-bold text-[#F8FAFC]">
                                     2A · Visual Helm &amp; Passage Gauges
                                   </h3>
                                   <p className="text-xs text-[#38BDF8]">
-                                    Wind dial · HDG/COG ring · Depth/keel bar · STW vs SOG speed bars
+                                    2×2 primary instrumentation · Depth/keel · STW/SOG · Wind · HDG/COG
                                   </p>
                                 </div>
                                 <span
@@ -1836,10 +1837,14 @@ function App() {
                                 </span>
                               </div>
 
-                              <div className="my-2 grid gap-2.5 lg:grid-cols-[1.35fr_0.65fr_0.65fr]">
-                                <DepthSpeedGaugePanel
-                                  telemetry={telemetry}
+                              <div className="my-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                <DepthGaugeCard
+                                  depthM={telemetry.depthM}
                                   safetyDepthM={safetyDepthNum}
+                                />
+                                <SpeedGaugeCard
+                                  stwKn={telemetry.stwKn}
+                                  sogKn={telemetry.sogKn}
                                 />
                                 <WindDialGauge
                                   speedKn={telemetry.windKn}
@@ -1909,7 +1914,7 @@ function App() {
                                 </span>
                               </div>
 
-                              <div className="my-2 grid gap-2.5 lg:grid-cols-[0.7fr_1.3fr]">
+                              <div className="my-2 grid items-stretch gap-2.5 sm:grid-cols-[170px_1fr]">
                                 <BarometerGauge
                                   hpa={telemetry.baroHpa}
                                   trend={telemetry.baroTrend}
