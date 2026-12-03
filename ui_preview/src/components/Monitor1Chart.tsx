@@ -8,6 +8,8 @@ import {
 const OPEN_SEA_MAP_EMBED_URL =
   'https://map.openseamap.org/?zoom=12&lat=50.74&lon=-1.38&layers=BFTFFFTFFTF0FFFFFFFF';
 
+const SAT_SHORT_LABELS = ['1 · 07:30', '2 · Base', '3 · 07:45'];
+
 export function Chart({
   night,
   telemetryStatus,
@@ -33,13 +35,12 @@ export function Chart({
   const hdg3 = String(Math.round(Number(telemetry?.hdgDeg) || 0)).padStart(3, '0');
   const cog3 = String(Math.round(Number(telemetry?.cogDeg) || 0)).padStart(3, '0');
 
-  const handleSatButton = () => {
-    if (viewKind !== 'satellite') {
-      setViewKind('satellite');
-      setSatIndex(0);
-    } else {
-      setSatIndex((prev) => (prev + 1) % monitor1SatelliteImages.length);
-    }
+  const selectSatellite = (idx: number) => {
+    const safeIdx =
+      ((idx % monitor1SatelliteImages.length) + monitor1SatelliteImages.length) %
+      monitor1SatelliteImages.length;
+    setSatIndex(safeIdx);
+    setViewKind('satellite');
   };
 
   const chartFilterClass = night
@@ -56,36 +57,44 @@ export function Chart({
 
   return (
     <div className="flex h-full flex-col bg-[#060A0F] text-[#F59E0B] tabular-nums">
-      <div className="flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-b border-[#38BDF8]/30 bg-[#090D14] px-2 font-mono text-[8px]">
-        <span className="truncate font-bold text-[#38BDF8]">
+      <div className="flex h-6 shrink-0 items-center justify-between gap-1.5 overflow-hidden whitespace-nowrap border-b border-[#38BDF8]/30 bg-[#090D14] px-2 font-mono text-[8px]">
+        <span className="min-w-0 truncate font-bold text-[#38BDF8]">
           {viewKind === 'satellite'
-            ? `WMS ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
+            ? `SAT ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
             : `OPENSEAMAP · ${(navProfile?.orientation ?? 'North-Up').toUpperCase()} · SAFE ${safetyDepth}M · HDG ${hdg3}° · COG ${cog3}°`}
         </span>
 
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            aria-pressed={viewKind === 'satellite'}
-            className={`cursor-pointer rounded border px-1.5 py-0.5 text-[7px] font-bold leading-none ${
-              viewKind === 'satellite'
-                ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
-                : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
-            }`}
-            onClick={handleSatButton}
-          >
-            {viewKind === 'satellite' ? 'Next WMS' : 'Sat / WMS'}
-          </button>
-
           {viewKind === 'satellite' && (
             <button
               type="button"
-              className="cursor-pointer rounded border border-[#F59E0B]/50 bg-[#090A0D] px-1 py-0.5 text-[7px] font-bold leading-none text-[#F59E0B]"
               onClick={() => setViewKind('chart')}
+              className="cursor-pointer rounded border border-[#F59E0B]/60 bg-[#090A0D] px-1.5 py-0.5 text-[7px] font-bold leading-none text-[#F59E0B]"
             >
               Chart
             </button>
           )}
+
+          {monitor1SatelliteImages.map((img, idx) => {
+            const active = viewKind === 'satellite' && satIndex === idx;
+            const shortLabel = SAT_SHORT_LABELS[idx] ?? `Sat ${idx + 1}`;
+            return (
+              <button
+                key={img.src}
+                type="button"
+                aria-label={img.label}
+                aria-pressed={active}
+                onClick={() => selectSatellite(idx)}
+                className={`cursor-pointer rounded border px-1.5 py-0.5 text-[7px] font-bold leading-none ${
+                  active
+                    ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
+                }`}
+              >
+                {shortLabel}
+              </button>
+            );
+          })}
 
           {night && (
             <button
@@ -119,7 +128,7 @@ export function Chart({
           <div className="relative h-full w-full overflow-hidden bg-[#05080D]">
             <img
               src={activeSat.src}
-              alt={`WMS Satellite — ${activeSat.label}`}
+              alt={`Satellite image — ${activeSat.label}`}
               className={`h-full w-full object-cover transition-[filter,opacity] duration-200 ${satFilterClass}`}
             />
             <div className="pointer-events-none absolute inset-x-1.5 bottom-1 flex items-center justify-between font-mono text-[8px] font-bold text-[#F8FAFC]">
