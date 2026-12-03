@@ -173,7 +173,7 @@ export function SailSteerRoseCard({
   const twy =
     awsKn * Math.cos(awaRad) - telemetry.sogKn * Math.cos((leewayDeg * Math.PI) / 180);
   const twsKn = Math.max(0, +Math.hypot(twx, twy).toFixed(1));
-  const twaSigned = (Math.atan2(twx, twy) * 180) / 180;
+  const twaSigned = (Math.atan2(twx, twy) * 180) / Math.PI;
   const twaAbs = Math.min(180, Math.round(Math.abs(twaSigned)));
   const twaSide = twaSigned < 0 ? 'P' : 'S';
 
@@ -215,7 +215,6 @@ export function SailSteerRoseCard({
       className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/40 p-2"
       style={{ backgroundColor: cardBg }}
     >
-      {/* Top Row: AWA and AWS placed cleanly above the dial */}
       <div className="mb-1 grid grid-cols-2 gap-1.5">
         <div
           className="flex items-center justify-between rounded-lg border border-[#38BDF8]/30 px-2 py-1"
@@ -262,7 +261,6 @@ export function SailSteerRoseCard({
         </div>
       </div>
 
-      {/* Center: Compass Rose Dial */}
       <div className="flex min-h-0 flex-1 items-center justify-center">
         <div
           className="relative flex h-40 w-40 items-center justify-center rounded-full border sm:h-44 sm:w-44"
@@ -391,7 +389,6 @@ export function SailSteerRoseCard({
         </div>
       </div>
 
-      {/* Bottom Row: HDG & COG + Derived True Wind */}
       <div className="mt-1 grid grid-cols-2 gap-1.5">
         <div
           className="flex items-center justify-between rounded-lg border border-[#F59E0B]/30 px-2 py-1"
@@ -450,14 +447,60 @@ export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
         role="img"
         aria-label="Wind angle dial"
       >
-        <circle cx="90" cy="90" r="80" fill="#090A0D" stroke="#38BDF8" strokeOpacity="0.65" strokeWidth="3" />
-        <circle cx="90" cy="90" r="52" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="90" y1="6" x2="90" y2="174" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
-        <line x1="6" y1="90" x2="174" y2="90" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
-        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#F59E0B">B</text>
-        <text x="12" y="96" fontSize="15" fontWeight="800" fill="#EF4444">P</text>
-        <text x="157" y="96" fontSize="15" fontWeight="800" fill="#22C55E">S</text>
-        <line x1="90" y1="90" x2={tipX} y2={tipY} stroke={pointerColor} strokeWidth="4.5" strokeLinecap="round" />
+        <circle
+          cx="90"
+          cy="90"
+          r="80"
+          fill="#090A0D"
+          stroke="#38BDF8"
+          strokeOpacity="0.65"
+          strokeWidth="3"
+        />
+        <circle
+          cx="90"
+          cy="90"
+          r="52"
+          fill="none"
+          stroke="#38BDF8"
+          strokeOpacity="0.25"
+          strokeDasharray="4 4"
+        />
+        <line
+          x1="90"
+          y1="6"
+          x2="90"
+          y2="174"
+          stroke="#38BDF8"
+          strokeOpacity="0.3"
+          strokeWidth="1.5"
+        />
+        <line
+          x1="6"
+          y1="90"
+          x2="174"
+          y2="90"
+          stroke="#38BDF8"
+          strokeOpacity="0.3"
+          strokeWidth="1.5"
+        />
+        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#F59E0B">
+          B
+        </text>
+        <text x="12" y="96" fontSize="15" fontWeight="800" fill="#EF4444">
+          P
+        </text>
+        <text x="157" y="96" fontSize="15" fontWeight="800" fill="#22C55E">
+          S
+        </text>
+        <line
+          x1="90"
+          y1="90"
+          x2={tipX}
+          y2={tipY}
+          stroke={pointerColor}
+          strokeWidth="4.5"
+          strokeLinecap="round"
+        />
         <circle cx={tipX} cy={tipY} r="6.5" fill={pointerColor} />
         <circle cx="90" cy="90" r="7" fill="#F59E0B" />
       </svg>
@@ -481,14 +524,65 @@ export function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: num
         role="img"
         aria-label="Heading and course over ground dial"
       >
-        <circle cx="90" cy="90" r="80" fill="#090A0D" stroke="#F59E0B" strokeOpacity="0.65" strokeWidth="3" />
-        <circle cx="90" cy="90" r="52" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="90" y1="6" x2="90" y2="174" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="6" y1="90" x2="174" y2="90" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#38BDF8">N</text>
-        <line x1="90" y1="90" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
+        <circle
+          cx="90"
+          cy="90"
+          r="80"
+          fill="#090A0D"
+          stroke="#F59E0B"
+          strokeOpacity="0.65"
+          strokeWidth="3"
+        />
+        <circle
+          cx="90"
+          cy="90"
+          r="52"
+          fill="none"
+          stroke="#38BDF8"
+          strokeOpacity="0.25"
+          strokeDasharray="4 4"
+        />
+        <line
+          x1="90"
+          y1="6"
+          x2="90"
+          y2="174"
+          stroke="#38BDF8"
+          strokeOpacity="0.25"
+          strokeDasharray="4 4"
+        />
+        <line
+          x1="6"
+          y1="90"
+          x2="174"
+          y2="90"
+          stroke="#38BDF8"
+          strokeOpacity="0.25"
+          strokeDasharray="4 4"
+        />
+        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#38BDF8">
+          N
+        </text>
+        <line
+          x1="90"
+          y1="90"
+          x2={hX}
+          y2={hY}
+          stroke="#F59E0B"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+        />
         <circle cx={hX} cy={hY} r="6" fill="#F59E0B" />
-        <line x1="90" y1="90" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="3.6" strokeDasharray="6 3" strokeLinecap="round" />
+        <line
+          x1="90"
+          y1="90"
+          x2={cX}
+          y2={cY}
+          stroke="#22C55E"
+          strokeWidth="3.6"
+          strokeDasharray="6 3"
+          strokeLinecap="round"
+        />
         <circle cx={cX} cy={cY} r="6" fill="#22C55E" />
         <circle cx="90" cy="90" r="6.5" fill="#F8FAFC" />
       </svg>
@@ -552,8 +646,24 @@ export function BarometerGauge({
           role="img"
           aria-label={`Barometric pressure over the last 3 hours: ${series.join(', ')} hPa`}
         >
-          <line x1="10" y1="8" x2="126" y2="8" stroke="#38BDF8" strokeOpacity="0.16" strokeDasharray="2 2" />
-          <line x1="10" y1="34" x2="126" y2="34" stroke="#38BDF8" strokeOpacity="0.16" strokeDasharray="2 2" />
+          <line
+            x1="10"
+            y1="8"
+            x2="126"
+            y2="8"
+            stroke="#38BDF8"
+            strokeOpacity="0.16"
+            strokeDasharray="2 2"
+          />
+          <line
+            x1="10"
+            y1="34"
+            x2="126"
+            y2="34"
+            stroke="#38BDF8"
+            strokeOpacity="0.16"
+            strokeDasharray="2 2"
+          />
           <polyline
             fill="none"
             stroke={strokeColor}
