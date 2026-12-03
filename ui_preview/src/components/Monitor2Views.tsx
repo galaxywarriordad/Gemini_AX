@@ -32,7 +32,7 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col justify-between overflow-hidden bg-[#090A0D] p-2.5 text-[#F59E0B] tabular-nums">
+    <div className="flex h-full min-h-0 flex-col justify-between overflow-hidden bg-[#090A0D] p-2 text-[#F59E0B] tabular-nums">
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {([5, 10, 15] as const).map((nm) => {
@@ -40,7 +40,8 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
             return (
               <button
                 key={nm}
-                className={`${button} min-h-7 cursor-pointer border px-2.5 text-[11px] font-bold ${
+                type="button"
+                className={`h-6 w-14 cursor-pointer rounded-md border text-[10px] font-bold leading-none transition-colors ${
                   active
                     ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
                     : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
@@ -57,10 +58,10 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
         </span>
       </div>
 
-      <div className="my-1 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+      <div className="my-0.5 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
         <svg
           viewBox="0 0 230 190"
-          className="h-full max-h-[258px] w-full max-w-[360px]"
+          className="h-full max-h-[290px] w-full max-w-[420px]"
           role="img"
           aria-label={`AIS CPA radar plot at ${rangeNm} nautical miles`}
         >
