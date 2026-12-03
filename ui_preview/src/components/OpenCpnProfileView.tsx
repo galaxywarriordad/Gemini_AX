@@ -1,30 +1,48 @@
 import type { Dispatch, SetStateAction } from 'react';
-import type { NavProfile } from '@/types/marineUi';
+import type { NavProfile, TelemetryState } from '@/types/marineUi';
 
 export function OpenCpnProfileView({
   navProfile,
   setNavProfile,
   safetyDepthNum,
+  telemetry,
 }: {
   navProfile: NavProfile;
   setNavProfile: Dispatch<SetStateAction<NavProfile>>;
   safetyDepthNum: number;
+  telemetry: TelemetryState;
 }) {
   return (
-    <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-3 text-[#F59E0B]">
+    <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-3 text-[#F59E0B] tabular-nums">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
           <div>
-            <h3 className="text-sm font-bold text-[#F8FAFC]">
-              OpenCPN / OpenPlotter Core &amp; Chart Settings
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-bold text-[#F8FAFC]">
+                OpenCPN / OpenPlotter Core &amp; Chart Settings
+              </h3>
+              <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#38BDF8]">
+                Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE
+              </span>
+            </div>
             <p className="text-[11px] text-[#38BDF8]">
-              UK tidal safety, vector rendering &amp; quick layer hotkeys (S / T / A)
+              Scale 1:{telemetry.chartScaleK.toLocaleString()} · WP {telemetry.wpLabel} ({telemetry.wpNm.toFixed(1)}nm) · TTW {telemetry.ttwMin}m · ETA {telemetry.etaUtc}
             </p>
           </div>
-          <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
-            SAFE DEPTH: {safetyDepthNum.toFixed(1)} m
-          </span>
+          <div className="flex flex-col items-end gap-1">
+            <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 font-mono text-[10px] font-bold text-[#22C55E]">
+              SAFE DEPTH: {safetyDepthNum.toFixed(1)} m
+            </span>
+            <span
+              className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                telemetry.tideStatus === 'Verified'
+                  ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                  : 'border-[#F59E0B]/60 bg-[#261B0A] text-[#F59E0B]'
+              }`}
+            >
+              TIDE: {telemetry.tideStatus} · WGS84 {telemetry.wgs84DatumOk ? 'OK' : 'FAIL'}
+            </span>
+          </div>
         </div>
 
         <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
@@ -150,8 +168,8 @@ export function OpenCpnProfileView({
                 />
               </label>
             </div>
-            <p className="mt-1.5 text-[10px] text-[#38BDF8]">
-              4-colour depth shading uses draft + safety buffer to flag shoals.
+            <p className="mt-1.5 font-mono text-[10px] text-[#38BDF8]">
+              Roll {telemetry.rollDeg.toFixed(1)}° · Pitch {telemetry.pitchDeg.toFixed(1)}° · ROT {telemetry.rotDegPerMin.toFixed(1)}°/m · HDOP {telemetry.hdop.toFixed(1)}
             </p>
           </div>
         </div>
@@ -196,9 +214,9 @@ export function OpenCpnProfileView({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 pt-1.5 text-[11px] text-[#38BDF8]">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 pt-1.5 font-mono text-[10px] text-[#38BDF8]">
         <span>
-          North-Up for passage; Head-Up for tight harbour pilotage · HDG vs COG shows set/drift.
+          Tide: {telemetry.tideStatus} · Fix age {telemetry.fixAgeMs}ms · Scale 1:{telemetry.chartScaleK.toLocaleString()}
         </span>
         <span className="font-bold text-[#22C55E]">
           SAFE CONTOUR {safetyDepthNum.toFixed(1)}M
