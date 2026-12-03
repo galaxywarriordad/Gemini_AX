@@ -10,6 +10,7 @@ import type {
 
 type Monitor02Tab = 'ais' | 'route-tide' | 'charts' | 'instruments' | 'weather' | 'profile' | 'media';
 type WeatherSubTab = 'brief' | 'satellite';
+type SatHorizon = 'NOW' | '-3h' | '-6h' | '-12h';
 
 const INITIAL_AIS_TARGETS: AisTarget[] = [
   { id: '1', name: 'SOLENT SPIRIT', rangeNm: 1.2, bearingDeg: 115, cpaNm: 0.6, sogKn: 5.1, vesselType: 'Sailing' },
@@ -60,7 +61,8 @@ const INITIAL_ROUTE: RoutePlanState = {
 export const App: React.FC = () => {
   const [m02Tab, setM02Tab] = useState<Monitor02Tab>('ais');
   const [weatherSubTab, setWeatherSubTab] = useState<WeatherSubTab>('brief');
-  const [satHorizon, setSatHorizon] = useState<'NOW' | '+3h' | '+6h' | '+12h'>('NOW');
+  const [satHorizon, setSatHorizon] = useState<SatHorizon>('NOW');
+  const [satLoadFailed, setSatLoadFailed] = useState<boolean>(false);
   const [selectedAisId, setSelectedAisId] = useState<string | null>('1');
   const [routeState, setRouteState] = useState<RoutePlanState>(INITIAL_ROUTE);
   const [tideState] = useState<TidalStreamState>(INITIAL_TIDE);
@@ -330,7 +332,10 @@ export const App: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setWeatherSubTab('satellite')}
+                        onClick={() => {
+                          setSatLoadFailed(false);
+                          setWeatherSubTab('satellite');
+                        }}
                         className={`rounded px-2.5 py-1 font-semibold ${
                           weatherSubTab === 'satellite'
                             ? 'bg-emerald-500 text-slate-950'
@@ -375,11 +380,14 @@ export const App: React.FC = () => {
                     <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1">
-                          {(['NOW', '+3h', '+6h', '+12h'] as const).map((h) => (
+                          {(['NOW', '-3h', '-6h', '-12h'] as const).map((h) => (
                             <button
                               key={h}
                               type="button"
-                              onClick={() => setSatHorizon(h)}
+                              onClick={() => {
+                                setSatLoadFailed(false);
+                                setSatHorizon(h);
+                              }}
                               className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                                 satHorizon === h
                                   ? 'bg-sky-500 text-slate-950'
@@ -391,20 +399,30 @@ export const App: React.FC = () => {
                           ))}
                         </div>
                         <span className="text-[10px] text-slate-400">
-                          EUMETSAT MSG IR10.8 · Frame {satHorizon}
+                          Meteosat IR10.8 · UK / Solent · {satHorizon}
                         </span>
                       </div>
 
-                      <div className="overflow-hidden rounded border border-slate-800 bg-slate-950">
-                        <img
-                          src="/sat-solent-preview.png"
-                          alt={`Solent satellite forecast scan (${satHorizon})`}
-                          className="h-44 w-full object-cover"
-                        />
+                      <div className="overflow-hidden rounded border border-slate-800 bg-black">
+                        {satLoadFailed ? (
+                          <div className="flex h-52 w-full items-center justify-center px-4 text-center text-[11px] text-slate-400">
+                            Satellite scan file not found at{' '}
+                            <code className="mx-1 text-sky-300">/sat-solent-ir.jpg</code>. Upload it to{' '}
+                            <code className="ml-1 text-sky-300">ui_preview/public/sat-solent-ir.jpg</code>.
+                          </div>
+                        ) : (
+                          <img
+                            src="/sat-solent-ir.jpg"
+                            alt={`UK and Solent satellite scan (${satHorizon})`}
+                            className="h-52 w-full object-contain"
+                            onError={() => setSatLoadFailed(true)}
+                          />
+                        )}
                       </div>
 
-                      <div className="text-[11px] text-slate-400">
-                        Overcast/broken cloud over Central Solent; light rain approaching from SW.
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Channel: IR 10.8 µm cloud-top &amp; surface view</span>
+                        <span className="tabular-nums">Solent / English Channel</span>
                       </div>
                     </div>
                   )}
