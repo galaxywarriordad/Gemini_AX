@@ -1,7 +1,17 @@
 import { useState } from 'react';
-import { button, type TelemetryState } from '@/types/marineUi';
+import {
+  button,
+  CANONICAL_SPEC_VERSION,
+  CANONICAL_VAULT_KEY_INFO,
+  defaultMarineLiteConfig,
+  type CabinSpeakerProfile,
+  type DockedMode3SubView,
+  type MarineLiteConfigState,
+  type TelemetryState,
+  type ZeroBootMode,
+} from '@/types/marineUi';
 
-type SubSection = 'water_cold' | 'steering' | 'radio_msi' | 'starlink_bat';
+type SubSection = 'water_cold' | 'steering' | 'radio_msi' | 'starlink_bat' | 'modes_audio';
 type WaterBatchChoice = 'TwoCubby60LRec' | 'OneCubby30LCompact' | 'MainTankNoCubbyAvoid';
 type CoolerChoice = 'Freezer65L_Eco45W' | 'AlpicoolGE50_Eco45W' | 'AlpicoolGE50_Max60W';
 type PassageZone = 'CoastalUk' | 'Offshore';
@@ -13,6 +23,25 @@ const MSI_PRIORITY = [
   'NAVAREA/WZ',
   'Forecast/VTS',
 ] as const;
+
+const SPEAKER_LABELS: Record<CabinSpeakerProfile, { short: string; note: string }> = {
+  Tier1_JblCharge6_FwdCentralSpace: {
+    short: 'T1 · JBL Charge 6',
+    note: 'Forward/central space · 5V USB-C on Buck Rail 3',
+  },
+  Tier2_SonyUltField3_MustSecure: {
+    short: 'T2 · Sony ULT Field 3',
+    note: 'Must secure against tipping · 5V USB-C on Buck Rail 3',
+  },
+  Tier3_SonyPairOfXps_Used25Each: {
+    short: 'T3 · Sony XPs (~£25 ea)',
+    note: 'Tight space/tie-mount · Keep 5V Rail 3 charging ON (no sound if bat dead even on 3.5mm)',
+  },
+  Tier4_CreativePebbleV2_Glued: {
+    short: 'T4 · Pebble V2',
+    note: 'Glue/bond down · 5V USB on Buck Rail 3 + inline vol',
+  },
+};
 
 export function VesselSubsystemsPanel({
   telemetry,
@@ -26,6 +55,7 @@ export function VesselSubsystemsPanel({
   onNotify: (msg: string) => void;
 }) {
   const [section, setSection] = useState<SubSection>('water_cold');
+  const [liteCfg, setLiteCfg] = useState<MarineLiteConfigState>(defaultMarineLiteConfig);
 
   const [waterBatch, setWaterBatch] = useState<WaterBatchChoice>('TwoCubby60LRec');
   const [cooler, setCooler] = useState<CoolerChoice>('Freezer65L_Eco45W');
@@ -58,6 +88,27 @@ export function VesselSubsystemsPanel({
   const usableWh = 2867;
   const remainingWh = Math.round((usableWh * telemetry.batteryPct) / 100);
 
+  const setBootMode = (mode: ZeroBootMode) => {
+    setLiteCfg((prev) => ({
+      ...prev,
+      zeroBootMode: mode,
+      gamesLockedInTransit: mode === 'MarineTransitDualMonitor',
+    }));
+    onNotify(
+      mode === 'DockedMode3CleanP2Go'
+        ? 'Docked Mode 3 clean Piccolo-2go selected (zero marine daemons on Zero, Un-Tiled Single-Focus).'
+        : 'TRANSIT dual 10.5" (15:10) mode selected (games & desktop locked out).'
+    );
+  };
+
+  const setDockedSub = (sub: DockedMode3SubView) => {
+    setLiteCfg((prev) => ({
+      ...prev,
+      zeroBootMode: 'DockedMode3CleanP2Go',
+      docked3SubView: sub,
+    }));
+  };
+
   return (
     <div className="flex h-full flex-col justify-between overflow-y-auto bg-[#090A0D] p-2.5 text-[#F59E0B] tabular-nums">
       <div>
@@ -69,6 +120,7 @@ export function VesselSubsystemsPanel({
                 ['steering', 'Steering (0W/Pilot)'],
                 ['radio_msi', 'Radio / MSI'],
                 ['starlink_bat', 'Starlink / Bat'],
+                ['modes_audio', 'Modes & Audio'],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -406,6 +458,97 @@ export function VesselSubsystemsPanel({
                   ({telemetry.chargeSource}) · Solar: 250W–300W UK → MPPT 100/30 ({telemetry.solarW}W)
                   · TNK {telemetry.tankPct}% · Bilge {telemetry.bilgeDry ? 'DRY' : 'WET'}
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {section === 'modes_audio' && (
+          <div className="mt-2 grid gap-2 text-[10px] sm:grid-cols-2">
+            <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
+              <div className="flex items-center justify-between font-bold text-[#38BDF8]">
+                <span>ZERO BOOT &amp; DOCKED 3A / 3B / 3C</span>
+                <span className="font-mono text-[9px] text-[#22C55E]">
+                  {liteCfg.zeroBootMode === 'DockedMode3CleanP2Go' ? 'MODE 3 CLEAN' : 'TRANSIT 15:10'}
+                </span>
+              </div>
+              <div className="mt-1.5 flex gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={liteCfg.zeroBootMode === 'MarineTransitDualMonitor'}
+                  onClick={() => setBootMode('MarineTransitDualMonitor')}
+                  className={`cursor-pointer rounded border px-2 py-0.5 text-[9px] font-bold ${
+                    liteCfg.zeroBootMode === 'MarineTransitDualMonitor'
+                      ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                      : 'border-[#F59E0B]/35 bg-[#090A0D] text-[#F59E0B]'
+                  }`}
+                >
+                  TRANSIT (Games Locked)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={liteCfg.zeroBootMode === 'DockedMode3CleanP2Go'}
+                  onClick={() => setBootMode('DockedMode3CleanP2Go')}
+                  className={`cursor-pointer rounded border px-2 py-0.5 text-[9px] font-bold ${
+                    liteCfg.zeroBootMode === 'DockedMode3CleanP2Go'
+                      ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                      : 'border-[#F59E0B]/35 bg-[#090A0D] text-[#F59E0B]'
+                  }`}
+                >
+                  Docked Mode 3 (Clean P2Go)
+                </button>
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {(
+                  [
+                    ['Docked3AP2GoAndGenXEngines', '3A · P2Go + 6 Gen-X (no Hatari)'],
+                    ['Docked3BCleanAudioVideo', '3B · Clean A/V'],
+                    ['Docked3CCleanLightDesktop', '3C · Light Desktop'],
+                  ] as const
+                ).map(([sub, lbl]) => (
+                  <button
+                    key={sub}
+                    type="button"
+                    aria-pressed={liteCfg.docked3SubView === sub}
+                    onClick={() => setDockedSub(sub)}
+                    className={`cursor-pointer rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+                      liteCfg.docked3SubView === sub
+                        ? 'border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]'
+                        : 'border-[#F59E0B]/30 bg-[#090A0D] text-[#F59E0B]'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-1.5 font-mono text-[9px] text-[#94A3B8]">
+                {CANONICAL_SPEC_VERSION} · Vault: {CANONICAL_VAULT_KEY_INFO} · 3× 5V 5A rails · 3.3V max
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/65 p-2">
+              <div className="font-bold text-[#38BDF8]">4-TIER CABIN SPEAKER (BUCK RAIL 3)</div>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {(Object.keys(SPEAKER_LABELS) as CabinSpeakerProfile[]).map((sp) => (
+                  <button
+                    key={sp}
+                    type="button"
+                    aria-pressed={liteCfg.speakerProfile === sp}
+                    onClick={() =>
+                      setLiteCfg((prev) => ({ ...prev, speakerProfile: sp }))
+                    }
+                    className={`cursor-pointer rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+                      liteCfg.speakerProfile === sp
+                        ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                        : 'border-[#38BDF8]/35 bg-[#090A0D] text-[#38BDF8]'
+                    }`}
+                  >
+                    {SPEAKER_LABELS[sp].short}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-1.5 text-[9px] text-[#F8FAFC]">
+                {SPEAKER_LABELS[liteCfg.speakerProfile].note}
               </div>
             </div>
           </div>
