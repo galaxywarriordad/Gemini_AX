@@ -56,6 +56,7 @@ interface TelemetryState {
   windKn: number;
   windAngleDeg: number;
   baroHpa: number;
+  baroHistory3h: number[]; // [-3h, -2h, -1h, Now]
   baroTrend: 'STEADY' | 'RISING' | 'FALLING';
   batteryV: number;
   batteryPct: number;
@@ -67,6 +68,41 @@ interface TelemetryState {
   shockG: number;
 }
 
+interface ForecastSlot {
+  label: string;
+  windKn: number;
+  gustKn: number;
+  windDir: string;
+  baroHpa: number;
+  waveM: number;
+  solarWm2: number;
+  note: string;
+}
+
+const initialForecastSlots: Record<'Open-Meteo' | 'Met Office' | 'EUMETSAT', ForecastSlot[]> = {
+  'Open-Meteo': [
+    { label: '+3h', windKn: 14.2, gustKn: 19.0, windDir: 'SW 225°', baroHpa: 1016, waveM: 0.8, solarWm2: 240, note: 'Slight chop · Solent' },
+    { label: '+6h', windKn: 16.5, gustKn: 22.0, windDir: 'WSW 245°', baroHpa: 1014, waveM: 1.0, solarWm2: 185, note: 'Flood stream backing' },
+    { label: '+12h', windKn: 18.8, gustKn: 25.0, windDir: 'W 268°', baroHpa: 1011, waveM: 1.3, solarWm2: 90, note: 'Showers / gusts' },
+    { label: '+24h', windKn: 12.4, gustKn: 16.5, windDir: 'NW 310°', baroHpa: 1015, waveM: 0.9, solarWm2: 310, note: 'Easing behind trough' },
+    { label: '+48h', windKn: 9.5, gustKn: 13.0, windDir: 'NNE 025°', baroHpa: 1021, waveM: 0.6, solarWm2: 360, note: 'High ridge building' },
+  ],
+  'Met Office': [
+    { label: '+3h', windKn: 15.0, gustKn: 20.5, windDir: 'SW 220°', baroHpa: 1016, waveM: 0.9, solarWm2: 225, note: 'UKV 2km · SW 4–5' },
+    { label: '+6h', windKn: 17.5, gustKn: 24.0, windDir: 'WSW 240°', baroHpa: 1013, waveM: 1.1, solarWm2: 165, note: 'Coastal rain band' },
+    { label: '+12h', windKn: 19.5, gustKn: 26.5, windDir: 'W 270°', baroHpa: 1010, waveM: 1.4, solarWm2: 75, note: 'Moderate/rough outer' },
+    { label: '+24h', windKn: 13.0, gustKn: 17.0, windDir: 'NW 315°', baroHpa: 1016, waveM: 0.9, solarWm2: 295, note: 'Vis improving good' },
+    { label: '+48h', windKn: 10.0, gustKn: 13.5, windDir: 'NE 040°', baroHpa: 1022, waveM: 0.6, solarWm2: 345, note: 'Calm inshore spells' },
+  ],
+  EUMETSAT: [
+    { label: '+3h', windKn: 14.5, gustKn: 19.5, windDir: 'SW 225°', baroHpa: 1016, waveM: 0.8, solarWm2: 230, note: 'IR/VIS · Broken cloud' },
+    { label: '+6h', windKn: 17.0, gustKn: 23.0, windDir: 'WSW 245°', baroHpa: 1013, waveM: 1.1, solarWm2: 150, note: 'Frontal cloud deck' },
+    { label: '+12h', windKn: 18.5, gustKn: 24.5, windDir: 'W 265°', baroHpa: 1011, waveM: 1.3, solarWm2: 80, note: 'Channel cell passage' },
+    { label: '+24h', windKn: 12.0, gustKn: 16.0, windDir: 'NW 305°', baroHpa: 1015, waveM: 0.9, solarWm2: 305, note: 'Clearer post-front' },
+    { label: '+48h', windKn: 9.0, gustKn: 12.5, windDir: 'NNE 030°', baroHpa: 1020, waveM: 0.6, solarWm2: 350, note: 'Low cloud cover' },
+  ],
+};
+
 const scenarioPresets: Record<string, TelemetryState> = {
   'Normal Passage': {
     depthM: 12.4,
@@ -77,6 +113,7 @@ const scenarioPresets: Record<string, TelemetryState> = {
     windKn: 14.2,
     windAngleDeg: -38,
     baroHpa: 1016,
+    baroHistory3h: [1016, 1016, 1016, 1016],
     baroTrend: 'STEADY',
     batteryV: 13.3,
     batteryPct: 84,
@@ -96,6 +133,7 @@ const scenarioPresets: Record<string, TelemetryState> = {
     windKn: 18.5,
     windAngleDeg: 52,
     baroHpa: 1012,
+    baroHistory3h: [1017, 1015, 1014, 1012],
     baroTrend: 'FALLING',
     batteryV: 13.2,
     batteryPct: 82,
@@ -115,7 +153,8 @@ const scenarioPresets: Record<string, TelemetryState> = {
     windKn: 11.0,
     windAngleDeg: 24,
     baroHpa: 1015,
-    baroTrend: 'STEADY',
+    baroHistory3h: [1013, 1014, 1014, 1015],
+    baroTrend: 'RISING',
     batteryV: 13.1,
     batteryPct: 80,
     solarW: 110,
@@ -134,6 +173,7 @@ const scenarioPresets: Record<string, TelemetryState> = {
     windKn: 22.4,
     windAngleDeg: -65,
     baroHpa: 1004,
+    baroHistory3h: [1012, 1009, 1006, 1004],
     baroTrend: 'FALLING',
     batteryV: 13.0,
     batteryPct: 79,
@@ -372,32 +412,73 @@ function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) 
   );
 }
 
-function BarometerGauge({ hpa, trend }: { hpa: number; trend: TelemetryState['baroTrend'] }) {
-  const pct = Math.min(100, Math.max(0, ((hpa - 970) / (1050 - 970)) * 100));
+function BarometerGauge({
+  hpa,
+  trend,
+  history3h,
+}: {
+  hpa: number;
+  trend: TelemetryState['baroTrend'];
+  history3h: number[];
+}) {
+  const series = history3h.length >= 2 ? history3h : [hpa, hpa, hpa, hpa];
+  const delta3h = series[series.length - 1] - series[0];
+  const minVal = Math.min(...series) - 1;
+  const maxVal = Math.max(...series) + 1;
+  const span = Math.max(1, maxVal - minVal);
+
+  const coords = series.map((val, i) => {
+    const x = 10 + (i / Math.max(1, series.length - 1)) * 116;
+    const y = 34 - ((val - minVal) / span) * 26;
+    return { x, y, val };
+  });
+  const polylinePoints = coords.map((p) => `${p.x},${p.y}`).join(' ');
+
   const trendColor =
     trend === 'FALLING' ? 'text-[#EF4444]' : trend === 'RISING' ? 'text-[#22C55E]' : 'text-[#38BDF8]';
+  const strokeColor =
+    delta3h < 0 ? '#EF4444' : delta3h > 0 ? '#22C55E' : '#38BDF8';
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-2.5">
+    <div className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-2">
       <div className="flex items-center justify-between text-[11px] font-bold">
-        <span className="text-[#38BDF8]">BAROMETER</span>
+        <span className="text-[#38BDF8]">BARO · 3H</span>
         <span className={trendColor}>{trend}</span>
       </div>
-      <div className="my-1 flex items-baseline gap-1">
-        <span className="text-lg font-bold text-[#F8FAFC]">{hpa}</span>
-        <span className="text-[11px] font-semibold text-[#38BDF8]">hPa</span>
+
+      <div className="flex items-baseline justify-between gap-1">
+        <span className="text-base font-bold text-[#F8FAFC]">
+          {hpa} <span className="text-[10px] font-semibold text-[#38BDF8]">hPa</span>
+        </span>
+        <span className="font-mono text-[10px] font-bold" style={{ color: strokeColor }}>
+          {delta3h > 0 ? `+${delta3h}` : delta3h} hPa
+        </span>
       </div>
-      <div>
-        <div className="h-2 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
-          <div
-            className="h-full bg-[#38BDF8] transition-all duration-300"
-            style={{ width: `${pct}%` }}
+
+      <div className="rounded border border-[#38BDF8]/30 bg-[#070B10] px-1 pt-1">
+        <svg
+          viewBox="0 0 136 42"
+          className="h-10 w-full"
+          role="img"
+          aria-label={`Barometric pressure over the last 3 hours: ${series.join(', ')} hPa`}
+        >
+          <line x1="10" y1="8" x2="126" y2="8" stroke="#38BDF8" strokeOpacity="0.16" strokeDasharray="2 2" />
+          <line x1="10" y1="34" x2="126" y2="34" stroke="#38BDF8" strokeOpacity="0.16" strokeDasharray="2 2" />
+          <polyline
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={polylinePoints}
           />
-        </div>
-        <div className="mt-1 flex justify-between text-[10px] font-semibold text-[#F59E0B]">
-          <span>970</span>
-          <span>1013</span>
-          <span>1050</span>
+          {coords.map((pt, idx) => (
+            <circle key={idx} cx={pt.x} cy={pt.y} r="2.6" fill={strokeColor} />
+          ))}
+        </svg>
+        <div className="flex justify-between px-1 pb-0.5 text-[9px] font-semibold text-[#F59E0B]">
+          <span>-3h ({series[0]})</span>
+          <span>Now</span>
         </div>
       </div>
     </div>
@@ -888,6 +969,235 @@ function SwipeChartDeck({
       <div className="mt-1.5 text-[11px] font-semibold text-[#38BDF8]">
         Illustrative preview · {telemetryStatus}
         {staleFeed ? ' · CHECK WATCHDOG' : ''}
+      </div>
+    </div>
+  );
+}
+
+function WeatherForecastPanel({
+  telemetry,
+  onUpdateBaro,
+  alert,
+  staleFeed,
+  telemetryStatus,
+  onNotify,
+}: {
+  telemetry: TelemetryState;
+  onUpdateBaro: (nextHpa: number, nextHistory3h: number[], nextTrend: TelemetryState['baroTrend']) => void;
+  alert: string;
+  staleFeed: boolean;
+  telemetryStatus: string;
+  onNotify: (msg: string) => void;
+}) {
+  const [source, setSource] = useState<'Open-Meteo' | 'Met Office' | 'EUMETSAT'>('Open-Meteo');
+  const [slotsBySource, setSlotsBySource] = useState(initialForecastSlots);
+  const [selectedSlotIdx, setSelectedSlotIdx] = useState(0);
+  const [fetching, setFetching] = useState(false);
+  const [fetchNote, setFetchNote] = useState('Cached Solent model · Scroll L/R for steps');
+
+  const slots = slotsBySource[source];
+  const activeSlot = slots[selectedSlotIdx] ?? slots[0];
+
+  const fetchOpenMeteoForecast = async () => {
+    setFetching(true);
+    try {
+      const url =
+        'https://api.open-meteo.com/v1/forecast?latitude=50.74&longitude=-1.38&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,shortwave_radiation&forecast_days=2&timezone=Europe%2FLondon';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const times: string[] = data?.hourly?.time ?? [];
+      const winds: number[] = data?.hourly?.wind_speed_10m ?? [];
+      const gusts: number[] = data?.hourly?.wind_gusts_10m ?? [];
+      const dirs: number[] = data?.hourly?.wind_direction_10m ?? [];
+      const press: number[] = data?.hourly?.pressure_msl ?? [];
+      const solar: number[] = data?.hourly?.shortwave_radiation ?? [];
+
+      const offsets = [3, 6, 12, 24, 48];
+      const labels = ['+3h', '+6h', '+12h', '+24h', '+48h'];
+      if (times.length > 0 && winds.length > 0) {
+        const nextSlots: ForecastSlot[] = offsets.map((step, i) => {
+          const idx = Math.min(winds.length - 1, step);
+          const kn = +((winds[idx] ?? 14) * 0.539957).toFixed(1);
+          const gKn = +((gusts[idx] ?? winds[idx] * 1.3) * 0.539957).toFixed(1);
+          const deg = Math.round(dirs[idx] ?? 225);
+          const hpa = Math.round(press[idx] ?? telemetry.baroHpa);
+          const sw = Math.round(solar[idx] ?? 180);
+          return {
+            label: labels[i],
+            windKn: kn,
+            gustKn: gKn,
+            windDir: `${deg}°`,
+            baroHpa: hpa,
+            waveM: +(Math.max(0.4, kn * 0.065)).toFixed(1),
+            solarWm2: sw,
+            note: `Live Open-Meteo · ${kn} kn / gusts ${gKn} kn`,
+          };
+        });
+        if (press.length >= 4) {
+          const h3 = [
+            Math.round(press[0]),
+            Math.round(press[1]),
+            Math.round(press[2]),
+            Math.round(press[3]),
+          ];
+          const diff = h3[3] - h3[0];
+          const trend: TelemetryState['baroTrend'] =
+            diff <= -2 ? 'FALLING' : diff >= 2 ? 'RISING' : 'STEADY';
+          onUpdateBaro(h3[3], h3, trend);
+        }
+        setSlotsBySource((prev) => ({ ...prev, 'Open-Meteo': nextSlots }));
+        setSource('Open-Meteo');
+        setSelectedSlotIdx(0);
+        setFetchNote('Updated from Open-Meteo JSON (50.74°N, 1.38°W)');
+        onNotify('Open-Meteo forecast updated on Monitor 02.');
+      } else {
+        throw new Error('Empty forecast series');
+      }
+    } catch {
+      setFetchNote('Offline / API unreachable · Preserved last-known forecast data');
+      onNotify('Weather fetch fell back safely to existing forecast data.');
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col justify-between overflow-y-auto bg-[#090A0D] p-3 text-[#F59E0B]">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(['Open-Meteo', 'Met Office', 'EUMETSAT'] as const).map((src) => (
+            <button
+              key={src}
+              type="button"
+              aria-pressed={source === src}
+              onClick={() => {
+                setSource(src);
+                setSelectedSlotIdx(0);
+              }}
+              className={`${button} min-h-8 border px-2 text-[11px] font-bold ${
+                source === src
+                  ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                  : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+              }`}
+            >
+              {src}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={fetching}
+            onClick={fetchOpenMeteoForecast}
+            className={`${button} min-h-8 border border-[#22C55E] bg-[#09150E] px-2.5 text-[11px] font-bold text-[#22C55E] disabled:opacity-50`}
+          >
+            {fetching ? 'Fetching…' : 'Sync Open-Meteo'}
+          </button>
+          <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
+            {telemetry.baroHpa} hPa · {telemetry.baroTrend}
+          </span>
+        </div>
+      </div>
+
+      <div className="my-1.5 grid gap-2 sm:grid-cols-[156px_1fr]">
+        <BarometerGauge
+          hpa={telemetry.baroHpa}
+          trend={telemetry.baroTrend}
+          history3h={telemetry.baroHistory3h}
+        />
+
+        <div className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 text-xs">
+          <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
+            <span>BBC RADIO SHIPPING SUMMARY</span>
+            <span className="text-[10px] text-[#22C55E]">WIGHT · PORTLAND · PLYMOUTH</span>
+          </div>
+          <p className="mt-1 leading-4 text-[#F8FAFC]">
+            <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Slight/mod sea; rain then drizzle; vis good, occ poor.
+            <br />
+            <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 in Portland). Mod/rough becoming slight/mod; rain/drizzle; vis mod/good.
+          </p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#38BDF8]/25 pt-1 text-[10px] text-[#38BDF8]">
+            <span>{fetchNote}</span>
+            <span className="font-bold text-[#22C55E]">{activeSlot.note}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="my-1">
+        <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
+          <span className="text-[#38BDF8]">FORECAST HORIZON (SCROLL L/R OR SELECT)</span>
+          <span className="text-[#22C55E]">
+            {source} · {activeSlot.label}: {activeSlot.windKn} kn ({activeSlot.windDir}) · {activeSlot.baroHpa} hPa · {activeSlot.waveM}m sea
+          </span>
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {slots.map((slot, idx) => {
+            const active = selectedSlotIdx === idx;
+            return (
+              <button
+                key={slot.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedSlotIdx(idx)}
+                className={`${button} min-h-0 min-w-[116px] shrink-0 border p-2 text-left ${
+                  active
+                    ? 'border-[#38BDF8] bg-[#0B1926] text-[#F8FAFC]'
+                    : 'border-[#F59E0B]/35 bg-[#0D0E12] text-[#F59E0B]'
+                }`}
+              >
+                <div className="flex items-center justify-between text-[11px] font-extrabold">
+                  <span className="text-[#38BDF8]">{slot.label}</span>
+                  <span className="text-[#22C55E]">{slot.baroHpa}</span>
+                </div>
+                <div className="mt-0.5 text-sm font-bold text-[#F8FAFC]">
+                  {slot.windKn} <span className="text-[10px] text-[#38BDF8]">kn</span>
+                </div>
+                <div className="text-[10px] font-semibold text-[#F59E0B]">
+                  {slot.windDir} · G{slot.gustKn}
+                </div>
+                <div className="mt-0.5 text-[10px] text-[#22C55E]">
+                  Sea {slot.waveM}m · {slot.solarWm2}W/m²
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-2.5 py-1.5 text-xs">
+        <div>
+          <span className="font-bold text-[#F59E0B]">MSI &amp; SHOCK: </span>
+          <span
+            className={`font-bold ${
+              telemetry.shockG >= 2.0 ? 'text-[#EF4444]' : 'text-[#22C55E]'
+            }`}
+          >
+            {telemetry.shockG.toFixed(1)}G
+          </span>
+          <span className="ml-2 text-[10px] text-[#38BDF8]">
+            NAVTEX 518/490 kHz · Alert: {alert} · Starlink OFF
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            onNotify('MOB drill logged in preview only. No distress/DSC signal transmitted.')
+          }
+          className={`${button} min-h-8 border border-[#EF4444] bg-[#240B0E] px-2.5 text-[11px] font-extrabold text-[#EF4444]`}
+        >
+          MOB MARK
+        </button>
+      </div>
+
+      <div
+        className={`mt-1 border-t border-[#F59E0B]/30 pt-1 text-center text-[11px] font-bold ${
+          staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
+        }`}
+      >
+        {telemetryStatus}
       </div>
     </div>
   );
@@ -1749,81 +2059,21 @@ function App() {
                               </div>
                             </>
                           ) : secondary === '2B · Weather / MSI' ? (
-                            <>
-                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1.5">
-                                <div>
-                                  <h3 className="text-sm font-bold text-[#F8FAFC]">
-                                    2B · Weather, Shipping Forecast, MSI &amp; MOB
-                                  </h3>
-                                  <p className="text-[11px] text-[#38BDF8]">
-                                    Barometer · BBC Radio Shipping transcript summary · Log &amp; MOB
-                                  </p>
-                                </div>
-                                <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
-                                  {telemetry.baroHpa} hPa · {telemetry.baroTrend}
-                                </span>
-                              </div>
-
-                              <div className="my-1.5 grid items-stretch gap-2 sm:grid-cols-[155px_1fr]">
-                                <BarometerGauge
-                                  hpa={telemetry.baroHpa}
-                                  trend={telemetry.baroTrend}
-                                />
-
-                                <div className="flex flex-col justify-between gap-2">
-                                  <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-2 text-xs">
-                                    <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
-                                      <span>BBC RADIO SHIPPING SUMMARY</span>
-                                      <span className="text-[10px] text-[#22C55E]">
-                                        WIGHT · PORTLAND · PLYMOUTH
-                                      </span>
-                                    </div>
-                                    <p className="mt-1 leading-4 text-[#F8FAFC]">
-                                      <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Slight/mod sea; rain then drizzle; vis good, occ poor.
-                                      <br />
-                                      <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 in Portland). Mod/rough becoming slight/mod; rain/drizzle; vis mod/good.
-                                    </p>
-                                  </div>
-
-                                  <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2 text-xs">
-                                    <div>
-                                      <span className="font-bold text-[#F59E0B]">
-                                        MSI &amp; SHOCK:{' '}
-                                      </span>
-                                      <span
-                                        className={`font-bold ${
-                                          telemetry.shockG >= 2.0 ? 'text-[#EF4444]' : 'text-[#22C55E]'
-                                        }`}
-                                      >
-                                        {telemetry.shockG.toFixed(1)}G
-                                      </span>
-                                      <span className="block text-[10px] text-[#38BDF8]">
-                                        NAVTEX 518/490 kHz · Alert: {alert} · Starlink OFF
-                                      </span>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        notify(
-                                          'MOB drill logged in preview only. No distress/DSC signal transmitted.'
-                                        )
-                                      }
-                                      className={`${button} min-h-8 border border-[#EF4444] bg-[#240B0E] px-2.5 text-[11px] font-extrabold text-[#EF4444]`}
-                                    >
-                                      MOB MARK
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div
-                                className={`border-t border-[#F59E0B]/30 pt-1 text-center text-[11px] font-bold ${
-                                  staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
-                                }`}
-                              >
-                                {telemetryStatus}
-                              </div>
-                            </>
+                            <WeatherForecastPanel
+                              telemetry={telemetry}
+                              onUpdateBaro={(nextHpa, nextHistory3h, nextTrend) =>
+                                setTelemetry((prev) => ({
+                                  ...prev,
+                                  baroHpa: nextHpa,
+                                  baroHistory3h: nextHistory3h,
+                                  baroTrend: nextTrend,
+                                }))
+                              }
+                              alert={alert}
+                              staleFeed={staleFeed}
+                              telemetryStatus={telemetryStatus}
+                              onNotify={notify}
+                            />
                           ) : secondary.includes('Media') ? (
                             <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
                               <p className="text-sm font-semibold text-[#22C55E]">
