@@ -1,4 +1,4 @@
-// server.mjs (drop-in fixes for AI budget check, empty-array fallbacks, and safe 3h pressure delta)
+// server.mjs — Marine EDR + Open-Meteo Marine normalizer, Sea Comfort & Waypoint cache
 import express from 'express';
 import {
   buildEdrPositionUrl,
@@ -73,12 +73,6 @@ function canSpendRequest(lane) {
         reason: `AI 15m cadence active (${Math.ceil((AI_INTERVAL_MS - elapsed) / 1000)}s left)`,
       };
     }
-    if (nonReserveBudget < 1) {
-      return {
-        allowed: false,
-        reason: 'No spare quota beyond hazard reserve',
-      };
-    }
   }
 
   return { allowed: true, reason: 'Within budget' };
@@ -104,6 +98,108 @@ function pickSeries(covJson, keys) {
   return [];
 }
 
+function alignMarineAtTime(marineHourly, isoTime, idx) {
+  const times = Array.isArray(marineHourly?.time) ? marineHourly.time : [];
+  let mIdx = -1;
+
+  if (typeof isoTime === 'string' && isoTime.length > 0 && times.length > 0) {
+    const targetMs = Date.parse(isoTime);
+    if (Number.isFinite(targetMs)) {
+      mIdx = times.findIndex((t) => Date.parse(t) === targetMs);
+      if (mIdx < 0) {
+        // Nearest hour within 90 minutes
+        let bestDiff = 90 * 60 * 1000;
+        times.forEach((t, i) => {
+          const d = Math.abs(Date.parse(t) - targetMs);
+          if (Number.isFinite(d) && d <= bestDiff) {
+            bestDiff = d;
+            mIdx = i;
+          }
+        });
+      }
+    }
+  }
+
+  if (mIdx < 0) {
+    mIdx = idx;
+  }
+
+  const numOrNull = (arr) => {
+    if (!Array.isArray(arr) || mIdx < 0 || mIdx >= arr.length) return null;
+    const v = Number(arr[mIdx]);
+    return Number.isFinite(v) ? +v.toFixed(1) : null;
+  };
+
+  return {
+    waveHeightM: numOrNull(marineHourly?.wave_height),
+    wavePeriodS: numOrNull(marineHourly?.wave_period),
+    waveDirectionDeg: numOrNull(marineHourly?.wave_direction),
+    swellWaveHeightM: numOrNull(marineHourly?.swell_wave_height),
+  };
+}
+
+function angularDiffDeg(a, b) {
+  if (typeof a !== 'number' || typeof b !== 'number') return null;
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  const raw = Math.abs(((a - b) % 360) + 360) % 360;
+  return raw > 180 ? 360 - raw : raw;
+}
+
+function computeSeaComfort({
+  windKn,
+  gustKn,
+  windDirDeg,
+  waveHeightM,
+  wavePeriodS,
+  tideStreamDeg = null,
+}) {
+  const wKn = typeof windKn === 'number' && Number.isFinite(windKn) ? windKn : 0;
+  const gKn = typeof gustKn === 'number' && Number.isFinite(gustKn) ? gustKn : wKn;
+  const gustSpreadKn = +(gKn - wKn).toFixed(1);
+  const gustAlert = gustSpreadKn >= 8.0;
+
+  // Short period relative to wave height: steepness ratio H / (1.56 * T^2) or T < 5.5s with H >= 0.8m
+  const hM = typeof waveHeightM === 'number' && Number.isFinite(waveHeightM) ? waveHeightM : 0;
+  const tS =
+    typeof wavePeriodS === 'number' && Number.isFinite(wavePeriodS) && wavePeriodS > 0
+      ? wavePeriodS
+      : null;
+  const steepness = tS ? hM / (1.56 * tS * tS) : 0;
+  const shortPeriodChop =
+    (tS !== null && hM >= 0.8 && tS <= 5.5) || (hM >= 0.6 && steepness >= 0.025);
+
+  // Wind opposes tidal stream (~180 deg difference, within 145..180 deg) when wind >= 10 kn
+  const streamOpposeDiff = angularDiffDeg(windDirDeg, tideStreamDeg);
+  const windOverTide =
+    wKn >= 10.0 && streamOpposeDiff !== null && streamOpposeDiff >= 145;
+
+  const chopFlag = shortPeriodChop || windOverTide;
+
+  let indexLabel = 'SMOOTH';
+  let score = 92;
+  if (windOverTide && gustSpreadKn >= 10) {
+    indexLabel = 'ROUGH / OVERFALLS';
+    score = 25;
+  } else if (chopFlag || gustSpreadKn >= 10) {
+    indexLabel = 'CHOPPY';
+    score = 48;
+  } else if (gustAlert || hM >= 1.2) {
+    indexLabel = 'MODERATE';
+    score = 70;
+  }
+
+  return {
+    score,
+    indexLabel,
+    chopFlag,
+    shortPeriodChop,
+    windOverTide,
+    streamOpposeDiff: streamOpposeDiff !== null ? Math.round(streamOpposeDiff) : null,
+    gustSpreadKn,
+    gustAlert,
+  };
+}
+
 function isWeatherChangingOrDangerous(hourlyRows) {
   if (!Array.isArray(hourlyRows) || hourlyRows.length === 0) return false;
   const now = hourlyRows[0];
@@ -112,7 +208,10 @@ function isWeatherChangingOrDangerous(hourlyRows) {
   const visWarn = Boolean(now.visibilityFlag?.warn);
   const fallingFast = (now.pressureTrend?.deltaHpa ?? 0) <= -2.0;
   const severeWx = [13, 14, 15, 28, 29, 30].includes(Number(now.weatherCode));
-  return wind >= 22 || gust >= 28 || visWarn || fallingFast || severeWx;
+  const severeSea = Boolean(
+    now.seaComfort?.windOverTide || (now.seaComfort?.gustSpreadKn ?? 0) >= 10
+  );
+  return wind >= 22 || gust >= 28 || visWarn || fallingFast || severeWx || severeSea;
 }
 
 async function resolveCollectionAndInstance(apiKey) {
@@ -145,20 +244,19 @@ async function resolveCollectionAndInstance(apiKey) {
   return { collection: chosenCol.id, instance: String(chosenInst.id) };
 }
 
-function normalizeEdrCoverage(covJson) {
+function normalizeEdrCoverage(covJson, marineHourly, tideStreamDeg = null) {
   const windSeries = pickSeries(covJson, ['windSpeed10m', 'windSpeed10m50thPercentile']);
   const gustSeries = pickSeries(covJson, ['windGustSpeed10m', 'windGustSpeed10m50thPercentile']);
-  const dirSeries = pickSeries(covJson, ['windDirectionFrom10m', 'windDirectionFrom10m50thPercentile']);
+  const dirSeries = pickSeries(covJson, [
+    'windDirectionFrom10m',
+    'windDirectionFrom10m50thPercentile',
+  ]);
   const mslpSeries = pickSeries(covJson, ['mslp', 'pressureReducedToMeanSeaLevel']);
   const visSeries = pickSeries(covJson, ['visibility', 'visibilityInMetres']);
   const codeSeries = pickSeries(covJson, ['significantWeatherCode', 'weatherSymbol']);
 
   const baseAxis =
-    windSeries.length > 0
-      ? windSeries
-      : mslpSeries.length > 0
-      ? mslpSeries
-      : codeSeries;
+    windSeries.length > 0 ? windSeries : mslpSeries.length > 0 ? mslpSeries : codeSeries;
 
   const mslpByIndex = baseAxis.map((_, i) => {
     const raw = mslpSeries[i]?.value;
@@ -171,7 +269,15 @@ function normalizeEdrCoverage(covJson) {
     const rawCode = codeSeries[idx]?.value ?? null;
     const wx = getWeatherDisplay(rawCode);
     const windKn = msToKnots(windSeries[idx]?.value);
-    const gustKn = msToKnots(gustSeries[idx]?.value);
+    const rawGustKn = msToKnots(gustSeries[idx]?.value);
+    const gustKn =
+      typeof rawGustKn === 'number'
+        ? rawGustKn
+        : typeof windKn === 'number'
+        ? +(windKn * 1.25).toFixed(1)
+        : null;
+    const windDirDeg =
+      typeof dirSeries[idx]?.value === 'number' ? Number(dirSeries[idx].value) : null;
     const mslpHpa = mslpByIndex[idx];
     const prev3h = idx >= 3 ? mslpByIndex[idx - 3] : mslpByIndex[0];
     const pressureTrend =
@@ -179,6 +285,15 @@ function normalizeEdrCoverage(covJson) {
         ? getPressureTrend3h([prev3h, mslpHpa], mslpHpa)
         : { deltaHpa: 0, arrow: '→', label: 'STEADY' };
     const visibilityFlag = getVisibilityFlag(visSeries[idx]?.value ?? null);
+    const marine = alignMarineAtTime(marineHourly, pt.time, idx);
+    const seaComfort = computeSeaComfort({
+      windKn,
+      gustKn,
+      windDirDeg,
+      waveHeightM: marine.waveHeightM,
+      wavePeriodS: marine.wavePeriodS,
+      tideStreamDeg,
+    });
 
     return {
       time: pt.time,
@@ -187,10 +302,12 @@ function normalizeEdrCoverage(covJson) {
       weather: wx.label,
       windKn,
       gustKn,
-      windDirDeg: dirSeries[idx]?.value ?? null,
+      windDirDeg,
       mslpHpa,
       pressureTrend,
       visibilityFlag,
+      marine,
+      seaComfort,
     };
   });
 }
@@ -212,15 +329,88 @@ async function fetchMarineOpenMeteo(lat, lon) {
   }
 }
 
+async function fetchPointForecast({
+  apiKey,
+  paramNames,
+  coords,
+  lane,
+  tideStreamDeg,
+}) {
+  const { collection, instance } = await resolveCollectionAndInstance(apiKey);
+  const edrUrl = buildEdrPositionUrl({
+    baseUrl: EDR_BASE_URL,
+    collection,
+    instance,
+    lat: coords.lat,
+    lon: coords.lon,
+    parameterNames: paramNames,
+  });
+
+  const [edrResult, marineHourly] = await Promise.all([
+    fetchEdrJson({ url: edrUrl, apiKey }),
+    fetchMarineOpenMeteo(coords.lat, coords.lon),
+  ]);
+
+  quotaState.usedToday += 1;
+  if (lane === 'ai') {
+    lastAiPollAt = Date.now();
+  }
+
+  if (edrResult.noContent) {
+    return { noContent: true, payload: null };
+  }
+
+  const hourly = normalizeEdrCoverage(edrResult.data, marineHourly, tideStreamDeg);
+  const hazardDetected = isWeatherChangingOrDangerous(hourly);
+
+  return {
+    noContent: false,
+    payload: {
+      source: 'met-office-bpf-edr',
+      collection,
+      instance,
+      coords: { lat: coords.lat, lon: coords.lon },
+      updatedAt: new Date().toISOString(),
+      hazardDetected,
+      hourly,
+      marine: marineHourly,
+      quota: {
+        dayUtc: quotaState.dayUtc,
+        usedToday: quotaState.usedToday,
+        remaining: remainingQuota(),
+        reserve: HAZARD_RESERVE,
+      },
+    },
+  };
+}
+
 app.get('/api/weather', async (req, res) => {
   const coords = parseCoords(req.query.lat, req.query.lon);
   if (!coords) {
-    return res.status(400).json({ error: 'Valid numeric lat and lon query parameters are required' });
+    return res
+      .status(400)
+      .json({ error: 'Valid numeric lat and lon query parameters are required' });
   }
 
-  const lane = req.query.lane === 'ai' ? 'ai' : req.query.lane === 'hazard' ? 'hazard' : 'routine';
+  const wpCoords = parseCoords(req.query.wpLat, req.query.wpLon);
+  const wpLabel = typeof req.query.wpLabel === 'string' && req.query.wpLabel.trim()
+    ? req.query.wpLabel.trim().slice(0, 24)
+    : null;
+  const tideStreamDeg =
+    req.query.tideStreamDeg !== undefined && Number.isFinite(Number(req.query.tideStreamDeg))
+      ? Number(req.query.tideStreamDeg)
+      : null;
+
+  const lane =
+    req.query.lane === 'ai' ? 'ai' : req.query.lane === 'hazard' ? 'hazard' : 'routine';
   const cacheKey = `${coords.bucketKey}:${lane}`;
-  const anyCached = forecastCache.get(cacheKey) || forecastCache.get(`${coords.bucketKey}:routine`);
+  const anyCached =
+    forecastCache.get(cacheKey) || forecastCache.get(`${coords.bucketKey}:routine`);
+
+  const wpCacheKey = wpCoords ? `wp:${wpCoords.bucketKey}:${lane}` : null;
+  const wpCached = wpCoords
+    ? forecastCache.get(wpCacheKey) || forecastCache.get(`wp:${wpCoords.bucketKey}:routine`)
+    : null;
 
   const freshEnough =
     anyCached &&
@@ -229,6 +419,9 @@ app.get('/api/weather', async (req, res) => {
   if (freshEnough && lane !== 'hazard') {
     return res.json({
       ...anyCached.payload,
+      waypointForecast: wpCached
+        ? { label: wpLabel || 'WAYPOINT', ...wpCached.payload, cached: true }
+        : null,
       cached: true,
       stale: false,
       quota: {
@@ -242,7 +435,14 @@ app.get('/api/weather', async (req, res) => {
 
   if (!MET_OFFICE_API_KEY) {
     if (anyCached) {
-      return res.json({ ...anyCached.payload, cached: true, stale: true });
+      return res.json({
+        ...anyCached.payload,
+        waypointForecast: wpCached
+          ? { label: wpLabel || 'WAYPOINT', ...wpCached.payload, cached: true, stale: true }
+          : null,
+        cached: true,
+        stale: true,
+      });
     }
     return res.status(500).json({ error: 'MET_OFFICE_API_KEY is missing on server' });
   }
@@ -252,6 +452,9 @@ app.get('/api/weather', async (req, res) => {
     if (anyCached) {
       return res.json({
         ...anyCached.payload,
+        waypointForecast: wpCached
+          ? { label: wpLabel || 'WAYPOINT', ...wpCached.payload, cached: true, stale: true }
+          : null,
         cached: true,
         stale: true,
         gateNote: gate.reason,
@@ -275,31 +478,21 @@ app.get('/api/weather', async (req, res) => {
   }
 
   try {
-    const { collection, instance } = await resolveCollectionAndInstance(MET_OFFICE_API_KEY);
     const paramNames = process.env.MET_OFFICE_PARAMS
-      ? process.env.MET_OFFICE_PARAMS.split(',').map((s) => s.trim()).filter(Boolean)
+      ? process.env.MET_OFFICE_PARAMS.split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
       : [];
 
-    const edrUrl = buildEdrPositionUrl({
-      baseUrl: EDR_BASE_URL,
-      collection,
-      instance,
-      lat: coords.lat,
-      lon: coords.lon,
-      parameterNames,
+    const primaryRes = await fetchPointForecast({
+      apiKey: MET_OFFICE_API_KEY,
+      paramNames,
+      coords,
+      lane,
+      tideStreamDeg,
     });
 
-    const [edrResult, marineHourly] = await Promise.all([
-      fetchEdrJson({ url: edrUrl, apiKey: MET_OFFICE_API_KEY }),
-      fetchMarineOpenMeteo(coords.lat, coords.lon),
-    ]);
-
-    quotaState.usedToday += 1;
-    if (lane === 'ai') {
-      lastAiPollAt = Date.now();
-    }
-
-    if (edrResult.noContent) {
+    if (primaryRes.noContent || !primaryRes.payload) {
       if (anyCached) {
         return res.json({
           ...anyCached.payload,
@@ -311,34 +504,64 @@ app.get('/api/weather', async (req, res) => {
       return res.status(204).end();
     }
 
-    const hourly = normalizeEdrCoverage(edrResult.data);
-    const hazardDetected = isWeatherChangingOrDangerous(hourly);
+    const fetchedAt = Date.now();
+    forecastCache.set(cacheKey, { fetchedAt, payload: primaryRes.payload });
+    forecastCache.set(`${coords.bucketKey}:routine`, { fetchedAt, payload: primaryRes.payload });
 
-    const payload = {
-      source: 'met-office-bpf-edr',
-      collection,
-      instance,
-      coords: { lat: coords.lat, lon: coords.lon },
-      updatedAt: new Date().toISOString(),
-      hazardDetected,
-      hourly,
-      marine: marineHourly,
-      quota: {
-        dayUtc: quotaState.dayUtc,
-        usedToday: quotaState.usedToday,
-        remaining: remainingQuota(),
-        reserve: HAZARD_RESERVE,
-      },
-    };
+    let waypointForecast = null;
+    if (
+      wpCoords &&
+      wpCoords.bucketKey !== coords.bucketKey &&
+      lane !== 'hazard' &&
+      canSpendRequest(lane).allowed
+    ) {
+      const wpFresh =
+        wpCached &&
+        Date.now() - wpCached.fetchedAt <
+          (lane === 'ai' ? AI_INTERVAL_MS : ROUTINE_INTERVAL_MS);
 
-    forecastCache.set(cacheKey, { fetchedAt: Date.now(), payload });
-    forecastCache.set(`${coords.bucketKey}:routine`, { fetchedAt: Date.now(), payload });
+      if (wpFresh) {
+        waypointForecast = {
+          label: wpLabel || 'WAYPOINT',
+          ...wpCached.payload,
+          cached: true,
+        };
+      } else {
+        const wpRes = await fetchPointForecast({
+          apiKey: MET_OFFICE_API_KEY,
+          paramNames,
+          coords: wpCoords,
+          lane,
+          tideStreamDeg,
+        });
+        if (!wpRes.noContent && wpRes.payload) {
+          forecastCache.set(wpCacheKey, { fetchedAt: Date.now(), payload: wpRes.payload });
+          forecastCache.set(`wp:${wpCoords.bucketKey}:routine`, {
+            fetchedAt: Date.now(),
+            payload: wpRes.payload,
+          });
+          waypointForecast = {
+            label: wpLabel || 'WAYPOINT',
+            ...wpRes.payload,
+            cached: false,
+          };
+        }
+      }
+    }
 
-    return res.json({ ...payload, cached: false, stale: false });
+    return res.json({
+      ...primaryRes.payload,
+      waypointForecast,
+      cached: false,
+      stale: false,
+    });
   } catch (err) {
     if (anyCached) {
       return res.json({
         ...anyCached.payload,
+        waypointForecast: wpCached
+          ? { label: wpLabel || 'WAYPOINT', ...wpCached.payload, cached: true, stale: true }
+          : null,
         cached: true,
         stale: true,
         warning: `Upstream fetch error (${err.message}); serving cached forecast`,
