@@ -592,7 +592,7 @@ function App() {
                       </div>
 
                       {second && (
-                        <div className="flex h-9 items-center gap-2 overflow-x-auto border-b border-[#F59E0B]/30 px-3">
+                        <div className="flex h-9 items-center gap-2 overflow-hidden border-b border-[#F59E0B]/30 px-3">
                           <div
                             role="tablist"
                             aria-label="Secondary display view"
