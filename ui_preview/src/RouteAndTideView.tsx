@@ -4,9 +4,9 @@ import type {
   RoutePlanState,
   SailingPerfState,
   TidalStreamState,
-} from '../types/marineNav';
+} from './types/marineNav';
 
-interface Props {
+export interface RouteAndTideViewProps {
   tide: TidalStreamState;
   sailing: SailingPerfState;
   route: RoutePlanState;
@@ -29,7 +29,7 @@ function OriginPill({ origin }: { origin: FeedOrigin }) {
   );
 }
 
-export const RouteAndTideView: React.FC<Props> = ({
+export const RouteAndTideView: React.FC<RouteAndTideViewProps> = ({
   tide,
   sailing,
   route,
@@ -266,3 +266,5 @@ export const RouteAndTideView: React.FC<Props> = ({
     </div>
   );
 };
+
+export default RouteAndTideView;
