@@ -175,7 +175,7 @@ const scenarioPresets: Record<string, TelemetryState> = {
     batteryPct: 84,
     solarW: 126,
     roPct: 78,
-    gpsFix: false,
+    gpsFix: true,
     wpLabel: 'HURST N',
     wpNm: 4.3,
     shockG: 0.0,
@@ -541,19 +541,146 @@ function BarometerGauge({
   );
 }
 
+function FallbackSolentChart({
+  navProfile,
+  telemetry,
+  staleFeed,
+  telemetryStatus,
+  onOpenExternal,
+}: {
+  navProfile: NavProfile;
+  telemetry: TelemetryState;
+  staleFeed: boolean;
+  telemetryStatus: string;
+  onOpenExternal: () => void;
+}) {
+  const active = chartDeck[0];
+  const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
+
+  return (
+    <div className="flex h-full flex-col justify-between bg-[#070B10] p-3 text-[#F59E0B]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span className="rounded border border-[#F59E0B]/50 bg-[#16120B] px-2 py-0.5 font-bold text-[#F59E0B]">
+          LOCAL FALLBACK CHART · SOLENT N50°44.4&apos; W1°22.8&apos;
+        </span>
+        <button
+          type="button"
+          onClick={onOpenExternal}
+          className="cursor-pointer rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 font-bold text-[#38BDF8] hover:bg-[#112538]"
+        >
+          Retry iframe
+        </button>
+      </div>
+
+      <div className="my-1.5 min-h-0 flex-1 rounded-lg border border-[#38BDF8]/35 bg-[#05080D] p-2">
+        <svg
+          viewBox="0 0 600 260"
+          className="h-full w-full"
+          role="img"
+          aria-label="Fallback Solent nautical chart view"
+        >
+          {[45, 95, 145, 195, 240].map((y) => (
+            <line
+              key={y}
+              x1="20"
+              y1={y}
+              x2="580"
+              y2={y}
+              stroke="#38BDF8"
+              strokeOpacity="0.16"
+              strokeDasharray="4 4"
+            />
+          ))}
+          {[100, 200, 300, 400, 500].map((x) => (
+            <line
+              key={x}
+              x1={x}
+              y1="15"
+              x2={x}
+              y2="245"
+              stroke="#38BDF8"
+              strokeOpacity="0.16"
+              strokeDasharray="4 4"
+            />
+          ))}
+
+          <path d={active.contour} fill="none" stroke="#38BDF8" strokeWidth="2.5" />
+          {navProfile.fourColourDepth && (
+            <path
+              d={active.shoal}
+              fill="none"
+              stroke="#22C55E"
+              strokeWidth="2"
+              strokeDasharray="6 4"
+            />
+          )}
+
+          <circle cx="290" cy="150" r="24" fill="none" stroke="#F59E0B" strokeDasharray="3 3" />
+          {navProfile.showHeading && (
+            <line x1="290" y1="150" x2="225" y2="132" stroke="#F59E0B" strokeWidth="2" />
+          )}
+          {navProfile.showCog && (
+            <line
+              x1="290"
+              y1="150"
+              x2="215"
+              y2="172"
+              stroke="#22C55E"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+            />
+          )}
+          <path d="M290 138l6 18-6-4-6 4Z" fill="#F59E0B" />
+
+          {navProfile.textLabelsT && (
+            <text x="304" y="154" fontSize="12" fontWeight="700" fill="#F8FAFC">
+              S/Y SOLSTICE · {Math.round(telemetry.hdgDeg)}°
+            </text>
+          )}
+
+          {navProfile.soundingsS && (
+            <text x="56" y="192" fontSize="11" fontWeight="700" fill="#38BDF8">
+              {navProfile.declutteredText
+                ? `SAFE ${safetyDepth}m · DEPTH ${telemetry.depthM.toFixed(1)}m`
+                : `DRAFT ${navProfile.draftM.toFixed(1)}m + ${navProfile.bufferM.toFixed(1)}m`}
+            </text>
+          )}
+
+          <rect
+            x="24"
+            y="18"
+            width="315"
+            height="24"
+            rx="4"
+            fill="#0B1926"
+            stroke="#38BDF8"
+            strokeOpacity="0.5"
+          />
+          <text x="34" y="34" fontSize="11" fontWeight="700" fill="#38BDF8">
+            {active.stream} · {staleFeed ? 'STALE' : telemetryStatus}
+          </text>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 function Chart({
   night,
   telemetryStatus,
   staleFeed,
   navProfile,
+  telemetry,
 }: {
   night: boolean;
   telemetryStatus: string;
   staleFeed: boolean;
   navProfile: NavProfile;
+  telemetry: TelemetryState;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
+  const [useFallbackChart, setUseFallbackChart] = useState(false);
   const [nightBoost, setNightBoost] = useState(true);
 
   const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
@@ -575,6 +702,9 @@ function Chart({
           <span className="hidden rounded border border-[#22C55E]/60 bg-[#09150E] px-1.5 py-0.5 text-[10px] font-bold text-[#22C55E] sm:inline">
             {navProfile.openGl ? 'OGL' : 'CPU'} · {navProfile.quiltingQ ? 'QUILT [Q]' : 'SINGLE'}
           </span>
+          <span className="hidden rounded border border-[#F59E0B]/40 bg-[#16120B] px-1.5 py-0.5 text-[10px] font-semibold text-[#F59E0B] md:inline">
+            15:10 · Temporary map
+          </span>
         </div>
         <div className="flex items-center gap-1.5">
           {night && (
@@ -593,10 +723,23 @@ function Chart({
           )}
           <button
             type="button"
+            aria-pressed={useFallbackChart}
+            className={`min-h-7 cursor-pointer rounded border px-2 text-[11px] font-bold ${
+              useFallbackChart
+                ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
+            }`}
+            onClick={() => setUseFallbackChart(!useFallbackChart)}
+          >
+            {useFallbackChart ? 'Iframe view' : 'Fallback chart'}
+          </button>
+          <button
+            type="button"
             className="min-h-7 cursor-pointer rounded border border-[#F59E0B]/60 bg-[#090A0D] px-2 text-[11px] font-medium text-[#F59E0B] hover:bg-[#16120B]"
             onClick={() => {
               setAttempt(attempt + 1);
               setHidden(false);
+              setUseFallbackChart(false);
             }}
           >
             Reload
@@ -627,11 +770,23 @@ function Chart({
               Show map
             </button>
           </div>
+        ) : useFallbackChart ? (
+          <FallbackSolentChart
+            navProfile={navProfile}
+            telemetry={telemetry}
+            staleFeed={staleFeed}
+            telemetryStatus={telemetryStatus}
+            onOpenExternal={() => {
+              setUseFallbackChart(false);
+              setAttempt(attempt + 1);
+            }}
+          />
         ) : (
           <iframe
             key={attempt}
             src={seaMapUrl}
             title="OpenSeaMap interactive nautical map — Solent, UK"
+            onError={() => setUseFallbackChart(true)}
             className={`h-full w-full border-0 transition-[filter,opacity] duration-200 ${iframeFilterClass}`}
             referrerPolicy="strict-origin-when-cross-origin"
             allowFullScreen
@@ -645,7 +800,13 @@ function Chart({
             staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
           }`}
         >
-          Draft {navProfile.draftM.toFixed(1)}m+{navProfile.bufferM.toFixed(1)}m (Safe {safetyDepth}m) · Not for nav · {telemetryStatus}
+          Draft {navProfile.draftM.toFixed(1)}m+{navProfile.bufferM.toFixed(1)}m (Safe {safetyDepth}m) ·{' '}
+          {useFallbackChart
+            ? 'Fallback chart active'
+            : night
+            ? 'Night Dim filter active'
+            : 'Low-glare dark frame'}{' '}
+          · {telemetryStatus}
         </span>
         <button
           type="button"
@@ -656,6 +817,14 @@ function Chart({
           {hidden ? 'Show map' : 'Hide map'}
         </button>
       </div>
+
+      <p
+        className={`shrink-0 truncate border-t border-[#F59E0B]/30 px-2.5 py-1 text-[10px] font-semibold ${
+          staleFeed ? 'text-[#EF4444]' : 'text-[#F59E0B]'
+        }`}
+      >
+        OpenSeaMap / OSM · Not for navigation · {telemetryStatus} · Production: OpenCPN + licensed oeSENC.
+      </p>
     </div>
   );
 }
@@ -805,6 +974,13 @@ function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
                     </span>
                   )}
                 </div>
+                <div
+                  className={`mt-0.5 text-[11px] ${
+                    tightCpa ? 'font-bold text-[#EF4444]' : 'font-medium text-[#F59E0B]'
+                  }`}
+                >
+                  RNG {t.range.toFixed(1)} nm · CPA {t.cpa.toFixed(1)} nm · SOG {t.speed.toFixed(1)} kn
+                </div>
               </div>
             );
           })}
@@ -820,9 +996,6 @@ function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
       </div>
 
       <div className="mt-1.5 shrink-0 border-t border-[#F59E0B]/40 pt-1 text-[11px] leading-4">
-        <div className="truncate font-bold text-[#F8FAFC]">
-          15.0 NM MAX · {sorted.map((t, i) => `#${i + 1} RNG ${t.range.toFixed(1)} CPA ${t.cpa.toFixed(1)} SOG ${t.speed.toFixed(1)}`).join(' | ')}
-        </div>
         <div className={`truncate font-semibold ${staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'}`}>
           VIEW {rangeNm}.0 NM · {staleFeed ? 'STALE WATCHDOG' : 'UDP NMEA SIM'}
         </div>
@@ -2163,6 +2336,7 @@ function App() {
                           telemetryStatus={telemetryStatus}
                           staleFeed={staleFeed}
                           navProfile={navProfile}
+                          telemetry={telemetry}
                         />
                       ) : (
                         <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-2.5 text-[#F59E0B]">
