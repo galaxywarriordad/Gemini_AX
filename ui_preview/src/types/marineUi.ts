@@ -145,7 +145,6 @@ export interface TelemetryState {
   nav: MarineNavBucket;
   hydroWeather: MarineHydroWeatherBucket;
   trafficPower: MarineTrafficPowerBucket;
-  // Flat convenience fields kept in sync for gauges & sub-panels
   depthM: number;
   stwKn: number;
   sogKn: number;
@@ -184,11 +183,8 @@ function isFreshAge(ageMs: number, maxAgeMs: number): boolean {
   return Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= maxAgeMs;
 }
 
-function buildTelemetryState(
-  base: Omit<
-    TelemetryState,
-    'nav' | 'hydroWeather' | 'trafficPower'
-  >,
+export function buildTelemetryState(
+  base: Omit<TelemetryState, 'nav' | 'hydroWeather' | 'trafficPower'>,
   healthOverrides?: {
     gnssAgeMs?: number;
     navAgeMs?: number;
@@ -456,6 +452,10 @@ export const scenarioPresets: Record<string, TelemetryState> = {
     tideStatus: 'UnverifiedMissingData',
   }),
 };
+
+export function getScenarioTelemetry(name: string): TelemetryState {
+  return scenarioPresets[name] ?? scenarioPresets['Normal Passage'];
+}
 
 export const targets = [
   { name: 'SOLENT SPIRIT', range: 1.2, cpa: 0.6, speed: 5.1 },
