@@ -2,6 +2,14 @@ import { useState } from 'react';
 import { Icon } from '@/components/Icons';
 import { button, targets, type TelemetryState } from '@/types/marineUi';
 
+function sanitizeEpaperText(raw: string): string {
+  return raw
+    .replaceAll('0', 'Ø')
+    .replace(/[^\x20-\x7E°↑↓→~◎▲]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function ExteriorEpaperSection({
   nav,
   docked,
@@ -24,10 +32,52 @@ export function ExteriorEpaperSection({
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialPage, setDialPage] = useState(0);
   const [page, setPage] = useState(0);
+  const [targetCursor, setTargetCursor] = useState(0);
+  const [partialCount, setPartialCount] = useState(7);
 
-  const paperPages = ['OVERVIEW', 'POWER', 'WEATHER', 'WATCHKEEPER', 'ALERTS'];
+  const paperPages = [
+    'OVERVIEW',
+    'AIS DETAIL',
+    'HEATER & TEMP',
+    'POWER & WATER',
+    'NODES & WATCH',
+  ] as const;
+
   const nearestCpa = Math.min(...targets.map((t) => t.cpa));
+  const tightCount = targets.filter((t) => t.cpa < 1.0).length;
   const cardSurface = 'border-[#F59E0B]/50 bg-[#090A0D] text-[#F59E0B]';
+
+  const triggerPartialStep = (dir: -1 | 1) => {
+    setPartialCount((c) => (c >= 15 ? 1 : c + 1));
+    if (menuOpen) {
+      setDialPage((prev) => (prev + dir + paperPages.length) % paperPages.length);
+      return;
+    }
+    if (page === 1) {
+      setTargetCursor((prev) => (prev + dir + targets.length) % targets.length);
+      return;
+    }
+    setPage((prev) => (prev + dir + paperPages.length) % paperPages.length);
+  };
+
+  const triggerFullRefresh = () => {
+    setPartialCount(0);
+    if (menuOpen) {
+      setPage(dialPage);
+      setMenuOpen(false);
+    } else {
+      setDialPage(page);
+      setMenuOpen(true);
+    }
+    onRefreshPreview();
+  };
+
+  const headerAlertBadge =
+    alert === 'High-Urgency'
+      ? sanitizeEpaperText(`## ▲ CPA ${nearestCpa.toFixed(1)}NM · ${targets[0].name} ##`)
+      : alert === 'Watch-Zone'
+      ? sanitizeEpaperText(`[o ◎ ${tightCount}X <1.0NM]`)
+      : 'NORMAL · NO ACTIVE ALERT';
 
   return (
     <>
@@ -40,7 +90,7 @@ export function ExteriorEpaperSection({
                 Exterior e-paper
               </h2>
               <p className="mt-1 text-xs font-medium text-[#F59E0B]">
-                CrowPanel 5.79″ · 792 × 272 · Junction-box mounted
+                CrowPanel 5.79″ · 792 × 272 · 2× SSD1683 · ESP32-S3 (3.3V max) · Junction-box mounted
               </p>
             </div>
             <span className="rounded-full border border-[#22C55E] bg-[#09150E] px-2.5 py-1 text-xs font-bold text-[#22C55E]">
@@ -53,34 +103,35 @@ export function ExteriorEpaperSection({
               style={{ filter: 'url(#epaper-1bit)' }}
               className="rounded-md bg-[#F5F5F0] px-4 py-3 font-mono text-[#000000] antialiased [color-scheme:light] [&_*]:!border-[#000000] [&_*]:!divide-[#000000]"
             >
-              <div className="flex flex-wrap justify-between gap-2 border-b-2 pb-2 text-xs font-bold">
+              {/* Top Status Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 pb-2 text-xs font-bold">
                 <span>
-                  SOLSTICE / {page}: {paperPages[page]}
+                  [{docked ? 'DOCKED' : 'TRANSIT'}] {page}: {paperPages[page]}
                 </span>
-                <span>{docked ? 'DOCKED' : 'TRANSIT'} · 14:32 UTC</span>
-              </div>
-
-              <div
-                role="status"
-                className={`mt-2 border px-2 py-2 text-sm font-bold ${
-                  alert === 'High-Urgency' ? 'bg-[#000000] text-[#F59E0B]' : ''
-                }`}
-              >
-                {alert === 'High-Urgency'
-                  ? `## COLLISION CPA ${nearestCpa.toFixed(1)} NM · CHECK TRAFFIC ##`
-                  : alert === 'Watch-Zone'
-                  ? '[o ◎ WATCH-ZONE · TARGET NEARBY]'
-                  : 'NORMAL · NO ACTIVE ALERT'}
+                <span
+                  role="status"
+                  className={`px-1.5 py-0.5 ${
+                    alert === 'High-Urgency'
+                      ? 'bg-[#000000] text-[#F5F5F0]'
+                      : alert === 'Watch-Zone'
+                      ? 'border'
+                      : ''
+                  }`}
+                >
+                  {headerAlertBadge}
+                </span>
+                <span>18:24 UTC</span>
               </div>
 
               {menuOpen ? (
-                <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-2">
                   {paperPages.map((p, i) => (
                     <button
                       key={p}
+                      type="button"
                       aria-pressed={dialPage === i}
                       className={`${button} px-3 text-left text-sm font-bold ${
-                        dialPage === i ? 'bg-[#000000] text-[#F59E0B]' : ''
+                        dialPage === i ? 'bg-[#000000] text-[#F5F5F0]' : ''
                       }`}
                       onClick={() => setDialPage(i)}
                     >
@@ -90,88 +141,172 @@ export function ExteriorEpaperSection({
                   ))}
                 </div>
               ) : page === 0 ? (
-                <div className="grid grid-cols-1 divide-y py-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                  {[
-                    [
-                      'TRAFFIC / CPA',
-                      `${targets.length} TGT · ${nearestCpa.toFixed(1)}NM`,
-                      alert === 'Normal'
-                        ? 'NO ALERT'
-                        : alert === 'Watch-Zone'
-                        ? '[o ◎ WATCH]'
-                        : '## URGENT ##',
-                    ],
-                    [
-                      'POWER & WATER',
-                      `${telemetry.batteryV.toFixed(1)}V ${telemetry.batteryPct}%`,
-                      `RO ${telemetry.roPct}%`,
-                    ],
-                    [
-                      'WATCH / STEER',
-                      staleFeed ? 'FEED STALE' : 'CUBIE OK',
-                      'WINDVANE 0W',
-                    ],
-                  ].map(([label, first, secondLine]) => (
-                    <div key={label} className="min-w-0 px-2 py-2">
-                      <div className="text-xs font-bold">{label}</div>
-                      <div className="mt-3 text-sm font-bold">{first}</div>
-                      <div className="mt-2 text-sm font-bold">{secondLine}</div>
+                /* Screen 0: 0: OVERVIEW (4-column watchkeeper matrix) */
+                <div className="grid grid-cols-1 divide-y py-3 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                  <div className="px-2 py-1.5">
+                    <div className="text-[11px] font-bold">▲ AIS WATCH</div>
+                    <div
+                      className={`mt-1.5 px-1.5 py-1 text-base font-extrabold ${
+                        alert === 'High-Urgency' ? 'bg-[#000000] text-[#F5F5F0]' : ''
+                      }`}
+                    >
+                      {nearestCpa.toFixed(1)}NM / 6M
                     </div>
-                  ))}
+                    <div className="mt-1 border px-1.5 py-0.5 text-[11px] font-bold">
+                      [o ◎ {tightCount}X &lt;1.ØNM]
+                    </div>
+                    <div className="mt-1 text-[11px] font-bold">
+                      {targets.length} AIS · BRG 112°
+                    </div>
+                  </div>
+
+                  <div className="px-2 py-1.5">
+                    <div className="text-[11px] font-bold">HEATER &amp; CABIN</div>
+                    <div className="mt-1.5 text-lg font-extrabold">
+                      58.4° ↑ <span className="text-xs font-bold">(+Ø.6°/H)</span>
+                    </div>
+                    <div className="mt-1 text-[11px] font-bold">
+                      {docked ? '23ØV RELAY · CALORIFIER' : 'ECO 45W · -18.Ø°C'}
+                    </div>
+                    <div className="mt-1 text-[11px] font-bold">
+                      CAB 21.2° · BILGE DRY
+                    </div>
+                  </div>
+
+                  <div className="px-2 py-1.5">
+                    <div className="text-[11px] font-bold">POWER &amp; WATER</div>
+                    <div className="mt-1.5 text-lg font-extrabold">
+                      {telemetry.batteryV.toFixed(1)}V {telemetry.batteryPct}%
+                    </div>
+                    <div className="mt-1 text-[11px] font-bold">
+                      {telemetry.solarW}W MPPT · 28ØAH
+                    </div>
+                    <div className="mt-1 text-[11px] font-bold">
+                      2-CUBBY 6ØL · RO {telemetry.roPct}%
+                    </div>
+                  </div>
+
+                  <div className="px-2 py-1.5">
+                    <div className="text-[11px] font-bold">NODES &amp; UI</div>
+                    <div className="mt-1.5 text-sm font-extrabold">
+                      CUBIE: {staleFeed ? 'STALE' : 'ØK'}
+                    </div>
+                    <div className="mt-1 text-[11px] font-bold">
+                      256GB NVMe · RFKILL ØN
+                    </div>
+                    <div className="mt-1 text-[11px] font-bold">
+                      STEER: ØW VANE / STBY
+                    </div>
+                  </div>
+                </div>
+              ) : page === 1 ? (
+                /* Screen 1: 1: AIS DETAIL */
+                <div className="space-y-1.5 py-3 text-xs font-bold">
+                  {targets.slice(0, 4).map((t, idx) => {
+                    const isSelected = targetCursor === idx;
+                    const isUrgent = t.cpa < 1.0 && (alert === 'High-Urgency' || idx === 0);
+                    const isWatch = t.cpa < 1.5;
+                    return (
+                      <div
+                        key={t.name}
+                        className={`flex items-center justify-between gap-2 border px-2.5 py-1.5 ${
+                          isUrgent
+                            ? 'bg-[#000000] text-[#F5F5F0]'
+                            : isSelected
+                            ? 'border-2'
+                            : ''
+                        }`}
+                      >
+                        <span className="truncate">
+                          {isSelected ? '→ ' : ''}
+                          {isUrgent ? '## ▲ ' : isWatch ? '[o ' : ''}
+                          {sanitizeEpaperText(t.name)} · RNG {t.range.toFixed(1)}NM · CPA{' '}
+                          {t.cpa.toFixed(1)}NM · {t.speed.toFixed(1)}KN
+                          {isUrgent ? ' ##' : isWatch ? ' ]' : ''}
+                        </span>
+                        <span className="shrink-0">
+                          {t.cpa < 1.Ø ? 'ALERT-HIGH' : isWatch ? 'IN-RADIUS' : 'CLEAR'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : page === 2 ? (
+                /* Screen 2: 2: HEATER & TEMP */
+                <div className="grid grid-cols-1 divide-y py-3 text-xs font-bold sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                  <div className="space-y-1.5 px-2.5 py-1">
+                    <div className="text-sm font-extrabold">CALORIFIER &amp; COLD-CHAIN</div>
+                    <div>TANK / FREEZER: 58.4° ↑ / -18.Ø°C</div>
+                    <div>MODE: ECO 45W · RO COMP HOLD: ØN</div>
+                    <div>COOLBOX: ØW 36QT · VENT &gt;=1Ø-15CM</div>
+                  </div>
+                  <div className="space-y-1.5 px-2.5 py-1">
+                    <div className="text-sm font-extrabold">CABIN, LOCKER &amp; HULL</div>
+                    <div>MAIN CABIN: 21.2° · 54% RH</div>
+                    <div>CUBIE A5E: 46.Ø° · 256GB NVMe ØK</div>
+                    <div>HULL / BILGE: BILGE DRY · HATCH CLSD</div>
+                  </div>
+                </div>
+              ) : page === 3 ? (
+                /* Screen 3: 3: POWER & WATER */
+                <div className="grid grid-cols-1 divide-y py-3 text-xs font-bold sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                  <div className="space-y-1.5 px-2.5 py-1">
+                    <div className="text-sm font-extrabold">FOGSTAR 12V 28ØAH</div>
+                    <div>
+                      BUS: {telemetry.batteryV.toFixed(1)}V · {telemetry.batteryPct}% (~2,867WH USABLE)
+                    </div>
+                    <div>SOLAR / MPPT: {telemetry.solarW}W (25Ø-3ØØW UK)</div>
+                    <div>BUCK RAILS 1/2/3: 3× 12.8V-&gt;5V 5A</div>
+                  </div>
+                  <div className="space-y-1.5 px-2.5 py-1">
+                    <div className="text-sm font-extrabold">RO WATER &amp; STEERING</div>
+                    <div>2-CUBBY 6ØL · RO {telemetry.roPct}% · 3-5M FLUSH</div>
+                    <div>WINDVANE: ØW 316L (QTY 2 SPARES)</div>
+                    <div>PYPILOT: STANDBYATBØØT · STARLINK ØW</div>
+                  </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-3 py-4">
-                  {(page === 1
-                    ? [
-                        ['BATTERY', String(telemetry.batteryPct), '%'],
-                        ['BUS', telemetry.batteryV.toFixed(1), 'V'],
-                        ['RO', String(telemetry.roPct), '%'],
-                      ]
-                    : page === 2
-                    ? [
-                        ['WIND', telemetry.windKn.toFixed(1), 'kn'],
-                        ['BARO', String(telemetry.baroHpa), 'hPa'],
-                        ['SEA', 'SLIGHT', ''],
-                      ]
-                    : page === 3
-                    ? [
-                        ['DEPTH', telemetry.depthM.toFixed(1), 'm'],
-                        ['SOG', telemetry.sogKn.toFixed(1), 'kn'],
-                        ['AIS', staleFeed ? 'STALE' : '12', staleFeed ? '' : 's'],
-                      ]
-                    : [
-                        ['CRITICAL', alert === 'High-Urgency' ? '1' : '0', ''],
-                        ['CAUTION', alert === 'Watch-Zone' ? '1' : '0', ''],
-                        ['SHOCK', telemetry.shockG.toFixed(1), 'G'],
-                      ]
-                  ).map(([k, v, u]) => (
-                    <div key={k}>
-                      <div className="text-xs font-bold">{k}</div>
-                      <div className="mt-1 text-xl font-bold">
-                        {v}
-                        <span className="ml-1 text-sm font-semibold">{u}</span>
-                      </div>
+                /* Screen 4: 4: NODES & WATCH */
+                <div className="grid grid-cols-1 divide-y py-3 text-xs font-bold sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                  <div className="space-y-1.5 px-2.5 py-1">
+                    <div className="text-sm font-extrabold">WATCHKEEPER &amp; STORAGE</div>
+                    <div>CUBIE A5E: PICCOLØ-2GØ MARINE &lt;14ØMB</div>
+                    <div>MICROSD: EMPTY (BØØT LØCK)</div>
+                    <div>WI-FI 6: RFKILL ØFFSHØRE · 3.3V SAFE</div>
+                  </div>
+                  <div className="space-y-1.5 px-2.5 py-1">
+                    <div className="text-sm font-extrabold">DISPLAYS &amp; REFRESH</div>
+                    <div>CABIN: 2× ZSUS 1Ø.5&quot; 15:1Ø</div>
+                    <div>UDP STREAM: {staleFeed ? 'STALE WATCHDØG' : '1-WAY ATOMIC ØK'}</div>
+                    <div>
+                      REFRESH: {partialCount &gt; 0 ? `PARTIAL (${partialCount}/15)` : 'FULL CLEAR'}
                     </div>
-                  ))}
+                  </div>
                 </div>
               )}
 
               <div className="flex flex-wrap justify-between gap-2 border-t pt-2 text-xs font-bold">
                 <span>
-                  {menuOpen ? 'DIAL: SELECT · PUSH: OPEN' : 'WATCHKEEPER INDEPENDENT'}
+                  {menuOpen
+                    ? 'DIAL: SELECT · PUSH: ØPEN'
+                    : 'MENU: SCREEN · DIAL: STEP · PUSH: FULL CLEAR'}
                 </span>
-                <span>{page + 1}/5 · 792×272 1-BIT</span>
+                <span>
+                  {page + 1}/5 · 792×272 1-BIT · {partialCount}/15
+                </span>
               </div>
             </div>
           </div>
 
           <div className="mt-3 flex items-center justify-between text-xs font-semibold text-[#F59E0B]">
-            <span>Last refresh {refresh} · 1-bit B/W repeater</span>
+            <span>
+              Last refresh {refresh} · Partial {partialCount}/15 · 1-bit B/W repeater
+            </span>
             <div className="flex items-center gap-1">
               <button
                 className={`${button} px-3 text-[#F59E0B]`}
                 aria-label="Previous e-paper page"
-                onClick={() => setPage((page + 4) % 5)}
+                onClick={() => triggerPartialStep(-1)}
               >
                 ←
               </button>
@@ -193,7 +328,7 @@ export function ExteriorEpaperSection({
               <button
                 className={`${button} px-3 text-[#F59E0B]`}
                 aria-label="Next e-paper page"
-                onClick={() => setPage((page + 1) % 5)}
+                onClick={() => triggerPartialStep(1)}
               >
                 →
               </button>
@@ -205,66 +340,68 @@ export function ExteriorEpaperSection({
           <article className={`rounded-xl border p-5 ${cardSurface}`}>
             <h2 className="text-base font-bold text-[#F8FAFC]">CrowPanel 5.79″ controls</h2>
             <p className="mt-2 text-sm font-medium text-[#38BDF8]">
-              Physical input simulator · Menu / Dial / Exit
+              Physical input simulator · Menu / Dial Up / Dial Down / Dial Push / Exit
             </p>
             <div className="my-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#090A0D] p-4 text-[#F59E0B]">
               <button
+                type="button"
                 className={`${button} border border-[#F59E0B] px-4 text-sm font-bold`}
                 onClick={() => {
-                  setMenuOpen(true);
-                  setDialPage(page);
+                  setPartialCount((c) => (c >= 15 ? 1 : c + 1));
+                  if (!menuOpen) {
+                    setMenuOpen(true);
+                    setDialPage(page);
+                  } else {
+                    const next = (dialPage + 1) % paperPages.length;
+                    setDialPage(next);
+                    setPage(next);
+                  }
                 }}
               >
                 Menu
               </button>
               <div className="grid grid-cols-1 gap-2">
                 <button
+                  type="button"
                   aria-label="Dial Up"
                   className={`${button} border border-[#F59E0B] px-4 text-sm font-bold`}
-                  onClick={() =>
-                    menuOpen ? setDialPage((dialPage + 4) % 5) : setPage((page + 4) % 5)
-                  }
+                  onClick={() => triggerPartialStep(-1)}
                 >
                   ↑ Dial Up
                 </button>
                 <button
+                  type="button"
                   aria-label="Dial Push"
                   className={`${button} min-h-14 rounded-full border-2 border-[#EF4444] bg-[#240B0E] px-5 text-sm font-bold text-[#EF4444]`}
-                  onClick={() => {
-                    if (menuOpen) {
-                      setPage(dialPage);
-                      setMenuOpen(false);
-                    } else {
-                      setDialPage(page);
-                      setMenuOpen(true);
-                    }
-                  }}
+                  onClick={triggerFullRefresh}
                 >
                   Dial Push
                 </button>
                 <button
+                  type="button"
                   aria-label="Dial Down"
                   className={`${button} border border-[#F59E0B] px-4 text-sm font-bold`}
-                  onClick={() =>
-                    menuOpen ? setDialPage((dialPage + 1) % 5) : setPage((page + 1) % 5)
-                  }
+                  onClick={() => triggerPartialStep(1)}
                 >
                   ↓ Dial Down
                 </button>
               </div>
               <button
+                type="button"
                 className={`${button} border border-[#F59E0B] px-4 text-sm font-bold`}
                 onClick={() => {
                   setMenuOpen(false);
                   setPage(0);
+                  setPartialCount((c) => (c >= 15 ? 1 : c + 1));
                 }}
               >
                 Exit
               </button>
             </div>
             <p className="text-sm font-medium text-[#F59E0B]">
-              Turn to browse. Push to open. Exit returns to 0: OVERVIEW. These controls never
-              acknowledge or clear an active alert.
+              Menu cycles screens 0–4; Dial Up/Down steps views or target rows; Dial Push triggers a
+              full refresh (SCREEN_UPDATE_FULL) to clear ghosting; Exit returns to 0: OVERVIEW.
+              These controls never acknowledge or clear an active alert.
             </p>
             <fieldset className="mt-5 border-t border-[#F59E0B]/30 pt-4">
               <legend className="text-sm font-bold text-[#F8FAFC]">Alert State</legend>
@@ -272,6 +409,7 @@ export function ExteriorEpaperSection({
                 {(['Normal', 'Watch-Zone', 'High-Urgency'] as const).map((state) => (
                   <button
                     key={state}
+                    type="button"
                     aria-pressed={alert === state}
                     className={`${button} border px-3 text-sm font-bold ${
                       alert === state
@@ -285,8 +423,8 @@ export function ExteriorEpaperSection({
                 ))}
               </div>
               <p className="mt-3 text-sm font-medium text-[#38BDF8]">
-                Watch-Zone: [o ◎ ...] · High-Urgency: inverted ## ... ## banner. 1-bit B/W
-                e-paper remains independent of cabin state.
+                High-Urgency renders inverted ## ... ## blocks; Watch-Zone renders [o ◎ ...]
+                callouts; unmapped characters are sanitized before display.
               </p>
             </fieldset>
           </article>
@@ -328,10 +466,11 @@ export function ExteriorEpaperSection({
 
       {nav === 'E-paper' && (
         <button
+          type="button"
           className={`${button} mt-5 border border-[#22C55E] bg-[#09150E] px-5 text-sm font-bold text-[#22C55E]`}
-          onClick={onRefreshPreview}
+          onClick={triggerFullRefresh}
         >
-          Refresh e-paper preview
+          Refresh e-paper preview (Full Clear)
         </button>
       )}
     </>
