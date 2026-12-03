@@ -3,7 +3,6 @@ import { Icon } from '@/components/Icons';
 import {
   button,
   chartDeck,
-  flacTracks,
   targets,
   type NavProfile,
   type TelemetryState,
@@ -11,7 +10,7 @@ import {
 
 type TransportControl = 'play' | 'pause' | 'stop';
 
-interface QueueTrackEntry {
+interface LegendAlbumTrack {
   trackNumber: number;
   title: string;
   artist: string;
@@ -22,7 +21,29 @@ interface QueueTrackEntry {
   pct: number;
 }
 
-const LEGEND_QUEUE: QueueTrackEntry[] = [
+const LEGEND_TOTAL_LENGTH = '54:18';
+
+const LEGEND_ALBUM_TRACKS: LegendAlbumTrack[] = [
+  {
+    trackNumber: 1,
+    title: '"Is This Love"',
+    artist: 'Bob Marley',
+    album: 'Kaya (1978)',
+    duration: '3:50',
+    spec: '24-BIT · 96.0 kHz · 2,810 kbps',
+    elapsed: '1:26',
+    pct: 37,
+  },
+  {
+    trackNumber: 2,
+    title: '"No Woman, No Cry" (Live)',
+    artist: 'Vincent Ford',
+    album: 'Live! (1975)',
+    duration: '7:08',
+    spec: '24-BIT · 96.0 kHz · 2,790 kbps',
+    elapsed: '2:44',
+    pct: 38,
+  },
   {
     trackNumber: 3,
     title: '"Could You Be Loved"',
@@ -30,8 +51,8 @@ const LEGEND_QUEUE: QueueTrackEntry[] = [
     album: 'Uprising (1980)',
     duration: '3:57',
     spec: '24-BIT · 96.0 kHz · 2,780 kbps',
-    elapsed: '0:00',
-    pct: 0,
+    elapsed: '1:30',
+    pct: 38,
   },
   {
     trackNumber: 4,
@@ -50,8 +71,98 @@ const LEGEND_QUEUE: QueueTrackEntry[] = [
     album: 'Confrontation (1983)',
     duration: '2:43',
     spec: '24-BIT · 96.0 kHz · 2,895 kbps',
-    elapsed: '0:00',
-    pct: 0,
+    elapsed: '0:55',
+    pct: 34,
+  },
+  {
+    trackNumber: 6,
+    title: '"Get Up, Stand Up"',
+    artist: 'Marley, Peter Tosh',
+    album: "Burnin' (1973)",
+    duration: '3:17',
+    spec: '24-BIT · 96.0 kHz · 2,825 kbps',
+    elapsed: '1:10',
+    pct: 36,
+  },
+  {
+    trackNumber: 7,
+    title: '"Stir It Up" (Edit)',
+    artist: 'Marley',
+    album: 'Catch a Fire (1973)',
+    duration: '3:38',
+    spec: '24-BIT · 96.0 kHz · 2,765 kbps',
+    elapsed: '1:18',
+    pct: 36,
+  },
+  {
+    trackNumber: 8,
+    title: '"One Love/People Get Ready"',
+    artist: 'Marley, Curtis Mayfield',
+    album: 'Exodus (1977)',
+    duration: '2:52',
+    spec: '24-BIT · 96.0 kHz · 2,805 kbps',
+    elapsed: '1:00',
+    pct: 35,
+  },
+  {
+    trackNumber: 9,
+    title: '"I Shot the Sheriff" (Edit)',
+    artist: 'Marley',
+    album: "Burnin' (1973)",
+    duration: '3:46',
+    spec: '24-BIT · 96.0 kHz · 2,850 kbps',
+    elapsed: '1:24',
+    pct: 37,
+  },
+  {
+    trackNumber: 10,
+    title: '"Waiting in Vain"',
+    artist: 'Marley',
+    album: 'Exodus (1977)',
+    duration: '4:16',
+    spec: '24-BIT · 96.0 kHz · 2,775 kbps',
+    elapsed: '1:35',
+    pct: 37,
+  },
+  {
+    trackNumber: 11,
+    title: '"Redemption Song"',
+    artist: 'Marley',
+    album: 'Uprising (1980)',
+    duration: '3:48',
+    spec: '24-BIT · 96.0 kHz · 2,740 kbps',
+    elapsed: '1:25',
+    pct: 37,
+  },
+  {
+    trackNumber: 12,
+    title: '"Satisfy My Soul"',
+    artist: 'Marley',
+    album: 'Kaya (1978)',
+    duration: '4:30',
+    spec: '24-BIT · 96.0 kHz · 2,860 kbps',
+    elapsed: '1:40',
+    pct: 37,
+  },
+  {
+    trackNumber: 13,
+    title: '"Exodus" (7" Edit)',
+    artist: 'Marley',
+    album: 'Exodus (1977)',
+    duration: '4:16',
+    spec: '24-BIT · 96.0 kHz · 2,880 kbps',
+    elapsed: '1:34',
+    pct: 37,
+  },
+  {
+    trackNumber: 14,
+    title: '"Jamming" (7" Edit)',
+    artist: 'Marley',
+    album: 'Exodus (1977)',
+    duration: '3:17',
+    spec: '24-BIT · 96.0 kHz · 2,905 kbps',
+    elapsed: '1:12',
+    pct: 37,
   },
 ];
 
@@ -148,8 +259,8 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
               const x = 130 + ((Math.sin(angle) * clampedRange) / rangeNm) * radius;
               const y = 110 - ((Math.cos(angle) * clampedRange) / rangeNm) * radius;
               const cpaRatio = Math.min(1, t.cpa / rangeNm);
-              const cpaX = 130 + (Math.sin(angle) * cpaRatio) * radius;
-              const cpaY = 110 - (Math.cos(angle) * cpaRatio) * radius;
+              const cpaX = 130 + ((Math.sin(angle) * cpaRatio) / 1) * radius;
+              const cpaY = 110 - ((Math.cos(angle) * cpaRatio) / 1) * radius;
               const tightCpa = t.cpa < 1.0;
               const strokeColor = tightCpa ? '#EF4444' : '#22C55E';
 
@@ -438,7 +549,8 @@ export function FlacNowPlayingPanel({
   playing: boolean;
   onTogglePlay: () => void;
 }) {
-  const [queueIdx, setQueueIdx] = useState(1);
+  // Default to Track 4 ("Three Little Birds") so Track 3 sits right above and Track 5 right below
+  const [queueIdx, setQueueIdx] = useState(3);
   const [transport, setTransport] = useState<TransportControl>(playing ? 'play' : 'pause');
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState(false);
@@ -449,21 +561,29 @@ export function FlacNowPlayingPanel({
     ? 'pause'
     : transport;
 
-  const activeEntry = LEGEND_QUEUE[queueIdx] ?? LEGEND_QUEUE[1];
-  const prevEntry = queueIdx > 0 ? LEGEND_QUEUE[queueIdx - 1] : null;
-  const nextEntry = queueIdx < LEGEND_QUEUE.length - 1 ? LEGEND_QUEUE[queueIdx + 1] : null;
-  const fallbackTrack = flacTracks[queueIdx % flacTracks.length];
+  const totalTracks = LEGEND_ALBUM_TRACKS.length;
+  const activeEntry = LEGEND_ALBUM_TRACKS[queueIdx] ?? LEGEND_ALBUM_TRACKS[3];
+  const prevEntry = queueIdx > 0 ? LEGEND_ALBUM_TRACKS[queueIdx - 1] : null;
+  const nextEntry = queueIdx < totalTracks - 1 ? LEGEND_ALBUM_TRACKS[queueIdx + 1] : null;
 
   const prevTrack = () => {
+    if (shuffle) {
+      setQueueIdx((prev) => (prev + totalTracks - 2) % totalTracks);
+      return;
+    }
     if (queueIdx > 0) {
       setQueueIdx(queueIdx - 1);
     } else if (repeat) {
-      setQueueIdx(LEGEND_QUEUE.length - 1);
+      setQueueIdx(totalTracks - 1);
     }
   };
 
   const nextTrack = () => {
-    if (queueIdx < LEGEND_QUEUE.length - 1) {
+    if (shuffle) {
+      setQueueIdx((prev) => (prev + 3) % totalTracks);
+      return;
+    }
+    if (queueIdx < totalTracks - 1) {
       setQueueIdx(queueIdx + 1);
     } else if (repeat) {
       setQueueIdx(0);
@@ -480,10 +600,7 @@ export function FlacNowPlayingPanel({
     }
   };
 
-  const bitrateLabel =
-    activeEntry.spec.split('·')[2]?.trim() ||
-    fallbackTrack?.spec.split('·')[2]?.trim() ||
-    '2,842 kbps';
+  const bitrateLabel = activeEntry.spec.split('·')[2]?.trim() || '2,842 kbps';
 
   return (
     <div className="relative flex h-full flex-col justify-between overflow-hidden bg-[#11100e] p-2.5 text-[#f5f5f0] tabular-nums">
@@ -504,6 +621,9 @@ export function FlacNowPlayingPanel({
           <span className="font-mono text-[9px] text-[#b5b1a6]">
             24-BIT · 96.0 kHz · {bitrateLabel}
           </span>
+          <span className="font-mono text-[9px] text-[#9CA3AF]">
+            Trk {activeEntry.trackNumber}/{totalTracks} · {LEGEND_TOTAL_LENGTH}
+          </span>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-md border border-[#f4b41a]/40 bg-[#f4b41a]/15 px-2 py-0.5 text-[9px] font-bold text-[#f4b41a]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#f4b41a]" />
@@ -511,17 +631,16 @@ export function FlacNowPlayingPanel({
         </span>
       </div>
 
-      <div className="my-1 flex min-h-0 flex-1 flex-col justify-between rounded-xl border border-white/10 bg-[#1c1a17] px-3 py-2">
+      {/* Only visible window: preceding track (light grey), active track + bar, subsequent track (light grey) */}
+      <div className="my-1 flex min-h-0 flex-1 flex-col justify-center gap-1.5 rounded-xl border border-white/10 bg-[#1c1a17] px-3 py-2">
         {prevEntry ? (
           <div className="truncate font-mono text-[10px] text-[#9CA3AF]">
             {prevEntry.trackNumber}. {prevEntry.title} · {prevEntry.artist} · {prevEntry.album} ·{' '}
             {prevEntry.duration}
           </div>
-        ) : (
-          <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
-        )}
+        ) : null}
 
-        <div className="my-1">
+        <div className="rounded-lg border border-white/10 bg-[#151412] px-2.5 py-1.5">
           <div className="truncate text-sm font-bold text-[#f8fafc]">
             {activeEntry.trackNumber}. {activeEntry.title}
           </div>
@@ -551,9 +670,7 @@ export function FlacNowPlayingPanel({
             {nextEntry.trackNumber}. {nextEntry.title} · {nextEntry.artist} · {nextEntry.album} ·{' '}
             {nextEntry.duration}
           </div>
-        ) : (
-          <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
-        )}
+        ) : null}
       </div>
 
       <div className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-[#1c1a17] px-2.5 py-1.5">
