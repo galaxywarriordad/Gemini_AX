@@ -8,9 +8,48 @@ import type {
   TidalStreamState,
 } from './types/marineNav';
 
-type Monitor02Tab = 'ais' | 'route-tide' | 'charts' | 'instruments' | 'weather' | 'profile' | 'media';
+type Monitor02Tab =
+  | 'ais'
+  | 'route-tide'
+  | 'charts'
+  | 'instruments'
+  | 'weather'
+  | 'profile'
+  | 'media';
 type WeatherSubTab = 'brief' | 'satellite';
-type SatHorizon = 'NOW' | '-3h' | '-6h' | '-12h';
+type SatScanKey = 'rgb_0730' | 'ir_0745' | 'base_0730';
+
+interface SatScanEntry {
+  key: SatScanKey;
+  label: string;
+  src: string;
+  caption: string;
+  utcStamp: string;
+}
+
+const SAT_SCANS: Record<SatScanKey, SatScanEntry> = {
+  rgb_0730: {
+    key: 'rgb_0730',
+    label: '07:30 RGB',
+    src: '/sat/wmsMap_2026-12-03T0730_rgb.png',
+    caption: 'EUMETView 07:30 UTC composite — UK, English Channel & approaches',
+    utcStamp: '2026-12-03 07:30 UTC',
+  },
+  ir_0745: {
+    key: 'ir_0745',
+    label: '07:45 IR/Mono',
+    src: '/sat/wmsMap_2026-12-03T0745_ir.png',
+    caption: 'EUMETView 07:45 UTC cloud/IR scan — UK & Channel cloud structure',
+    utcStamp: '2026-12-03 07:45 UTC',
+  },
+  base_0730: {
+    key: 'base_0730',
+    label: '07:30 Relief',
+    src: '/sat/wmsMap_2026-12-03T0730_base.png',
+    caption: 'EUMETView 07:30 UTC coastline & relief reference — UK & Channel',
+    utcStamp: '2026-12-03 07:30 UTC',
+  },
+};
 
 const INITIAL_AIS_TARGETS: AisTarget[] = [
   { id: '1', name: 'SOLENT SPIRIT', rangeNm: 1.2, bearingDeg: 115, cpaNm: 0.6, sogKn: 5.1, vesselType: 'Sailing' },
@@ -29,7 +68,7 @@ const INITIAL_TIDE: TidalStreamState = {
   phase: 'EBB',
   nextTurnLabel: 'Slack in 01h 18m',
   windOverTide: 'NEUTRAL',
-  updatedAt: '14:32 UTC',
+  updatedAt: '08:40 UTC',
 };
 
 const INITIAL_SAILING: SailingPerfState = {
@@ -42,7 +81,7 @@ const INITIAL_SAILING: SailingPerfState = {
   distToLaylineNm: 0.85,
   windShiftTrend: 'VEERING',
   windShiftDeltaDeg: 18,
-  updatedAt: '14:32 UTC',
+  updatedAt: '08:40 UTC',
 };
 
 const INITIAL_ROUTE: RoutePlanState = {
@@ -52,16 +91,16 @@ const INITIAL_ROUTE: RoutePlanState = {
   xteNm: 0.04,
   vmgToWpKn: 4.8,
   legs: [
-    { id: 'leg-1', name: 'HURST N', lat: 50.708, lon: -1.552, bearingDeg: 250, distanceNm: 4.3, etaText: '15:23', status: 'ACTIVE' },
-    { id: 'leg-2', name: 'NEEDLES FAIRWAY', lat: 50.642, lon: -1.615, bearingDeg: 212, distanceNm: 5.1, etaText: '16:22', status: 'NEXT' },
-    { id: 'leg-3', name: 'SWANAGE BAY', lat: 50.608, lon: -1.948, bearingDeg: 262, distanceNm: 13.8, etaText: '19:00', status: 'PLANNED' },
+    { id: 'leg-1', name: 'HURST N', lat: 50.708, lon: -1.552, bearingDeg: 250, distanceNm: 4.3, etaText: '09:30', status: 'ACTIVE' },
+    { id: 'leg-2', name: 'NEEDLES FAIRWAY', lat: 50.642, lon: -1.615, bearingDeg: 212, distanceNm: 5.1, etaText: '10:30', status: 'NEXT' },
+    { id: 'leg-3', name: 'SWANAGE BAY', lat: 50.608, lon: -1.948, bearingDeg: 262, distanceNm: 13.8, etaText: '13:05', status: 'PLANNED' },
   ],
 };
 
 export const App: React.FC = () => {
   const [m02Tab, setM02Tab] = useState<Monitor02Tab>('ais');
   const [weatherSubTab, setWeatherSubTab] = useState<WeatherSubTab>('brief');
-  const [satHorizon, setSatHorizon] = useState<SatHorizon>('NOW');
+  const [satKey, setSatKey] = useState<SatScanKey>('rgb_0730');
   const [satLoadFailed, setSatLoadFailed] = useState<boolean>(false);
   const [selectedAisId, setSelectedAisId] = useState<string | null>('1');
   const [routeState, setRouteState] = useState<RoutePlanState>(INITIAL_ROUTE);
@@ -74,6 +113,8 @@ export const App: React.FC = () => {
     () => routeState.legs[routeState.activeLegIndex] ?? routeState.legs[0],
     [routeState]
   );
+
+  const activeSat = SAT_SCANS[satKey];
 
   const handleSelectLeg = (idx: number) => {
     setRouteState((prev) => ({
@@ -115,7 +156,7 @@ export const App: React.FC = () => {
           <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
             ● DEMO SYSTEM
           </span>
-          <span className="tabular-nums text-slate-300">14:32 UTC</span>
+          <span className="tabular-nums text-slate-300">08:40 UTC</span>
           <span className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
             AX
           </span>
@@ -158,7 +199,7 @@ export const App: React.FC = () => {
 
         {/* Dual Cabin Monitors */}
         <section className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          {/* Monitor 01: Primary Chartplotter (maximized map area + 1-line bottom strip) */}
+          {/* Monitor 01: Primary Chartplotter */}
           <div className="flex flex-col rounded-xl border border-slate-800 bg-slate-950/85 p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs">
@@ -226,7 +267,7 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            {/* 1-line-high bottom status strip for maximum map height */}
+            {/* 1-line-high bottom status strip */}
             <div className="mt-1 flex h-4 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap px-0.5 text-[10px] leading-none text-emerald-400/90">
               <span className="truncate">
                 UDP NMEA · SIM TICK · NORMAL PASSAGE · oeSENC pending
@@ -380,40 +421,43 @@ export const App: React.FC = () => {
                     <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1">
-                          {(['NOW', '-3h', '-6h', '-12h'] as const).map((h) => (
-                            <button
-                              key={h}
-                              type="button"
-                              onClick={() => {
-                                setSatLoadFailed(false);
-                                setSatHorizon(h);
-                              }}
-                              className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
-                                satHorizon === h
-                                  ? 'bg-sky-500 text-slate-950'
-                                  : 'bg-slate-950 text-slate-300'
-                              }`}
-                            >
-                              {h}
-                            </button>
-                          ))}
+                          {(Object.keys(SAT_SCANS) as SatScanKey[]).map((k) => {
+                            const entry = SAT_SCANS[k];
+                            const active = satKey === k;
+                            return (
+                              <button
+                                key={k}
+                                type="button"
+                                onClick={() => {
+                                  setSatLoadFailed(false);
+                                  setSatKey(k);
+                                }}
+                                className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                                  active
+                                    ? 'bg-sky-500 text-slate-950'
+                                    : 'bg-slate-950 text-slate-300 hover:text-white'
+                                }`}
+                              >
+                                {entry.label}
+                              </button>
+                            );
+                          })}
                         </div>
-                        <span className="text-[10px] text-slate-400">
-                          Meteosat IR10.8 · UK / Solent · {satHorizon}
+                        <span className="text-[10px] tabular-nums text-slate-400">
+                          {activeSat.utcStamp}
                         </span>
                       </div>
 
                       <div className="overflow-hidden rounded border border-slate-800 bg-black">
                         {satLoadFailed ? (
                           <div className="flex h-52 w-full items-center justify-center px-4 text-center text-[11px] text-slate-400">
-                            Satellite scan file not found at{' '}
-                            <code className="mx-1 text-sky-300">/sat-solent-ir.jpg</code>. Upload it to{' '}
-                            <code className="ml-1 text-sky-300">ui_preview/public/sat-solent-ir.jpg</code>.
+                            Image missing at <code className="mx-1 text-sky-300">{activeSat.src}</code>.
+                            Upload it to <code className="ml-1 text-sky-300">ui_preview/public/sat/</code>.
                           </div>
                         ) : (
                           <img
-                            src="/sat-solent-ir.jpg"
-                            alt={`UK and Solent satellite scan (${satHorizon})`}
+                            src={activeSat.src}
+                            alt={activeSat.caption}
                             className="h-52 w-full object-contain"
                             onError={() => setSatLoadFailed(true)}
                           />
@@ -421,8 +465,8 @@ export const App: React.FC = () => {
                       </div>
 
                       <div className="flex items-center justify-between text-[11px] text-slate-400">
-                        <span>Channel: IR 10.8 µm cloud-top &amp; surface view</span>
-                        <span className="tabular-nums">Solent / English Channel</span>
+                        <span className="truncate">{activeSat.caption}</span>
+                        <span className="ml-2 shrink-0 tabular-nums">UK / English Channel</span>
                       </div>
                     </div>
                   )}
