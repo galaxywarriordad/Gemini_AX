@@ -33,7 +33,7 @@ export function VesselSubsystemsPanel({
   const [roActive, setRoActive] = useState(false);
   const [roCompressorHold, setRoCompressorHold] = useState(true);
   const [tropicalClimate, setTropicalClimate] = useState(false);
-  const [crewCount, setCrewCount] = useState(2);
+  const [crewCount] = useState(2);
   const [passageDays, setPassageDays] = useState(5);
   const [bufferPct, setBufferPct] = useState(30);
 
@@ -54,7 +54,7 @@ export function VesselSubsystemsPanel({
   const dailyWaterL = tropicalClimate ? 3.5 : 3.0;
   const requiredWaterL = +(bufferedDays * dailyWaterL).toFixed(1);
 
-  const gnssNavFresh = !staleFeed;
+  const gnssNavFresh = !staleFeed && telemetry.nav.gnssHealth.valid && telemetry.nav.navHealth.valid;
   const canArmPypilot = !windvaneActive && gnssNavFresh && wgs84DatumOk;
   const compressorInhibited = roActive && roCompressorHold;
 
@@ -89,8 +89,10 @@ export function VesselSubsystemsPanel({
               </button>
             ))}
           </div>
-          <span className="text-[9px] font-bold text-[#22C55E]">
-            {telemetry.batteryV.toFixed(1)}V · {telemetry.batteryPct}% (~{remainingWh}Wh)
+          <span className="font-mono text-[9px] font-bold text-[#22C55E]">
+            {telemetry.batteryV.toFixed(1)}V · {telemetry.batteryPct}% (~{remainingWh}Wh) ·{' '}
+            {telemetry.netCurrentA >= 0 ? `+${telemetry.netCurrentA.toFixed(1)}A` : `${telemetry.netCurrentA.toFixed(1)}A`}{' '}
+            ({telemetry.chargeSource})
           </span>
         </div>
 
@@ -99,7 +101,9 @@ export function VesselSubsystemsPanel({
             <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2 text-[10px]">
               <div className="flex items-center justify-between font-bold text-[#38BDF8]">
                 <span>RO WATERMAKER &amp; BATCH</span>
-                <span className="text-[9px] text-[#22C55E]">Chubby 1 → RO → Chubby 2</span>
+                <span className="font-mono text-[9px] text-[#22C55E]">
+                  TNK {telemetry.tankPct}% · RO {telemetry.roPct}%
+                </span>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {(
@@ -160,7 +164,8 @@ export function VesselSubsystemsPanel({
               <div className="mt-1.5 space-y-0.5 border-t border-[#F59E0B]/20 pt-1 text-[9px] text-[#38BDF8]">
                 <div>0 W foot-pump warm feed · 3–5m carbon flush / bisulfite (&gt;7d idle)</div>
                 <div className={compressorInhibited ? 'font-bold text-[#F59E0B]' : 'text-[#22C55E]'}>
-                  Compressor hold active: {compressorInhibited ? 'YES (RO running)' : 'NO'}
+                  Compressor hold active: {compressorInhibited ? 'YES (RO running)' : 'NO'} · Bilge:{' '}
+                  {telemetry.bilgeDry ? 'DRY' : 'WET ALERT'}
                 </div>
               </div>
             </div>
@@ -168,7 +173,9 @@ export function VesselSubsystemsPanel({
             <div className="rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/65 p-2 text-[10px]">
               <div className="flex items-center justify-between font-bold text-[#38BDF8]">
                 <span>COLD-CHAIN &amp; PROVISIONING</span>
-                <span className="text-[9px] text-[#22C55E]">+ 0 W 36QT Coolbox</span>
+                <span className="font-mono text-[9px] text-[#22C55E]">
+                  FRZ {telemetry.freezerTempC.toFixed(1)}°C
+                </span>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {(
@@ -235,7 +242,9 @@ export function VesselSubsystemsPanel({
           <div className="mt-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5 text-[10px]">
             <div className="flex items-center justify-between font-bold text-[#38BDF8]">
               <span>STEERING: 0 W 316L HEBRIDEAN WINDVANE VS. PYPILOT</span>
-              <span className="text-[9px] text-[#22C55E]">Qty 2 Windvane Spares</span>
+              <span className="rounded border border-[#38BDF8]/40 bg-[#0B1926] px-1.5 py-0.5 font-mono text-[9px] text-[#38BDF8]">
+                NO_AUTOPILOT_WRITE
+              </span>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
               <button
@@ -276,7 +285,7 @@ export function VesselSubsystemsPanel({
                 Pypilot ({pypilotArmed ? 'ARMED' : 'StandbyAtBoot'})
               </button>
             </div>
-            <div className="mt-2 grid grid-cols-3 gap-2 border-t border-[#F59E0B]/20 pt-1.5 text-[9px]">
+            <div className="mt-2 grid grid-cols-3 gap-2 border-t border-[#F59E0B]/20 pt-1.5 font-mono text-[9px]">
               <div>
                 windvane_active: <strong>{windvaneActive ? '1' : '0'}</strong>
               </div>
@@ -294,7 +303,9 @@ export function VesselSubsystemsPanel({
           <div className="mt-2 rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/65 p-2.5 text-[10px]">
             <div className="flex items-center justify-between font-bold text-[#38BDF8]">
               <span>GX1400GPS/E (OPTO RS-422) + 1× RTL-SDR BLOG V4L</span>
-              <span className="text-[9px] text-[#22C55E]">#{priorityIdx + 1} {MSI_PRIORITY[priorityIdx]}</span>
+              <span className="font-mono text-[9px] text-[#22C55E]">
+                #{priorityIdx + 1} {MSI_PRIORITY[priorityIdx]} · MSI {telemetry.hydroWeather.msiHealth.valid ? 'OK (<=4h)' : 'STALE'}
+              </span>
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1">
               {[
@@ -380,10 +391,10 @@ export function VesselSubsystemsPanel({
 
             <div className="rounded-lg border border-[#22C55E]/35 bg-[#09150E]/60 p-2">
               <div className="font-bold text-[#22C55E]">BATTERY &amp; SOLAR DATA</div>
-              <div className="mt-1 space-y-0.5 text-[9px] text-[#F8FAFC]">
+              <div className="mt-1 space-y-0.5 font-mono text-[9px] text-[#F8FAFC]">
                 <div>Fogstar Drift 12V 280Ah (3,584Wh nom / ~2,867Wh @ 80% DoD, 500A shunt)</div>
                 <div>
-                  Solar: 250W–300W UK → MPPT 100/30 · Now: {telemetry.solarW}W PV · RO: {telemetry.roPct}%
+                  {telemetry.netCurrentA >= 0 ? `+${telemetry.netCurrentA.toFixed(1)}A` : `${telemetry.netCurrentA.toFixed(1)}A`} ({telemetry.chargeSource}) · Solar: 250W–300W UK → MPPT 100/30 ({telemetry.solarW}W) · TNK {telemetry.tankPct}% · Bilge {telemetry.bilgeDry ? 'DRY' : 'WET'}
                 </div>
               </div>
             </div>
@@ -391,8 +402,8 @@ export function VesselSubsystemsPanel({
         )}
       </div>
 
-      <div className="mt-1.5 truncate border-t border-[#F59E0B]/30 pt-1 text-[9px] font-semibold text-[#38BDF8]">
-        {waterBatch} · {cooler} · {passageZone} · Starlink {starlinkOnDemand ? 'ON-DEMAND' : '0W OFF'}
+      <div className="mt-1.5 truncate border-t border-[#F59E0B]/30 pt-1 font-mono text-[9px] font-semibold text-[#38BDF8]">
+        {waterBatch} · {cooler} · {passageZone} · Starlink {starlinkOnDemand ? 'ON-DEMAND' : '0W OFF'} · TNK {telemetry.tankPct}% · Bilge {telemetry.bilgeDry ? 'DRY' : 'WET'}
       </div>
     </div>
   );
