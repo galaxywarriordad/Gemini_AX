@@ -315,24 +315,27 @@ function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
 
 function WindDialGauge({ angleDeg }: { angleDeg: number }) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const tipX = 64 + Math.cos(rad) * 44;
-  const tipY = 64 + Math.sin(rad) * 44;
+  const tipX = 74 + Math.cos(rad) * 54;
+  const tipY = 74 + Math.sin(rad) * 54;
 
   return (
-    <div className="flex items-center justify-center rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
+    <div className="flex items-center justify-center rounded-lg border border-[#38BDF8]/40 bg-[#070B10] p-2">
       <svg
-        viewBox="0 0 128 128"
-        className="h-28 w-28"
+        viewBox="0 0 148 148"
+        className="h-36 w-36"
         role="img"
         aria-label="Wind angle dial"
       >
-        <circle cx="64" cy="64" r="52" fill="#070B10" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="2" />
-        <circle cx="64" cy="64" r="32" fill="none" stroke="#38BDF8" strokeOpacity="0.18" strokeDasharray="3 3" />
-        <line x1="64" y1="10" x2="64" y2="118" stroke="#38BDF8" strokeOpacity="0.22" />
-        <line x1="10" y1="64" x2="118" y2="64" stroke="#38BDF8" strokeOpacity="0.22" />
-        <line x1="64" y1="64" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="3.2" strokeLinecap="round" />
-        <circle cx={tipX} cy={tipY} r="4.5" fill="#22C55E" />
-        <circle cx="64" cy="64" r="5" fill="#F59E0B" />
+        <circle cx="74" cy="74" r="60" fill="#090A0D" stroke="#38BDF8" strokeOpacity="0.6" strokeWidth="2.5" />
+        <circle cx="74" cy="74" r="38" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="74" y1="8" x2="74" y2="140" stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="1.5" />
+        <line x1="8" y1="74" x2="140" y2="74" stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="1.5" />
+        <text x="70" y="22" fontSize="11" fontWeight="800" fill="#F59E0B">B</text>
+        <text x="16" y="78" fontSize="11" fontWeight="800" fill="#EF4444">P</text>
+        <text x="124" y="78" fontSize="11" fontWeight="800" fill="#22C55E">S</text>
+        <line x1="74" y1="74" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="4" strokeLinecap="round" />
+        <circle cx={tipX} cy={tipY} r="5.5" fill="#22C55E" />
+        <circle cx="74" cy="74" r="6" fill="#F59E0B" />
       </svg>
     </div>
   );
@@ -341,28 +344,29 @@ function WindDialGauge({ angleDeg }: { angleDeg: number }) {
 function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
   const hRad = ((hdgDeg - 90) * Math.PI) / 180;
   const cRad = ((cogDeg - 90) * Math.PI) / 180;
-  const hX = 64 + Math.cos(hRad) * 44;
-  const hY = 64 + Math.sin(hRad) * 44;
-  const cX = 64 + Math.cos(cRad) * 38;
-  const cY = 64 + Math.sin(cRad) * 38;
+  const hX = 74 + Math.cos(hRad) * 54;
+  const hY = 74 + Math.sin(hRad) * 54;
+  const cX = 74 + Math.cos(cRad) * 48;
+  const cY = 74 + Math.sin(cRad) * 48;
 
   return (
-    <div className="flex items-center justify-center rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
+    <div className="flex items-center justify-center rounded-lg border border-[#F59E0B]/40 bg-[#070B10] p-2">
       <svg
-        viewBox="0 0 128 128"
-        className="h-28 w-28"
+        viewBox="0 0 148 148"
+        className="h-36 w-36"
         role="img"
         aria-label="Heading and course over ground dial"
       >
-        <circle cx="64" cy="64" r="52" fill="#070B10" stroke="#F59E0B" strokeOpacity="0.45" strokeWidth="2" />
-        <circle cx="64" cy="64" r="32" fill="none" stroke="#38BDF8" strokeOpacity="0.18" strokeDasharray="3 3" />
-        <line x1="64" y1="10" x2="64" y2="118" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
-        <line x1="10" y1="64" x2="118" y2="64" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
-        <line x1="64" y1="64" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="3.2" strokeLinecap="round" />
-        <circle cx={hX} cy={hY} r="4" fill="#F59E0B" />
-        <line x1="64" y1="64" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="2.6" strokeDasharray="4 2" />
-        <circle cx={cX} cy={cY} r="4" fill="#22C55E" />
-        <circle cx="64" cy="64" r="4.5" fill="#F8FAFC" />
+        <circle cx="74" cy="74" r="60" fill="#090A0D" stroke="#F59E0B" strokeOpacity="0.6" strokeWidth="2.5" />
+        <circle cx="74" cy="74" r="38" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="74" y1="8" x2="74" y2="140" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="8" y1="74" x2="140" y2="74" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <text x="70" y="22" fontSize="11" fontWeight="800" fill="#38BDF8">N</text>
+        <line x1="74" y1="74" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="3.8" strokeLinecap="round" />
+        <circle cx={hX} cy={hY} r="5" fill="#F59E0B" />
+        <line x1="74" y1="74" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="3.2" strokeDasharray="5 3" strokeLinecap="round" />
+        <circle cx={cX} cy={cY} r="5" fill="#22C55E" />
+        <circle cx="74" cy="74" r="5.5" fill="#F8FAFC" />
       </svg>
     </div>
   );
@@ -405,32 +409,23 @@ function Chart({
   telemetryStatus,
   staleFeed,
   navProfile,
-  telemetry,
 }: {
   night: boolean;
   telemetryStatus: string;
   staleFeed: boolean;
   navProfile: NavProfile;
-  telemetry: TelemetryState;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
   const [nightBoost, setNightBoost] = useState(true);
 
   const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
-  const vesselY = navProfile.lookAhead ? 235 : 185;
-  const headingAngleRad = ((telemetry.hdgDeg - 90) * Math.PI) / 180;
-  const cogAngleRad = ((telemetry.cogDeg - 90) * Math.PI) / 180;
-  const hdEndX = 300 + Math.cos(headingAngleRad) * 95;
-  const hdEndY = vesselY + Math.sin(headingAngleRad) * 95;
-  const cogEndX = 300 + Math.cos(cogAngleRad) * 115;
-  const cogEndY = vesselY + Math.sin(cogAngleRad) * 115;
 
   const iframeFilterClass = night
     ? nightBoost
-      ? 'bg-[#090A0D] invert hue-rotate-180 contrast-125 brightness-75 saturate-75 opacity-95'
-      : 'bg-[#090A0D] brightness-65 contrast-125 opacity-85'
-    : 'bg-[#090A0D] brightness-85 contrast-110 opacity-95';
+      ? 'bg-[#090A0D] invert hue-rotate-180 contrast-135 brightness-80 saturate-75 opacity-95'
+      : 'bg-[#090A0D] brightness-70 contrast-125 opacity-90'
+    : 'bg-[#090A0D] brightness-90 contrast-115 opacity-95';
 
   return (
     <div className="flex h-full flex-col bg-[#090A0D] text-[#F59E0B] tabular-nums">
@@ -497,136 +492,14 @@ function Chart({
             </button>
           </div>
         ) : (
-          <>
-            <iframe
-              key={attempt}
-              src={seaMapUrl}
-              title="OpenSeaMap interactive nautical map — Solent, UK"
-              className={`h-full w-full border-0 transition-[filter,opacity] duration-200 ${iframeFilterClass}`}
-              referrerPolicy="strict-origin-when-cross-origin"
-              allowFullScreen
-            />
-            <svg
-              viewBox="0 0 600 360"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute inset-0 h-full w-full"
-              aria-hidden="true"
-            >
-              {night && nightBoost && (
-                <>
-                  <line
-                    x1="300"
-                    y1="0"
-                    x2="300"
-                    y2="360"
-                    stroke="#38BDF8"
-                    strokeOpacity="0.22"
-                    strokeDasharray="5 5"
-                  />
-                  <line
-                    x1="0"
-                    y1="180"
-                    x2="600"
-                    y2="180"
-                    stroke="#38BDF8"
-                    strokeOpacity="0.22"
-                    strokeDasharray="5 5"
-                  />
-                  <circle
-                    cx="300"
-                    cy={vesselY}
-                    r="72"
-                    fill="none"
-                    stroke="#38BDF8"
-                    strokeOpacity="0.25"
-                    strokeDasharray="4 4"
-                  />
-                  <circle
-                    cx="300"
-                    cy={vesselY}
-                    r="144"
-                    fill="none"
-                    stroke="#22C55E"
-                    strokeOpacity="0.18"
-                    strokeDasharray="6 6"
-                  />
-                </>
-              )}
-
-              {navProfile.showHeading && (
-                <g>
-                  <line
-                    x1="300"
-                    y1={vesselY}
-                    x2={hdEndX}
-                    y2={hdEndY}
-                    stroke="#F59E0B"
-                    strokeWidth="2.5"
-                  />
-                  {navProfile.textLabelsT && (
-                    <text
-                      x={hdEndX - 42}
-                      y={hdEndY - 8}
-                      fontSize="11"
-                      fontWeight="700"
-                      fill="#F59E0B"
-                    >
-                      HDG {Math.round(telemetry.hdgDeg)}°
-                    </text>
-                  )}
-                </g>
-              )}
-
-              {navProfile.showCog && (
-                <g>
-                  <line
-                    x1="300"
-                    y1={vesselY}
-                    x2={cogEndX}
-                    y2={cogEndY}
-                    stroke="#22C55E"
-                    strokeWidth="2.5"
-                    strokeDasharray="6 3"
-                  />
-                  {navProfile.textLabelsT && (
-                    <text
-                      x={cogEndX - 42}
-                      y={cogEndY + 16}
-                      fontSize="11"
-                      fontWeight="700"
-                      fill="#22C55E"
-                    >
-                      COG {Math.round(telemetry.cogDeg)}°
-                    </text>
-                  )}
-                </g>
-              )}
-
-              <circle cx="300" cy={vesselY} r="6" fill="#F59E0B" />
-              {navProfile.textLabelsT && (
-                <text x="312" y={vesselY + 4} fontSize="11" fontWeight="700" fill="#38BDF8">
-                  {navProfile.orientation} · {navProfile.lookAhead ? 'LOOK-AHEAD' : 'CENTRED'}
-                </text>
-              )}
-
-              {navProfile.soundingsS && (
-                <>
-                  <text x="145" y="95" fontSize="11" fontWeight="700" fill="#38BDF8">
-                    {navProfile.declutteredText ? `${telemetry.depthM.toFixed(1)}m` : `SND ${telemetry.depthM.toFixed(1)}m`}
-                  </text>
-                  <text x="415" y="255" fontSize="11" fontWeight="700" fill="#EF4444">
-                    {navProfile.declutteredText ? `${safetyDepth}m!` : `SHOAL ${safetyDepth}m (<SAFE)`}
-                  </text>
-                </>
-              )}
-
-              {navProfile.anchoringA && navProfile.textLabelsT && (
-                <text x="130" y="245" fontSize="11" fontWeight="700" fill="#22C55E">
-                  ANCH: SAND/MUD · SHELTER
-                </text>
-              )}
-            </svg>
-          </>
+          <iframe
+            key={attempt}
+            src={seaMapUrl}
+            title="OpenSeaMap interactive nautical map — Solent, UK"
+            className={`h-full w-full border-0 transition-[filter,opacity] duration-200 ${iframeFilterClass}`}
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
         )}
       </div>
 
@@ -1780,7 +1653,6 @@ function App() {
                           telemetryStatus={telemetryStatus}
                           staleFeed={staleFeed}
                           navProfile={navProfile}
-                          telemetry={telemetry}
                         />
                       ) : (
                         <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-3 text-[#F59E0B]">
@@ -1802,7 +1674,7 @@ function App() {
                                     2A · Visual Helm &amp; Passage Gauges
                                   </h3>
                                   <p className="text-[11px] text-[#38BDF8]">
-                                    2×3 layout · Row 1 Depth/STW · Row 2 Dials · Row 3 Dial readouts
+                                    2×3 layout · Row 1 Depth/STW · Row 2 Large Dials · Row 3 Dial readouts
                                   </p>
                                 </div>
                                 <span
@@ -1878,13 +1750,13 @@ function App() {
                             </>
                           ) : secondary === '2B · Weather / MSI' ? (
                             <>
-                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1.5">
                                 <div>
-                                  <h3 className="text-base font-bold text-[#F8FAFC]">
-                                    2B · Weather, Barometer, MSI, Log &amp; MOB
+                                  <h3 className="text-sm font-bold text-[#F8FAFC]">
+                                    2B · Weather, Shipping Forecast, MSI &amp; MOB
                                   </h3>
-                                  <p className="text-xs text-[#38BDF8]">
-                                    Pressure gauge · Warnings · Voyage log &amp; shock/MOB status
+                                  <p className="text-[11px] text-[#38BDF8]">
+                                    Barometer · BBC Radio Shipping transcript summary · Log &amp; MOB
                                   </p>
                                 </div>
                                 <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
@@ -1892,29 +1764,31 @@ function App() {
                                 </span>
                               </div>
 
-                              <div className="my-2 grid items-stretch gap-2.5 sm:grid-cols-[170px_1fr]">
+                              <div className="my-1.5 grid items-stretch gap-2 sm:grid-cols-[155px_1fr]">
                                 <BarometerGauge
                                   hpa={telemetry.baroHpa}
                                   trend={telemetry.baroTrend}
                                 />
 
                                 <div className="flex flex-col justify-between gap-2">
-                                  <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-2.5 text-xs">
-                                    <div className="font-bold text-[#38BDF8]">
-                                      WEATHER &amp; MSI BRIEF
+                                  <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-2 text-xs">
+                                    <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
+                                      <span>BBC RADIO SHIPPING SUMMARY</span>
+                                      <span className="text-[10px] text-[#22C55E]">
+                                        WIGHT · PORTLAND · PLYMOUTH
+                                      </span>
                                     </div>
-                                    <p className="mt-1 leading-5 text-[#F8FAFC]">
-                                      Solent · SW 3–4 ({telemetry.windKn.toFixed(1)} kn) · Sea slight · Vis good
+                                    <p className="mt-1 leading-4 text-[#F8FAFC]">
+                                      <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Slight/mod sea; rain then drizzle; vis good, occ poor.
                                       <br />
-                                      NAVTEX 518/490 kHz · HMCG MSI · Alert:{' '}
-                                      <span className="font-bold text-[#22C55E]">{alert}</span> · Starlink OFF
+                                      <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 in Portland). Mod/rough becoming slight/mod; rain/drizzle; vis mod/good.
                                     </p>
                                   </div>
 
-                                  <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5 text-xs">
+                                  <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2 text-xs">
                                     <div>
                                       <span className="font-bold text-[#F59E0B]">
-                                        LOGBOOK &amp; SHOCK:{' '}
+                                        MSI &amp; SHOCK:{' '}
                                       </span>
                                       <span
                                         className={`font-bold ${
@@ -1923,8 +1797,8 @@ function App() {
                                       >
                                         {telemetry.shockG.toFixed(1)}G
                                       </span>
-                                      <span className="block text-[11px] text-[#38BDF8]">
-                                        Auto-log active · Watchkeeper one-way Cubie A5E
+                                      <span className="block text-[10px] text-[#38BDF8]">
+                                        NAVTEX 518/490 kHz · Alert: {alert} · Starlink OFF
                                       </span>
                                     </div>
                                     <button
@@ -1943,7 +1817,7 @@ function App() {
                               </div>
 
                               <div
-                                className={`border-t border-[#F59E0B]/30 pt-1.5 text-center text-[11px] font-bold ${
+                                className={`border-t border-[#F59E0B]/30 pt-1 text-center text-[11px] font-bold ${
                                   staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
                                 }`}
                               >
