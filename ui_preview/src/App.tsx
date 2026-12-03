@@ -1,5 +1,8 @@
 import { useEffect, useState, type PointerEvent } from 'react';
-import { ExteriorEpaperSection } from '@/components/App_epaper';
+import {
+  ApplianceHealthStrip,
+  ExteriorEpaperSection,
+} from '@/components/App_epaper';
 import {
   AttitudeGnssSummaryCard,
   DepthGaugeCard,
@@ -289,11 +292,7 @@ function App() {
 
             <div className="flex shrink-0 items-center gap-2">
               <div className="hidden items-center gap-1.5 rounded-full border border-[#F59E0B]/40 bg-[#0D0E12] px-2.5 py-1 text-[10px] font-bold sm:flex">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    staleFeed ? 'bg-[#EF4444]' : 'bg-[#EF4444]'
-                  }`}
-                />
+                <span className="h-2 w-2 rounded-full bg-[#EF4444]" />
                 <span className="text-[#F8FAFC]">DEMO SYSTEM</span>
                 <span className="text-[#38BDF8]">14:32 UTC</span>
               </div>
@@ -553,6 +552,8 @@ function App() {
                   </span>
                 </div>
 
+                <ApplianceHealthStrip telemetry={telemetry} docked={docked} compact />
+
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   {(
                     [
@@ -639,6 +640,7 @@ function App() {
                             telemetry={telemetry}
                             staleFeed={staleFeed}
                             wgs84DatumOk={navProfile.anchoringA}
+                            docked={docked}
                             onNotify={notify}
                           />
                         ) : !second && !docked ? (
@@ -809,6 +811,8 @@ function App() {
                 cardSurface={cardSurface}
                 buttonClass={button}
                 refresh={refresh}
+                telemetry={telemetry}
+                docked={docked}
                 onRefresh={() => {
                   const now = new Date().toTimeString().slice(0, 8);
                   setRefresh(now);
