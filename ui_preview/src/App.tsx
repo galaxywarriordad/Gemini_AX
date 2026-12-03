@@ -365,10 +365,12 @@ function SwipeChartDeck({
   const nextChart = () => onChangeChart((chartIndex + 1) % chartDeck.length);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     setDragStartX(e.clientX);
   };
 
   const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     if (dragStartX === null) return;
     const deltaX = e.clientX - dragStartX;
     setDragStartX(null);
@@ -391,7 +393,7 @@ function SwipeChartDeck({
         <div>
           <div className="flex items-center gap-2">
             <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
-              CHART {chartIndex + 1}/{chartDeck.length} · SWIPE L/R
+              CHART {chartIndex + 1}/{chartDeck.length} · SWIPE CHART L/R
             </span>
             <span className="text-xs font-semibold text-[#22C55E]">{active.scale}</span>
           </div>
@@ -451,12 +453,7 @@ function SwipeChartDeck({
             />
           ))}
 
-          <path
-            d={active.contour}
-            fill="none"
-            stroke="#38BDF8"
-            strokeWidth="2.5"
-          />
+          <path d={active.contour} fill="none" stroke="#38BDF8" strokeWidth="2.5" />
           <path
             d={active.shoal}
             fill="none"
@@ -526,6 +523,7 @@ function App() {
   const [nav, setNav] = useState('Overview');
   const [secondary, setSecondary] = useState('AIS traffic');
   const [chartIndex, setChartIndex] = useState(0);
+  const [monitor2DragStartX, setMonitor2DragStartX] = useState<number | null>(null);
   const [docked, setDocked] = useState(false);
   const [theme, setTheme] = useState<'Day' | 'Night Dim' | 'Alert Wake'>('Night Dim');
   const [staleFeed, setStaleFeed] = useState(false);
@@ -550,6 +548,25 @@ function App() {
   const tabs = docked
     ? ['3A · Games', '3B · Media', '3C · Desktop']
     : ['AIS traffic', 'Charts (Swipe)', '2A · Instruments', '2B · Weather / MSI', 'Media'];
+
+  const cycleSecondaryView = (direction: -1 | 1) => {
+    const currentIdx = Math.max(0, tabs.indexOf(secondary));
+    const nextIdx = (currentIdx + direction + tabs.length) % tabs.length;
+    setSecondary(tabs[nextIdx]);
+  };
+
+  const handleMonitor2PointerDown = (e: PointerEvent<HTMLElement>) => {
+    setMonitor2DragStartX(e.clientX);
+  };
+
+  const handleMonitor2PointerUp = (e: PointerEvent<HTMLElement>) => {
+    if (monitor2DragStartX === null) return;
+    const deltaX = e.clientX - monitor2DragStartX;
+    setMonitor2DragStartX(null);
+    if (Math.abs(deltaX) >= 50) {
+      cycleSecondaryView(deltaX < 0 ? 1 : -1);
+    }
+  };
 
   const notify = (message: string) => setNotice(message);
 
@@ -888,7 +905,11 @@ function App() {
                 {[false, true].map((second) => (
                   <article
                     key={String(second)}
-                    className={`flex min-w-0 flex-col overflow-hidden rounded-xl border ${monitorPalette}`}
+                    onPointerDown={second ? handleMonitor2PointerDown : undefined}
+                    onPointerUp={second ? handleMonitor2PointerUp : undefined}
+                    className={`flex min-w-0 flex-col overflow-hidden rounded-xl border ${
+                      second ? 'select-none' : ''
+                    } ${monitorPalette}`}
                   >
                     {alertWake && (
                       <p
@@ -908,7 +929,7 @@ function App() {
                           Monitor {second ? '02' : '01'}
                           <div className="mt-0.5 text-xs font-medium text-[#38BDF8]">
                             {second
-                              ? 'Secondary · Single-focus switcher (15:10)'
+                              ? 'Secondary · Single-focus switcher (15:10 · Swipe view L/R)'
                               : 'Primary · Dedicated chartplotter (15:10)'}
                           </div>
                         </div>
@@ -1133,7 +1154,9 @@ function App() {
                       >
                         <Icon name={second ? 'check' : 'anchor'} className="h-3.5 w-3.5" />
                         {second
-                          ? `${telemetryStatus} · ${docked ? 'Docked 3A/3B/3C' : 'Games/desktop locked'}`
+                          ? `${telemetryStatus} · Swipe L/R views · ${
+                              docked ? 'Docked 3A/3B/3C' : 'Games/desktop locked'
+                            }`
                           : `${telemetryStatus} · oeSENC pending`}
                       </span>
                       <button
@@ -1143,7 +1166,7 @@ function App() {
                           setNav('Displays');
                           notify(
                             `Monitor ${
-                              second ? '02 · simulated AIS / charts' : '01 · external OpenSeaMap'
+                              second ? '02 · simulated AIS / views' : '01 · external OpenSeaMap'
                             } selected. ${telemetryStatus}.`
                           );
                         }}
