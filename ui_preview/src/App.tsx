@@ -29,32 +29,35 @@ const rails = [{ name: 'Watchkeeper', node: 'Cubie A5E · Rail 1', watts: 10.2 }
 const button = 'min-h-11 cursor-pointer rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]';
 
 const seaMapUrl = 'https://map.openseamap.org/?googsrc=ai-uk&zoom=12&lat=50.74&lon=-1.38&layers=BFTFFFTFFTF0FFFFFFFF';
-function Chart({ night }: { night: boolean }) {
+function Chart({ night, telemetryStatus }: { night: boolean; telemetryStatus: string }) {
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
   return <div className="flex h-full flex-col tabular-nums">
     <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1">
-      <span className="text-sm font-semibold">OpenSeaMap · Solent</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-bold">OpenSeaMap · Solent</span>
+        <span className="rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide">{night ? 'NIGHT WATCH · DAYLIGHT TILE' : 'DAYLIGHT COHESION · #F8FAFC'}</span>
+      </div>
       <div className="flex flex-wrap gap-2">
         <button className={`${button} border px-3 text-sm font-medium`} onClick={() => { setAttempt(attempt + 1); setHidden(false); }}>Reload map</button>
         <a className={`${button} inline-flex items-center border px-3 text-sm font-medium underline`} href={seaMapUrl} target="_blank" rel="noopener noreferrer">Open full map ↗</a>
       </div>
     </div>
     <div className="relative min-h-0 flex-1">
-      {hidden ? <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center"><Icon name="screen" className="h-9 w-9"/><p className="text-sm">External daylight map hidden for night watch.</p><button className={`${button} border px-4 text-sm font-medium`} onClick={() => setHidden(false)}>Show original map</button></div> :
+      {hidden ? <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center"><Icon name="screen" className="h-9 w-9"/><p className="text-sm font-medium">External daylight map hidden for night watch.</p><button className={`${button} border px-4 text-sm font-bold`} onClick={() => setHidden(false)}>Show original map</button></div> :
         <iframe key={attempt} src={seaMapUrl} title="OpenSeaMap interactive nautical map — Solent, UK" className="h-full w-full border-0 bg-[#F8FAFC]" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
     </div>
-    {night && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-3 py-1"><p className="text-sm">External map retains its own daylight palette.</p><button aria-pressed={hidden} className={`${button} border px-3 text-sm font-medium`} onClick={() => setHidden(!hidden)}>{hidden ? 'Show map' : 'Hide bright map'}</button></div>}
-    <p className="shrink-0 border-t px-3 py-2 text-sm leading-5">Online OpenSeaMap / OpenStreetMap contributors · Not for navigation. No vessel position, tide or depth feed is connected. If embedding is blocked, use “Open full map”. Production: OpenCPN + licensed oeSENC.</p>
+    {night && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-3 py-1"><p className="text-sm font-medium">External map retains its own daylight palette.</p><button aria-pressed={hidden} className={`${button} border px-3 text-sm font-bold`} onClick={() => setHidden(!hidden)}>{hidden ? 'Show map' : 'Hide bright map'}</button></div>}
+    <p className="shrink-0 border-t px-3 py-2 text-sm font-medium leading-5">Online OpenSeaMap / OpenStreetMap contributors · Not for navigation · {telemetryStatus}. Production: OpenCPN + licensed oeSENC.</p>
   </div>;
 }
 
 function CpaPlot({ night }: { night: boolean }) {
-  const sorted = [...targets].sort((a, b) => a.range - b.range);
+  const sorted = [...targets].sort((a, b) => a.cpa - b.cpa);
   const radius = 110;
   const scale = Math.ceil(Math.max(...targets.map(t => t.range)));
-  return <div className={`grid h-full grid-cols-[1fr_1fr] items-center gap-2 overflow-auto p-3 tabular-nums ${night ? 'bg-[#090A0D] text-[#F59E0B]' : 'bg-[#F8FAFC] text-[#0F172A]'}`}>
-    <svg viewBox="0 0 290 290" className="w-full" role="img" aria-label={`Simulated relative target plot, range ${scale} nautical miles; nearest CPA 0.6 nautical miles. Bearings are illustrative.`}>
+  return <div className={`grid h-full grid-cols-[1fr_1.1fr] items-center gap-2 overflow-auto p-3 tabular-nums ${night ? 'bg-[#090A0D] text-[#F59E0B]' : 'bg-[#F8FAFC] text-[#0F172A]'}`}>
+    <svg viewBox="0 0 290 290" className="w-full" role="img" aria-label={`Simulated relative target plot, range ${scale} nautical miles; nearest CPA 0.6 nautical miles. Targets with CPA under 1.0 nm are highlighted.`}>
       {[1, 2, 3].map(n => <g key={n}><circle cx="145" cy="145" r={radius * n / 3} fill="none" stroke={night ? '#F59E0B' : '#0F172A'} strokeOpacity={night ? '0.45' : '0.35'} strokeDasharray="3 4" /><text x="150" y={145 - radius * n / 3 + 14} fill={night ? '#F59E0B' : '#0F172A'} fontSize="12" fontWeight="600">{(scale * n / 3).toFixed(1)} nm</text></g>)}
       <path d="M145 25v240 M25 145h240" stroke={night ? '#F59E0B' : '#0F172A'} strokeOpacity={night ? '0.45' : '0.35'} />
       <text x="141" y="18" fontSize="12" fontWeight="700" fill={night ? '#F59E0B' : '#0F172A'}>N</text>
@@ -62,13 +65,37 @@ function CpaPlot({ night }: { night: boolean }) {
         const angle = (i * 95 + 35) * Math.PI / 180;
         const x = 145 + Math.sin(angle) * t.range / scale * radius;
         const y = 145 - Math.cos(angle) * t.range / scale * radius;
-        const isClose = t.cpa <= 1.0;
-        const accent = isClose ? (night ? '#EF4444' : '#B91C1C') : (night ? '#F59E0B' : '#0F172A');
-        return <g key={t.name}><path d={`M${x} ${y}L${145 + (x - 145) * t.cpa / t.range} ${145 + (y - 145) * t.cpa / t.range}`} stroke={accent} strokeDasharray="4 3" /><path d={`M${x} ${y-7}l6 12h-12Z`} fill={accent} /><text x={x + 8} y={y + 4} fontSize="12" fontWeight="700" fill={accent}>{i+1}</text></g>;
+        const cpaX = 145 + (x - 145) * t.cpa / t.range;
+        const cpaY = 145 + (y - 145) * t.cpa / t.range;
+        const tightCpa = t.cpa < 1.0;
+        const accent = tightCpa ? '#EF4444' : (night ? '#F59E0B' : '#0F172A');
+        return <g key={t.name}>
+          <path d={`M${x} ${y}L${cpaX} ${cpaY}`} stroke={accent} strokeWidth={tightCpa ? '2.5' : '1.4'} strokeDasharray={tightCpa ? undefined : '4 3'} />
+          {tightCpa && <circle cx={cpaX} cy={cpaY} r="4" fill="none" stroke="#EF4444" strokeWidth="1.8" />}
+          <path d={`M${x} ${y - (tightCpa ? 8 : 6)}l${tightCpa ? 7 : 6} ${tightCpa ? 14 : 11}h-${tightCpa ? 14 : 12}Z`} fill={accent} />
+          <text x={x + 8} y={y + 4} fontSize="12" fontWeight={tightCpa ? '800' : '600'} fill={accent}>{i+1}{tightCpa ? '!' : ''}</text>
+        </g>;
       })}
-      <path d="M145 136l6 17-6-4-6 4Z" fill={night ? '#F59E0B' : '#0F172A'}/><text x="88" y="282" fontSize="12" fontWeight="600" fill={night ? '#F59E0B' : '#0F172A'}>Relative target plot</text>
+      <path d="M145 136l6 17-6-4-6 4Z" fill={night ? '#F59E0B' : '#0F172A'}/><text x="74" y="282" fontSize="12" fontWeight="700" fill={night ? '#F59E0B' : '#0F172A'}>Relative target plot (! = CPA &lt; 1 nm)</text>
     </svg>
-    <div className="min-w-0"><h3 className="mb-2 text-sm font-bold">Closest vessels</h3>{sorted.map(t => <div key={t.name} className={`border-b py-2 ${night ? 'border-[#F59E0B]/40' : 'border-[#0F172A]/25'}`}><div className="truncate text-xs font-bold">{targets.indexOf(t)+1} · {t.name}</div><div className="mt-1 text-xs font-medium">{t.range.toFixed(1)} nm · CPA {t.cpa.toFixed(1)} nm</div></div>)}<p className="mt-2 text-xs font-medium">AIS-catcher -x · Simulated</p></div>
+    <div className="min-w-0">
+      <div className="mb-2 flex items-center justify-between gap-1">
+        <h3 className="text-sm font-bold">Closest vessels</h3>
+        <span className="rounded border border-[#EF4444] px-1.5 py-0.5 text-[10px] font-bold text-[#EF4444]">CPA &lt; 1.0 NM FLAGGED</span>
+      </div>
+      {sorted.map(t => {
+        const tightCpa = t.cpa < 1.0;
+        const idx = targets.indexOf(t) + 1;
+        return <div key={t.name} className={`border-b py-2 ${tightCpa ? 'border-[#EF4444]' : night ? 'border-[#F59E0B]/40' : 'border-[#0F172A]/25'}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`truncate text-xs ${tightCpa ? 'font-extrabold' : 'font-semibold'}`}>{idx} · {t.name}</span>
+            {tightCpa && <span className="shrink-0 rounded bg-[#EF4444] px-1.5 py-0.5 text-[10px] font-bold text-[#090A0D]">CPA &lt; 1.0</span>}
+          </div>
+          <div className={`mt-1 text-xs ${tightCpa ? 'font-bold text-[#EF4444]' : 'font-medium'}`}>{t.range.toFixed(1)} nm · CPA {t.cpa.toFixed(1)} nm · {t.speed.toFixed(1)} kn</div>
+        </div>;
+      })}
+      <p className="mt-2 text-xs font-medium">AIS-catcher -x · Simulated UDP feed</p>
+    </div>
   </div>;
 }
 
@@ -77,8 +104,10 @@ function App() {
   const [secondary, setSecondary] = useState('AIS traffic');
   const [docked, setDocked] = useState(false);
   const [theme, setTheme] = useState<'Day' | 'Night Dim' | 'Alert Wake'>('Day');
+  const [staleFeed, setStaleFeed] = useState(false);
   const night = theme === 'Night Dim';
   const alertWake = theme === 'Alert Wake';
+  const telemetryStatus = staleFeed ? 'STALE WATCHDOG · NO LIVE FEED' : 'UDP NMEA · SIMULATED / NO LIVE FEED';
   const cycleTheme = () => {
     if (theme === 'Night Dim') setPlaying(false);
     setTheme(theme === 'Day' ? 'Night Dim' : theme === 'Night Dim' ? 'Alert Wake' : 'Day');
@@ -141,11 +170,11 @@ function App() {
               <div className="flex items-center justify-between p-4"><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg border"><Icon name="screen" className="h-4 w-4" /></span><div className="text-sm font-bold">Monitor {second ? '02' : '01'}<div className="mt-0.5 text-xs font-medium">{second ? 'Secondary · Single-focus switcher' : 'Primary · Dedicated chartplotter'}</div></div></div><span className="rounded-full border px-2.5 py-1 text-xs font-bold">● Online</span></div>
               <div className="flex h-12 items-center gap-2 overflow-x-auto border-y px-4">{second ? <div role="tablist" aria-label="Secondary display view" className="flex h-full gap-4">{tabs.map(t => <button role="tab" aria-selected={secondary === t} className={`${button} shrink-0 rounded-none border-b-2 text-xs ${secondary === t ? 'border-b-[3px] font-bold' : 'border-transparent font-medium'}`} key={t} onClick={() => setSecondary(t)}>{t}</button>)}</div> : <><span className="h-2 w-2 rounded-full bg-[#EF4444]"/><span className="text-xs font-bold">{docked ? 'Docked · clean boot required' : 'OpenSeaMap'}</span><span className="ml-auto rounded border px-2 py-1 text-xs font-semibold">Online map · Temporary source</span></>}</div>
               <div className="relative h-[490px] sm:h-[460px]">
-                {second && secondary === 'AIS traffic' ? <CpaPlot night={night} /> : !second && !docked ? <Chart night={night}/> :
-                  <div className={`flex h-full flex-col items-center justify-center gap-4 overflow-auto p-5 ${night ? 'bg-[#090A0D] text-[#F59E0B]' : 'bg-[#F8FAFC] text-[#0F172A]'}`}><h3 className="text-xl font-bold">{!second ? 'Navigation safely set aside' : secondary}</h3>{!second ? <p className="max-w-xs text-center text-sm font-medium">Clean Docked Mode 3 preview. The independent watchkeeper remains on duty.</p> : secondary === '2A · Instruments' ? <><div className="grid w-full grid-cols-3 gap-4 text-center">{[['Depth','12.4 m'],['Wind','14.2 kn'],['Heading','264°'],['Battery','13.3 V'],['Charge','84%'],['RO tank','78%']].map(([k,v]) => <div key={k}><div className="text-sm font-semibold">{k}</div><div className="mt-1 text-lg font-bold">{v}</div></div>)}</div><p className="text-center text-sm font-semibold">Steering · WINDVANE 0 W<br/>Pypilot standby · Solar 126 W · Compressor hold OFF</p></> : secondary === '2B · Weather / MSI' ? <p className="max-w-sm text-center text-sm font-semibold leading-7">Solent · SW 3–4 · Sea slight<br/>Visibility good · NAVTEX 518 / 490 kHz<br/>HF Weatherfax / RTTY · HMCG MSI<br/>Starlink OFF · On demand only<br/>Simulated forecast · not for navigation.</p> : secondary.includes('Media') ? <><p className="text-sm font-semibold">Single-app · flac_ax · DAC exclusive</p><button disabled={alertWake} className={`${button} border px-6 text-sm font-bold disabled:cursor-not-allowed`} onClick={() => setPlaying(!playing)}>{alertWake ? 'Priority alert · Playback suspended' : playing ? 'Pause playback preview' : 'Play audio preview'}</button></> : <><p className="text-center text-sm font-semibold">{secondary.includes('Games') ? 'Piccolo-2go · FBNeo · BlastEm · Cannonball' : 'Light desktop · Notes · Files · Documents'}</p><button className={`${button} border px-5 text-sm font-bold`} onClick={() => notify('Launcher preview only. Native applications require the Zero hardware runtime.')}>Open launcher preview</button></>}</div>}
+                {second && secondary === 'AIS traffic' ? <CpaPlot night={night} /> : !second && !docked ? <Chart night={night} telemetryStatus={telemetryStatus} /> :
+                  <div className={`flex h-full flex-col items-center justify-center gap-4 overflow-auto p-5 ${night ? 'bg-[#090A0D] text-[#F59E0B]' : 'bg-[#F8FAFC] text-[#0F172A]'}`}><h3 className="text-xl font-bold">{!second ? 'Navigation safely set aside' : secondary}</h3>{!second ? <p className="max-w-xs text-center text-sm font-medium">Clean Docked Mode 3 preview. The independent watchkeeper remains on duty.</p> : secondary === '2A · Instruments' ? <><div className="grid w-full grid-cols-3 gap-4 text-center">{[['Depth','12.4 m'],['Wind','14.2 kn'],['Heading','264°'],['Battery','13.3 V'],['Charge','84%'],['RO tank','78%']].map(([k,v]) => <div key={k}><div className="text-sm font-semibold">{k}</div><div className="mt-1 text-lg font-bold">{v}</div></div>)}</div><p className="text-center text-sm font-semibold">Steering · WINDVANE 0 W<br/>Pypilot standby · Solar 126 W · Compressor hold OFF<br/><span className="text-xs font-bold">{telemetryStatus}</span></p></> : secondary === '2B · Weather / MSI' ? <p className="max-w-sm text-center text-sm font-semibold leading-7">Solent · SW 3–4 · Sea slight<br/>Visibility good · NAVTEX 518 / 490 kHz<br/>HF Weatherfax / RTTY · HMCG MSI<br/>Starlink OFF · On demand only<br/>Simulated forecast · {telemetryStatus}.</p> : secondary.includes('Media') ? <><p className="text-sm font-semibold">Single-app · flac_ax · DAC exclusive</p><button disabled={alertWake} className={`${button} border px-6 text-sm font-bold disabled:cursor-not-allowed`} onClick={() => setPlaying(!playing)}>{alertWake ? 'Priority alert · Playback suspended' : playing ? 'Pause playback preview' : 'Play audio preview'}</button></> : <><p className="text-center text-sm font-semibold">{secondary.includes('Games') ? 'Piccolo-2go · FBNeo · BlastEm · Cannonball' : 'Light desktop · Notes · Files · Documents'}</p><button className={`${button} border px-5 text-sm font-bold`} onClick={() => notify('Launcher preview only. Native applications require the Zero hardware runtime.')}>Open launcher preview</button></>}</div>}
               </div>
-              <div className="grid grid-cols-3 divide-x border-t py-3">{(second ? [['TARGETS',String(targets.length),'demo'],['NEAREST CPA',Math.min(...targets.map(t => t.cpa)).toFixed(1),'nm · demo'],['SOURCE','UDP','simulated']] : [['SOG','—','no feed'],['COG','—','no feed'],['NEXT WAYPOINT','—','not set']]).map(([k,v,u]) => <div key={k} className="px-4"><div className="text-xs font-bold tracking-wide">{k}</div><div className="mt-1 text-xl font-bold">{v} <span className="text-xs font-semibold">{u}</span></div></div>)}</div>
-              <div className="flex items-center justify-between border-t px-4 py-2 text-xs font-semibold"><span className="flex items-center gap-2"><Icon name={second ? 'check' : 'anchor'} className="h-3.5 w-3.5"/>{second ? 'Games & desktop ' + (docked ? 'available in docked preview' : 'locked in transit') : 'OpenSeaMap online · oeSENC integration pending'}</span><button aria-label={`Focus monitor ${second ? '2' : '1'}`} className={`${button} px-2`} onClick={() => { setNav('Displays'); notify(`Monitor ${second ? '02 · simulated AIS' : '01 · external OpenSeaMap'} selected. No live vessel telemetry connected.`); }}><Icon name="expand" className="h-4 w-4" /></button></div>
+              <div className="grid grid-cols-3 divide-x border-t py-3">{(second ? [['TARGETS',String(targets.length),'demo'],['NEAREST CPA',Math.min(...targets.map(t => t.cpa)).toFixed(1),'nm · <1.0 alert'],['SOURCE','UDP',staleFeed ? 'stale' : 'simulated']] : [['SOG','—',staleFeed ? 'stale feed' : 'no feed'],['COG','—',staleFeed ? 'stale feed' : 'no feed'],['NEXT WAYPOINT','—','not set']]).map(([k,v,u]) => <div key={k} className="px-4"><div className="text-xs font-bold tracking-wide">{k}</div><div className="mt-1 text-xl font-bold">{v} <span className={`text-xs font-semibold ${v === '—' || staleFeed ? 'text-[#EF4444]' : ''}`}>{u}</span></div></div>)}</div>
+              <div className="flex items-center justify-between gap-2 border-t px-4 py-2 text-xs font-semibold"><span className="flex items-center gap-2"><Icon name={second ? 'check' : 'anchor'} className="h-3.5 w-3.5"/>{second ? `${telemetryStatus} · ${docked ? 'Docked 3A/3B/3C' : 'Games/desktop locked'}` : `${telemetryStatus} · oeSENC pending`}</span><button aria-label={`Focus monitor ${second ? '2' : '1'}`} className={`${button} px-2`} onClick={() => { setNav('Displays'); notify(`Monitor ${second ? '02 · simulated AIS' : '01 · external OpenSeaMap'} selected. ${telemetryStatus}.`); }}><Icon name="expand" className="h-4 w-4" /></button></div>
             </article>)}
           </section>
         </>}
@@ -183,6 +212,7 @@ function App() {
           <input id="brightness" aria-label="Preview brightness" className={`min-h-11 w-full focus-visible:outline-2 focus-visible:outline-offset-4 ${night ? 'accent-[#F59E0B]' : 'accent-[#0F172A]'}`} type="range" min="20" max="100" value={brightness} onChange={e => setBrightness(Number(e.target.value))}/>
           <button aria-pressed={alertWake} className={`${button} flex w-full items-center justify-center gap-3 border-2 px-4 py-4 text-sm font-bold ${alertWake ? 'border-[#EF4444] bg-[#EF4444] text-[#090A0D]' : night ? 'border-[#F59E0B] bg-[#090A0D] text-[#F59E0B]' : 'border-[#0F172A] bg-[#0F172A] text-[#F8FAFC]'}`} onClick={() => { setPlaying(false); setTheme('Alert Wake'); notify('Alert Wake simulated across both monitors. Full-contrast priority framing enabled; media suspended.'); }}><Icon name="bell"/>Simulate Alert Wake (~16–18 W)</button>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Display palette">{(['Day','Night Dim','Alert Wake'] as const).map(t => <button key={t} aria-pressed={theme === t} className={`${button} border px-4 text-sm font-bold ${theme === t ? (night ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]' : 'border-[#0F172A] bg-[#0F172A] text-[#F8FAFC]') : ''}`} onClick={() => { setTheme(t); if(t === 'Alert Wake') setPlaying(false); }}>{t}</button>)}</div>
+          <button aria-pressed={staleFeed} className={`${button} border px-4 text-sm font-bold ${staleFeed ? 'border-[#EF4444] bg-[#EF4444] text-[#090A0D]' : ''}`} onClick={() => { const next = !staleFeed; setStaleFeed(next); notify(next ? 'Simulated UDP NMEA watchdog stale state enabled (no live feed).' : 'Simulated UDP NMEA feed state restored to normal preview.'); }}>{staleFeed ? 'Restore simulated UDP feed status' : 'Simulate stale UDP watchdog'}</button>
           <p className="text-sm font-medium leading-6">Night Dim targets ~6–8 W; Alert Wake targets ~16–18 W. These are illustrative display-state budgets, not measured consumption. Brightness is preview-only; no hardware commands are sent.</p>
           <p className="text-sm font-medium leading-6">E-paper stays independent: fixed black-and-white output with binary pixel thresholding. Hardware brightness, audio preemption and sensor feeds require native integration.</p>
         </section>}
