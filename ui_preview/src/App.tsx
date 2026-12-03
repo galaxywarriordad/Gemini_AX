@@ -24,9 +24,19 @@ import {
   type TelemetryState,
 } from '@/types/marineUi';
 
-function App() {
-  const [nav, setNav] = useState('Overview');
-  const [secondary, setSecondary] = useState('AIS traffic');
+const NAV_ITEMS = [
+  ['Overview', 'grid'],
+  ['Displays', 'screen'],
+  ['E-paper', 'paper'],
+  ['Power & system', 'power'],
+  ['Settings', 'settings'],
+] as const satisfies ReadonlyArray<readonly [string, IconName]>;
+
+const THEMES = ['Day', 'Night Dim', 'Alert Wake'] as const;
+
+export function App() {
+  const [nav, setNav] = useState<string>('Overview');
+  const [secondary, setSecondary] = useState<string>('AIS traffic');
   const [chartIndex, setChartIndex] = useState(0);
   const [monitor2DragStartX, setMonitor2DragStartX] = useState<number | null>(null);
   const [docked, setDocked] = useState(false);
@@ -34,7 +44,9 @@ function App() {
   const [staleFeed, setStaleFeed] = useState(false);
   const [liveTick, setLiveTick] = useState(true);
   const [activeScenario, setActiveScenario] = useState<string>('Normal Passage');
-  const [telemetry, setTelemetry] = useState<TelemetryState>(scenarioPresets['Normal Passage']);
+  const [telemetry, setTelemetry] = useState<TelemetryState>(
+    scenarioPresets['Normal Passage']
+  );
   const [alert, setAlert] = useState('Normal');
   const [brightness, setBrightness] = useState(75);
   const [notice, setNotice] = useState('');
@@ -60,17 +72,35 @@ function App() {
   useEffect(() => {
     if (!liveTick || staleFeed) return;
     const timer = window.setInterval(() => {
+      const nowUtc = `${new Date().toISOString().slice(11, 19)} UTC`;
       setTelemetry((prev) => {
         const nextWindAngle = Math.max(
           -140,
           Math.min(140, prev.windAngleDeg + (Math.random() - 0.5) * 6)
         );
-        const nextWindKn = Math.max(2, +(prev.windKn + (Math.random() - 0.5) * 0.6).toFixed(1));
-        const nextStw = Math.max(0.5, +(prev.stwKn + (Math.random() - 0.5) * 0.25).toFixed(1));
-        const nextSog = Math.max(0.5, +(prev.sogKn + (Math.random() - 0.5) * 0.3).toFixed(1));
+        const nextWindKn = Math.max(
+          2,
+          +(prev.windKn + (Math.random() - 0.5) * 0.6).toFixed(1)
+        );
+        const nextStw = Math.max(
+          0.5,
+          +(prev.stwKn + (Math.random() - 0.5) * 0.25).toFixed(1)
+        );
+        const nextSog = Math.max(
+          0.5,
+          +(prev.sogKn + (Math.random() - 0.5) * 0.3).toFixed(1)
+        );
         const nextHdg = (((prev.hdgDeg + (Math.random() - 0.5) * 4) % 360) + 360) % 360;
         const nextCog = (((prev.cogDeg + (Math.random() - 0.5) * 5) % 360) + 360) % 360;
-        const nextDepth = Math.max(1.2, +(prev.depthM + (Math.random() - 0.5) * 0.2).toFixed(1));
+        const nextDepth = Math.max(
+          1.2,
+          +(prev.depthM + (Math.random() - 0.5) * 0.2).toFixed(1)
+        );
+        const nextFixAgeMs = Math.max(
+          250,
+          Math.round(prev.fixAgeMs + (Math.random() - 0.5) * 200)
+        );
+
         return {
           ...prev,
           depthM: nextDepth,
@@ -80,6 +110,39 @@ function App() {
           cogDeg: nextCog,
           windKn: nextWindKn,
           windAngleDeg: nextWindAngle,
+          fixAgeMs: nextFixAgeMs,
+          nav: {
+            ...prev.nav,
+            depthM: nextDepth,
+            stwKn: nextStw,
+            sogKn: nextSog,
+            hdgDeg: nextHdg,
+            cogDeg: nextCog,
+            fixAgeMs: nextFixAgeMs,
+            gnssHealth: {
+              ...prev.nav.gnssHealth,
+              ageMs: nextFixAgeMs,
+              lastUpdateUtc: nowUtc,
+              valid: nextFixAgeMs <= 5000 && prev.wgs84DatumOk,
+            },
+            navHealth: {
+              ...prev.nav.navHealth,
+              ageMs: 380,
+              lastUpdateUtc: nowUtc,
+              valid: true,
+            },
+          },
+          hydroWeather: {
+            ...prev.hydroWeather,
+            windKn: nextWindKn,
+            windAngleDeg: nextWindAngle,
+            hydroHealth: {
+              ...prev.hydroWeather.hydroHealth,
+              ageMs: 450,
+              lastUpdateUtc: nowUtc,
+              valid: true,
+            },
+          },
         };
       });
     }, 2000);
@@ -102,15 +165,19 @@ function App() {
     }
   };
 
-  const night = theme === 'Night Dim';
   const alertWake = theme === 'Alert Wake';
+  const gnssValid = !staleFeed && telemetry.nav.gnssHealth.valid && telemetry.wgs84DatumOk;
+  const navValid = !staleFeed && telemetry.nav.navHealth.valid;
+  const aisValid = !staleFeed && telemetry.trafficPower.aisHealth.valid;
+  const msiValid = telemetry.hydroWeather.msiHealth.valid;
+
   const telemetryStatus = staleFeed
     ? 'STALE WATCHDOG · NO LIVE FEED'
     : liveTick
     ? `UDP NMEA · SIM TICK · ${activeScenario.toUpperCase()}`
     : `UDP NMEA · PAUSED · ${activeScenario.toUpperCase()}`;
 
-  const total = rails.reduce((n, r) => n + r.watts, 0);
+  const totalWatts = rails.reduce((sum, r) => sum + r.watts, 0);
   const nearestCpa = Math.min(...targets.map((t) => t.cpa));
   const tabs = docked
     ? ['3A · Games', '3B · Now playing', '3C · Desktop']
@@ -146,7 +213,8 @@ function App() {
   const notify = (message: string) => setNotice(message);
 
   const cycleTheme = () => {
-    const next = theme === 'Day' ? 'Night Dim' : theme === 'Night Dim' ? 'Alert Wake' : 'Day';
+    const next =
+      theme === 'Day' ? 'Night Dim' : theme === 'Night Dim' ? 'Alert Wake' : 'Day';
     if (next === 'Alert Wake') setPlaying(false);
     setTheme(next);
   };
@@ -164,11 +232,9 @@ function App() {
 
   const focused = nav === 'Displays';
   const cardSurface = 'border-[#F59E0B]/50 bg-[#090A0D] text-[#F59E0B]';
-
   const monitorPalette = `tabular-nums border-[#F59E0B] bg-[#090A0D] text-[#F59E0B] ${
     alertWake ? 'ring-4 ring-[#EF4444]' : ''
   }`;
-
   const safetyDepthNum = navProfile.draftM + navProfile.bufferM;
   const keelClearanceM = (telemetry.depthM - safetyDepthNum).toFixed(1);
 
@@ -209,27 +275,31 @@ function App() {
         </div>
 
         <nav className="space-y-2 px-3">
-          {(['Overview', 'Displays', 'E-paper', 'Power & system', 'Settings'] as const).map(
-            (item, i) => (
-              <button
-                key={item}
-                onClick={() => setNav(item)}
-                aria-current={nav === item ? 'page' : undefined}
-                className={`${button} flex w-full items-center gap-3 px-4 text-left text-sm font-medium ${
+          {NAV_ITEMS.map(([item, iconName]) => (
+            <button
+              key={item}
+              onClick={() => setNav(item)}
+              aria-current={nav === item ? 'page' : undefined}
+              className={`${button} flex w-full items-center gap-3 px-4 text-left text-sm font-medium ${
+                nav === item
+                  ? 'border border-[#F59E0B]/60 bg-[#261B0A] text-[#F8FAFC]'
+                  : 'text-[#F59E0B] hover:bg-[#16120B]'
+              }`}
+            >
+              <Icon
+                name={iconName}
+                className={
                   nav === item
-                    ? 'border border-[#F59E0B]/60 bg-[#261B0A] text-[#F8FAFC]'
-                    : 'text-[#F59E0B] hover:bg-[#16120B]'
-                }`}
-              >
-                <Icon
-                  name={(['grid', 'screen', 'paper', 'power', 'settings'] as IconName[])[i]}
-                  className={nav === item ? 'h-5 w-5 text-[#22C55E]' : 'h-5 w-5 text-[#F59E0B]'}
-                />
-                {item}
-                {nav === item && <span className="ml-auto h-2 w-2 rounded-full bg-[#22C55E]" />}
-              </button>
-            )
-          )}
+                    ? 'h-5 w-5 text-[#22C55E]'
+                    : 'h-5 w-5 text-[#F59E0B]'
+                }
+              />
+              {item}
+              {nav === item && (
+                <span className="ml-auto h-2 w-2 rounded-full bg-[#22C55E]" />
+              )}
+            </button>
+          ))}
         </nav>
 
         <div className="mx-5 mt-auto mb-5 rounded-xl border border-[#22C55E]/40 bg-[#09150E] p-4">
@@ -251,7 +321,9 @@ function App() {
           <Icon name="anchor" className="h-5 w-5 text-[#38BDF8]" />
           <div className="text-sm font-semibold text-[#F8FAFC]">
             S/Y Solstice
-            <div className="mt-1 text-xs font-normal text-[#F59E0B]">Bavaria 38 Cruiser</div>
+            <div className="mt-1 text-xs font-normal text-[#F59E0B]">
+              Bavaria 38 Cruiser
+            </div>
           </div>
         </div>
       </aside>
@@ -269,7 +341,9 @@ function App() {
               <span className="h-2 w-2 rounded-full bg-[#EF4444]" />
               DEMO SYSTEM
             </span>
-            <span className="font-mono text-sm font-semibold text-[#38BDF8]">14:32 UTC</span>
+            <span className="font-mono text-sm font-semibold text-[#38BDF8]">
+              14:32 UTC
+            </span>
             <button
               aria-label={`Display theme: ${theme}. Cycle display palette`}
               className={`${button} flex items-center gap-2 border px-3 text-sm font-semibold ${
@@ -300,7 +374,7 @@ function App() {
         </header>
 
         <main className="mx-auto max-w-[1600px] p-5 md:p-8">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#0D0E12] px-4 py-2.5 text-xs">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#F59E0B]/40 bg-[#0D0E12] px-4 py-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold tracking-wider text-[#F8FAFC]">SCENARIO:</span>
               {Object.keys(scenarioPresets).map((name) => (
@@ -331,15 +405,63 @@ function App() {
                 {liveTick && !staleFeed ? 'Tick: ON' : 'Tick: OFF'}
               </button>
             </div>
-            <span
-              className={`rounded border px-2 py-0.5 font-mono text-[11px] font-bold ${
-                staleFeed
-                  ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-                  : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
-              }`}
-            >
-              {telemetryStatus}
-            </span>
+
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-bold tabular-nums">
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  gnssValid
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                }`}
+              >
+                GNSS {gnssValid ? `OK (${telemetry.fixAgeMs}ms/<=5s)` : 'STALE'}
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  navValid
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                }`}
+              >
+                NAV/WND {navValid ? `OK (${telemetry.nav.navHealth.ageMs}ms/<=2s)` : 'STALE'}
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  aisValid
+                    ? 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
+                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                }`}
+              >
+                AIS {aisValid ? 'OK (<=600s)' : 'STALE'}
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  msiValid
+                    ? 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
+                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                }`}
+              >
+                MSI {msiValid ? 'OK (<=4h)' : 'STALE'}
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  telemetry.wgs84DatumOk
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                }`}
+              >
+                WGS84 {telemetry.wgs84DatumOk ? 'OK' : 'FAIL'}
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  telemetry.tideStatus === 'Verified'
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#F59E0B]/60 bg-[#261B0A] text-[#F59E0B]'
+                }`}
+              >
+                TIDE: {telemetry.tideStatus}
+              </span>
+            </div>
           </div>
 
           <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
@@ -384,7 +506,7 @@ function App() {
           </div>
 
           <nav className="mb-5 flex gap-2 overflow-x-auto lg:hidden">
-            {['Overview', 'Displays', 'E-paper', 'Power & system', 'Settings'].map((v) => (
+            {NAV_ITEMS.map(([v]) => (
               <button
                 className={`${button} shrink-0 border px-3 text-sm font-semibold ${
                   nav === v
@@ -451,7 +573,7 @@ function App() {
                     <Icon name="power" className="h-4 w-4 text-[#22C55E]" />
                   </div>
                   <div className="mt-3 text-2xl font-bold tracking-tight text-[#F8FAFC]">
-                    {total.toFixed(1)} W
+                    {totalWatts.toFixed(1)} W
                   </div>
                   <div className="mt-1 text-xs font-medium text-[#22C55E]">
                     3 isolated buck rails · nominal
@@ -489,7 +611,11 @@ function App() {
                   </span>
                 </h2>
                 <span className="flex items-center gap-2 text-xs font-semibold text-[#38BDF8]">
-                  <img src="./favicon.png" alt="AX" className="h-4 w-4 rounded object-contain" />
+                  <img
+                    src="./favicon.png"
+                    alt="AX"
+                    className="h-4 w-4 rounded object-contain"
+                  />
                   1920 × 1280 · 15:10 · Dry cabin only
                 </span>
               </div>
@@ -535,9 +661,14 @@ function App() {
                           </span>
                         </div>
                       </div>
-                      <span className="shrink-0 rounded-full border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
-                        ● Online
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#38BDF8]">
+                          Backup Aid · Listen-Only
+                        </span>
+                        <span className="rounded-full border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
+                          ● Online
+                        </span>
+                      </div>
                     </div>
 
                     {second && (
@@ -568,12 +699,12 @@ function App() {
 
                     <div className="h-[410px] w-full overflow-hidden sm:h-[450px]">
                       {second && secondary === 'AIS traffic' ? (
-                        <CpaPlot staleFeed={staleFeed} />
+                        <CpaPlot staleFeed={!aisValid} />
                       ) : second && secondary === 'Charts (Swipe)' && !docked ? (
                         <SwipeChartDeck
                           chartIndex={chartIndex}
                           onChangeChart={setChartIndex}
-                          staleFeed={staleFeed}
+                          staleFeed={!navValid}
                           telemetryStatus={telemetryStatus}
                           navProfile={navProfile}
                           telemetry={telemetry}
@@ -583,19 +714,20 @@ function App() {
                           navProfile={navProfile}
                           setNavProfile={setNavProfile}
                           safetyDepthNum={safetyDepthNum}
+                          telemetry={telemetry}
                         />
                       ) : second && secondary === 'Vessel & Subsystems' && !docked ? (
                         <VesselSubsystemsPanel
                           telemetry={telemetry}
                           staleFeed={staleFeed}
-                          wgs84DatumOk={navProfile.anchoringA}
+                          wgs84DatumOk={telemetry.wgs84DatumOk}
                           onNotify={notify}
                         />
                       ) : !second && !docked ? (
                         <Chart
-                          night={night}
+                          night={theme === 'Night Dim'}
                           telemetryStatus={telemetryStatus}
-                          staleFeed={staleFeed}
+                          staleFeed={!gnssValid || !navValid}
                           navProfile={navProfile}
                           telemetry={telemetry}
                         />
@@ -607,15 +739,16 @@ function App() {
                                 Navigation safely set aside
                               </h3>
                               <p className="max-w-xs text-sm font-medium text-[#F59E0B]">
-                                Clean Docked Mode 3 preview. The independent watchkeeper remains on
-                                duty.
+                                Clean Docked Mode 3 preview. The independent watchkeeper
+                                remains on duty.
                               </p>
                             </div>
                           ) : secondary === '2A · Instruments' ? (
                             <>
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1">
                                 <span className="text-[11px] font-bold text-[#F8FAFC]">
-                                  2A · SAILSTEER &amp; PASSAGE GAUGES
+                                  2A · SAILSTEER &amp; PASSAGE GAUGES · Backup Aid ·
+                                  Listen-Only
                                 </span>
                                 <span
                                   className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
@@ -638,16 +771,21 @@ function App() {
                                     depthM={telemetry.depthM}
                                     safetyDepthM={safetyDepthNum}
                                   />
-                                  <SpeedGaugeCard stwKn={telemetry.stwKn} sogKn={telemetry.sogKn} />
+                                  <SpeedGaugeCard
+                                    stwKn={telemetry.stwKn}
+                                    sogKn={telemetry.sogKn}
+                                  />
                                 </div>
                               </div>
 
                               <div
                                 className={`truncate border-t border-[#F59E0B]/30 pt-0.5 text-center font-mono text-[10px] font-bold tabular-nums ${
-                                  staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
+                                  !navValid ? 'text-[#EF4444]' : 'text-[#38BDF8]'
                                 }`}
                               >
-                                {telemetryStatus}
+                                {telemetryStatus} · Roll {telemetry.rollDeg.toFixed(1)}° ·
+                                Pitch {telemetry.pitchDeg.toFixed(1)}° · Tide{' '}
+                                {telemetry.tideStatus}
                               </div>
                             </>
                           ) : secondary === '2B · Weather / MSI' ? (
@@ -659,10 +797,16 @@ function App() {
                                   baroHpa: nextHpa,
                                   baroHistory3h: nextHistory3h,
                                   baroTrend: nextTrend,
+                                  hydroWeather: {
+                                    ...prev.hydroWeather,
+                                    baroHpa: nextHpa,
+                                    baroHistory3h: nextHistory3h,
+                                    baroTrend: nextTrend,
+                                  },
                                 }))
                               }
                               alert={alert}
-                              staleFeed={staleFeed}
+                              staleFeed={!msiValid}
                               telemetryStatus={telemetryStatus}
                               onNotify={notify}
                             />
@@ -708,9 +852,9 @@ function App() {
                             ],
                             [
                               'FEED STATE',
-                              staleFeed ? 'STALE' : 'UDP',
-                              staleFeed ? 'no feed' : 'simulated',
-                              staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]',
+                              !aisValid ? 'STALE' : 'UDP',
+                              !aisValid ? 'no feed' : 'simulated',
+                              !aisValid ? 'text-[#EF4444]' : 'text-[#38BDF8]',
                             ],
                           ].map(([k, v, u, uTone]) => (
                             <div key={k} className="px-2.5">
@@ -718,7 +862,10 @@ function App() {
                                 {k}
                               </div>
                               <div className="text-[11px] font-bold text-[#F8FAFC]">
-                                {v} <span className={`text-[8px] font-bold ${uTone}`}>{u}</span>
+                                {v}{' '}
+                                <span className={`text-[8px] font-bold ${uTone}`}>
+                                  {u}
+                                </span>
                               </div>
                             </div>
                           ))}
@@ -727,11 +874,11 @@ function App() {
                         <div className="flex h-5 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 px-2.5 text-[8px] font-semibold">
                           <span
                             className={`flex items-center gap-1 truncate ${
-                              staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
+                              !aisValid ? 'text-[#EF4444]' : 'text-[#22C55E]'
                             }`}
                           >
                             <Icon name="check" className="h-2.5 w-2.5" />
-                            {`${telemetryStatus} · Swipe L/R views · ${
+                            {`${telemetryStatus} · Backup Aid · Listen-Only · ${
                               docked ? 'Docked 3A/3B/3C' : 'Games/desktop locked'
                             }`}
                           </span>
@@ -752,18 +899,27 @@ function App() {
                     ) : (
                       <div className="flex h-6 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/40 px-2.5 font-mono text-[9px] font-semibold tabular-nums">
                         <div className="flex min-w-0 items-center gap-3 truncate">
-                          <span className={staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
-                            SOG <strong>{staleFeed ? '—' : telemetry.sogKn.toFixed(1)}</strong> kn
+                          <span className={!gnssValid ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
+                            SOG{' '}
+                            <strong>
+                              {!gnssValid ? '—' : telemetry.sogKn.toFixed(1)}
+                            </strong>{' '}
+                            kn
                           </span>
-                          <span className={staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
-                            COG <strong>{staleFeed ? '—' : `${Math.round(telemetry.cogDeg)}°`}</strong>
+                          <span className={!gnssValid ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
+                            COG{' '}
+                            <strong>
+                              {!gnssValid ? '—' : `${Math.round(telemetry.cogDeg)}°`}
+                            </strong>
                           </span>
                           <span className="text-[#38BDF8]">
-                            WP <strong>{staleFeed ? '—' : telemetry.wpLabel}</strong> (
-                            {staleFeed ? '—' : `${telemetry.wpNm.toFixed(1)}nm`})
+                            WP <strong>{telemetry.wpLabel}</strong> (
+                            {telemetry.wpNm.toFixed(1)}nm · {telemetry.ttwMin}m · ETA{' '}
+                            {telemetry.etaUtc})
                           </span>
                           <span className="hidden truncate text-[#94A3B8] sm:inline">
-                            {telemetryStatus} · oeSENC pending
+                            1:{telemetry.chartScaleK.toLocaleString()} · Tide{' '}
+                            {telemetry.tideStatus} · Backup Aid · Listen-Only
                           </span>
                         </div>
                         <button
@@ -810,7 +966,8 @@ function App() {
                   <h2 className="mt-4 text-lg font-bold text-[#F8FAFC]">{r.name}</h2>
                   <p className="mt-1 text-sm font-medium text-[#38BDF8]">{r.node}</p>
                   <div className="my-5 text-4xl font-bold text-[#F8FAFC]">
-                    {r.watts} <span className="text-sm font-semibold text-[#22C55E]">W / 25 W</span>
+                    {r.watts}{' '}
+                    <span className="text-sm font-semibold text-[#22C55E]">W / 25 W</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full border border-[#F59E0B]/40 bg-[#090A0D]">
                     <div
@@ -825,13 +982,15 @@ function App() {
               ))}
 
               <article className={`rounded-xl border p-6 ${cardSurface}`}>
-                <h2 className="text-lg font-bold text-[#F8FAFC]">Starlink · On demand only</h2>
+                <h2 className="text-lg font-bold text-[#F8FAFC]">
+                  Starlink · On demand only
+                </h2>
                 <div className="my-5 text-4xl font-bold text-[#22C55E]">
                   0 <span className="text-sm font-semibold">W · OFF</span>
                 </div>
                 <p className="text-sm font-medium leading-6 text-[#F59E0B]">
-                  Switched 12.8 V → 57 V rail. This preview does not energize hardware. Watchkeeper
-                  operation is independent of connectivity.
+                  Switched 12.8 V → 57 V rail. This preview does not energize hardware.
+                  Watchkeeper operation is independent of connectivity.
                 </p>
                 <button
                   className={`${button} mt-5 border border-[#38BDF8] bg-[#0B1926] px-4 text-sm font-bold text-[#38BDF8]`}
@@ -882,7 +1041,7 @@ function App() {
                 Simulate Alert Wake (~16–18 W)
               </button>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Display palette">
-                {(['Day', 'Night Dim', 'Alert Wake'] as const).map((t) => (
+                {THEMES.map((t) => (
                   <button
                     key={t}
                     aria-pressed={theme === t}
@@ -917,11 +1076,13 @@ function App() {
                   );
                 }}
               >
-                {staleFeed ? 'Restore simulated UDP feed status' : 'Simulate stale UDP watchdog'}
+                {staleFeed
+                  ? 'Restore simulated UDP feed status'
+                  : 'Simulate stale UDP watchdog'}
               </button>
               <p className="text-sm font-medium leading-6 text-[#F59E0B]">
-                Night Dim targets ~6–8 W; Alert Wake targets ~16–18 W. These are illustrative
-                display-state budgets, not measured consumption.
+                Night Dim targets ~6–8 W; Alert Wake targets ~16–18 W. These are
+                illustrative display-state budgets, not measured consumption.
               </p>
             </section>
           )}
