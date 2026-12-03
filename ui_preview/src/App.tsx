@@ -70,10 +70,12 @@ interface TelemetryState {
 
 interface ForecastSlot {
   label: string;
+  emoji: string;
   windKn: number;
   gustKn: number;
   windDir: string;
   baroHpa: number;
+  rainMm: number;
   waveM: number;
   solarWm2: number;
   note: string;
@@ -81,69 +83,79 @@ interface ForecastSlot {
 
 interface SatFrame {
   step: string;
+  emoji: string;
   satSource: string;
   cloudBandY: number;
   frontOffsetX: number;
   irTemp: string;
+  rainMm: number;
   summary: string;
 }
 
 const satFrames: SatFrame[] = [
   {
     step: 'NOW',
+    emoji: '⛅',
     satSource: 'EUMETSAT MSG IR10.8',
     cloudBandY: 98,
     frontOffsetX: 0,
     irTemp: '-24°C',
-    summary: 'Broken cloud over Central Solent; frontal band approaching from SW.',
+    rainMm: 0.4,
+    summary: '⛅ Overcast/broken cloud over Central Solent; light rain approaching from SW.',
   },
   {
     step: '+3h',
+    emoji: '🌧️',
     satSource: 'EUMETSAT HRV / VIS',
     cloudBandY: 112,
     frontOffsetX: 26,
     irTemp: '-29°C',
-    summary: 'Rain & drizzle band crossing Wight and Portland; visibility dropping in showers.',
+    rainMm: 2.8,
+    summary: '🌧️ Raining across Wight and Portland; visibility dropping in showers.',
   },
   {
     step: '+6h',
+    emoji: '🌧️',
     satSource: 'EUMETSAT IR10.8 + SOLAR',
     cloudBandY: 128,
     frontOffsetX: 54,
     irTemp: '-33°C',
-    summary: 'Core cloud mass over English Channel; solar irradiance dipping during passage.',
+    rainMm: 4.2,
+    summary: '🌧️ Heavy rain & dense cloud over Channel; solar irradiance dipping.',
   },
   {
     step: '+12h',
+    emoji: '☁️',
     satSource: 'EUMETSAT POST-FRONTAL',
     cloudBandY: 82,
     frontOffsetX: 88,
     irTemp: '-14°C',
-    summary: 'Clearing behind trough with brighter NW breaks and easing swell.',
+    rainMm: 0.2,
+    summary: '☁️ Cloud lingering behind trough with easing rain and lighter swell.',
   },
 ];
 
 const initialForecastSlots: Record<'Open-Meteo' | 'Met Office' | 'EUMETSAT', ForecastSlot[]> = {
   'Open-Meteo': [
-    { label: '+3h', windKn: 14.2, gustKn: 19.0, windDir: 'SW 225°', baroHpa: 1016, waveM: 0.8, solarWm2: 240, note: 'Slight chop · Solent' },
-    { label: '+6h', windKn: 16.5, gustKn: 22.0, windDir: 'WSW 245°', baroHpa: 1014, waveM: 1.0, solarWm2: 185, note: 'Flood stream backing' },
-    { label: '+12h', windKn: 18.8, gustKn: 25.0, windDir: 'W 268°', baroHpa: 1011, waveM: 1.3, solarWm2: 90, note: 'Showers / gusts' },
-    { label: '+24h', windKn: 12.4, gustKn: 16.5, windDir: 'NW 310°', baroHpa: 1015, waveM: 0.9, solarWm2: 310, note: 'Easing behind trough' },
-    { label: '+48h', windKn: 9.5, gustKn: 13.0, windDir: 'NNE 025°', baroHpa: 1021, waveM: 0.6, solarWm2: 360, note: 'High ridge building' },
+    { label: '+3h', emoji: '⛅', windKn: 14.2, gustKn: 19.0, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.4, waveM: 0.8, solarWm2: 240, note: 'Overcast spells · slight chop' },
+    { label: '+6h', emoji: '🌧️', windKn: 16.5, gustKn: 22.0, windDir: 'WSW 245°', baroHpa: 1014, rainMm: 2.6, waveM: 1.0, solarWm2: 185, note: 'Raining · flood backing' },
+    { label: '+12h', emoji: '🌧️', windKn: 18.8, gustKn: 25.0, windDir: 'W 268°', baroHpa: 1011, rainMm: 4.5, waveM: 1.3, solarWm2: 90, note: 'Rain & gusts · Solent' },
+    { label: '+24h', emoji: '☁️', windKn: 12.4, gustKn: 16.5, windDir: 'NW 310°', baroHpa: 1015, rainMm: 0.6, waveM: 0.9, solarWm2: 310, note: 'Cloudy · easing rain' },
+    { label: '+48h', emoji: '⛅', windKn: 9.5, gustKn: 13.0, windDir: 'NNE 025°', baroHpa: 1021, rainMm: 0.0, waveM: 0.6, solarWm2: 360, note: 'Dry · light cloud' },
   ],
   'Met Office': [
-    { label: '+3h', windKn: 15.0, gustKn: 20.5, windDir: 'SW 220°', baroHpa: 1016, waveM: 0.9, solarWm2: 225, note: 'UKV 2km · SW 4–5' },
-    { label: '+6h', windKn: 17.5, gustKn: 24.0, windDir: 'WSW 240°', baroHpa: 1013, waveM: 1.1, solarWm2: 165, note: 'Coastal rain band' },
-    { label: '+12h', windKn: 19.5, gustKn: 26.5, windDir: 'W 270°', baroHpa: 1010, waveM: 1.4, solarWm2: 75, note: 'Moderate/rough outer' },
-    { label: '+24h', windKn: 13.0, gustKn: 17.0, windDir: 'NW 315°', baroHpa: 1016, waveM: 0.9, solarWm2: 295, note: 'Vis improving good' },
-    { label: '+48h', windKn: 10.0, gustKn: 13.5, windDir: 'NE 040°', baroHpa: 1022, waveM: 0.6, solarWm2: 345, note: 'Calm inshore spells' },
+    { label: '+3h', emoji: '⛅', windKn: 15.0, gustKn: 20.5, windDir: 'SW 220°', baroHpa: 1016, rainMm: 0.5, waveM: 0.9, solarWm2: 225, note: 'BPF UK · overcast/rain' },
+    { label: '+6h', emoji: '🌧️', windKn: 17.5, gustKn: 24.0, windDir: 'WSW 240°', baroHpa: 1013, rainMm: 3.1, waveM: 1.1, solarWm2: 165, note: 'Raining · coastal band' },
+    { label: '+12h', emoji: '🌧️', windKn: 19.5, gustKn: 26.5, windDir: 'W 270°', baroHpa: 1010, rainMm: 5.0, waveM: 1.4, solarWm2: 75, note: 'Steady rain · mod/rough' },
+    { label: '+24h', emoji: '☁️', windKn: 13.0, gustKn: 17.0, windDir: 'NW 315°', baroHpa: 1016, rainMm: 0.8, waveM: 0.9, solarWm2: 295, note: 'Cloudy · vis improving' },
+    { label: '+48h', emoji: '⛅', windKn: 10.0, gustKn: 13.5, windDir: 'NE 040°', baroHpa: 1022, rainMm: 0.0, waveM: 0.6, solarWm2: 345, note: 'Dry · calm spells' },
   ],
   EUMETSAT: [
-    { label: '+3h', windKn: 14.5, gustKn: 19.5, windDir: 'SW 225°', baroHpa: 1016, waveM: 0.8, solarWm2: 230, note: 'IR/VIS · Broken cloud' },
-    { label: '+6h', windKn: 17.0, gustKn: 23.0, windDir: 'WSW 245°', baroHpa: 1013, waveM: 1.1, solarWm2: 150, note: 'Frontal cloud deck' },
-    { label: '+12h', windKn: 18.5, gustKn: 24.5, windDir: 'W 265°', baroHpa: 1011, waveM: 1.3, solarWm2: 80, note: 'Channel cell passage' },
-    { label: '+24h', windKn: 12.0, gustKn: 16.0, windDir: 'NW 305°', baroHpa: 1015, waveM: 0.9, solarWm2: 305, note: 'Clearer post-front' },
-    { label: '+48h', windKn: 9.0, gustKn: 12.5, windDir: 'NNE 030°', baroHpa: 1020, waveM: 0.6, solarWm2: 350, note: 'Low cloud cover' },
+    { label: '+3h', emoji: '☁️', windKn: 14.5, gustKn: 19.5, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.3, waveM: 0.8, solarWm2: 230, note: 'Overcast IR · cloud deck' },
+    { label: '+6h', emoji: '🌧️', windKn: 17.0, gustKn: 23.0, windDir: 'WSW 245°', baroHpa: 1013, rainMm: 2.4, waveM: 1.1, solarWm2: 150, note: 'Frontal rain cell' },
+    { label: '+12h', emoji: '🌧️', windKn: 18.5, gustKn: 24.5, windDir: 'W 265°', baroHpa: 1011, rainMm: 3.8, waveM: 1.3, solarWm2: 80, note: 'Raining across Channel' },
+    { label: '+24h', emoji: '⛅', windKn: 12.0, gustKn: 16.0, windDir: 'NW 305°', baroHpa: 1015, rainMm: 0.5, waveM: 0.9, solarWm2: 305, note: 'Cloud breaks post-front' },
+    { label: '+48h', emoji: '☁️', windKn: 9.0, gustKn: 12.5, windDir: 'NNE 030°', baroHpa: 1020, rainMm: 0.0, waveM: 0.6, solarWm2: 350, note: 'Low cloud cover' },
   ],
 };
 
@@ -649,151 +661,171 @@ function Chart({
 }
 
 function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
+  const [rangeNm, setRangeNm] = useState<5 | 10 | 15>(5);
   const sorted = [...targets].sort((a, b) => a.cpa - b.cpa);
   const radius = 110;
-  const scale = Math.ceil(Math.max(...targets.map((t) => t.range)));
   const tightCount = targets.filter((t) => t.cpa < 1.0).length;
 
   return (
-    <div className="grid h-full grid-cols-[1fr_1.15fr] items-center gap-3 overflow-auto bg-[#090A0D] p-3 text-[#F59E0B] tabular-nums">
-      <svg
-        viewBox="0 0 290 290"
-        className="w-full"
-        role="img"
-        aria-label={`Simulated relative target plot, range ${scale} nautical miles; ${tightCount} targets with CPA under 1.0 nm highlighted in red.`}
-      >
-        {[1, 2, 3].map((n) => (
-          <g key={n}>
-            <circle
-              cx="145"
-              cy="145"
-              r={(radius * n) / 3}
-              fill="none"
-              stroke="#38BDF8"
-              strokeOpacity="0.4"
-              strokeDasharray="3 4"
-            />
-            <text
-              x="150"
-              y={145 - (radius * n) / 3 + 14}
-              fill="#38BDF8"
-              fontSize="12"
-              fontWeight="600"
-            >
-              {((scale * n) / 3).toFixed(1)} nm
-            </text>
-          </g>
-        ))}
-        <path d="M145 25v240 M25 145h240" stroke="#38BDF8" strokeOpacity="0.4" />
-        <text x="141" y="18" fontSize="12" fontWeight="700" fill="#38BDF8">
-          N
-        </text>
-        {targets.map((t, i) => {
-          const angle = ((i * 88 + 32) * Math.PI) / 180;
-          const x = 145 + ((Math.sin(angle) * t.range) / scale) * radius;
-          const y = 145 - ((Math.cos(angle) * t.range) / scale) * radius;
-          const cpaX = 145 + ((x - 145) * t.cpa) / t.range;
-          const cpaY = 145 + ((y - 145) * t.cpa) / t.range;
-          const tightCpa = t.cpa < 1.0;
-          const strokeColor = tightCpa ? '#EF4444' : '#22C55E';
-
-          return (
-            <g key={t.name}>
-              <path
-                d={`M${x} ${y}L${cpaX} ${cpaY}`}
-                stroke={strokeColor}
-                strokeWidth={tightCpa ? '2.5' : '1.5'}
-                strokeDasharray={tightCpa ? undefined : '4 3'}
-              />
-              {tightCpa && (
-                <circle
-                  cx={cpaX}
-                  cy={cpaY}
-                  r="4.5"
-                  fill="none"
-                  stroke="#EF4444"
-                  strokeWidth="2"
-                />
-              )}
-              <path
-                d={`M${x} ${y - (tightCpa ? 8 : 6)}l${tightCpa ? 7 : 6} ${
-                  tightCpa ? 14 : 11
-                }h-${tightCpa ? 14 : 12}Z`}
-                fill={strokeColor}
+    <div className="flex h-full flex-col justify-between overflow-hidden bg-[#090A0D] p-3 text-[#F59E0B] tabular-nums">
+      <div className="grid min-h-0 flex-1 grid-cols-[1fr_1.15fr] items-center gap-3 overflow-auto">
+        <svg
+          viewBox="0 0 290 290"
+          className="max-h-full w-full"
+          role="img"
+          aria-label={`Simulated relative target plot, ${rangeNm} nautical mile range; ${tightCount} targets with CPA under 1.0 nm highlighted in red.`}
+        >
+          {[1, 2, 3].map((n) => (
+            <g key={n}>
+              <circle
+                cx="145"
+                cy="145"
+                r={(radius * n) / 3}
+                fill="none"
+                stroke="#38BDF8"
+                strokeOpacity="0.4"
+                strokeDasharray="3 4"
               />
               <text
-                x={x + 8}
-                y={y + 4}
+                x="150"
+                y={145 - (radius * n) / 3 + 14}
+                fill="#38BDF8"
                 fontSize="12"
-                fontWeight={tightCpa ? '800' : '600'}
-                fill={strokeColor}
+                fontWeight="600"
               >
-                {i + 1}
-                {tightCpa ? '!' : ''}
+                {((rangeNm * n) / 3).toFixed(1)} nm
               </text>
             </g>
-          );
-        })}
-        <path d="M145 136l6 17-6-4-6 4Z" fill="#F59E0B" />
-        <text x="58" y="282" fontSize="11" fontWeight="700" fill="#F59E0B">
-          ! = CPA &lt; 1.0 nm (RED) · CLEAR (GREEN)
-        </text>
-      </svg>
+          ))}
+          <path d="M145 25v240 M25 145h240" stroke="#38BDF8" strokeOpacity="0.4" />
+          <text x="141" y="18" fontSize="12" fontWeight="700" fill="#38BDF8">
+            N
+          </text>
+          {targets.map((t, i) => {
+            const angle = ((i * 88 + 32) * Math.PI) / 180;
+            const x = 145 + ((Math.sin(angle) * t.range) / rangeNm) * radius;
+            const y = 145 - ((Math.cos(angle) * t.range) / rangeNm) * radius;
+            const cpaX = 145 + ((x - 145) * t.cpa) / t.range;
+            const cpaY = 145 + ((y - 145) * t.cpa) / t.range;
+            const tightCpa = t.cpa < 1.0;
+            const strokeColor = tightCpa ? '#EF4444' : '#22C55E';
 
-      <div className="min-w-0">
-        <div className="mb-2 flex items-center justify-between gap-1">
-          <h3 className="text-sm font-bold text-[#F59E0B]">Closest vessels</h3>
-          <span className="rounded border border-[#EF4444] bg-[#240B0E] px-1.5 py-0.5 text-[10px] font-bold text-[#EF4444]">
-            {tightCount} CPA &lt; 1.0 NM
-          </span>
-        </div>
+            return (
+              <g key={t.name}>
+                <path
+                  d={`M${x} ${y}L${cpaX} ${cpaY}`}
+                  stroke={strokeColor}
+                  strokeWidth={tightCpa ? '2.5' : '1.5'}
+                  strokeDasharray={tightCpa ? undefined : '4 3'}
+                />
+                {tightCpa && (
+                  <circle
+                    cx={cpaX}
+                    cy={cpaY}
+                    r="4.5"
+                    fill="none"
+                    stroke="#EF4444"
+                    strokeWidth="2"
+                  />
+                )}
+                <path
+                  d={`M${x} ${y - (tightCpa ? 8 : 6)}l${tightCpa ? 7 : 6} ${
+                    tightCpa ? 14 : 11
+                  }h-${tightCpa ? 14 : 12}Z`}
+                  fill={strokeColor}
+                />
+                <text
+                  x={x + 8}
+                  y={y + 4}
+                  fontSize="12"
+                  fontWeight={tightCpa ? '800' : '600'}
+                  fill={strokeColor}
+                >
+                  {i + 1}
+                  {tightCpa ? '!' : ''}
+                </text>
+              </g>
+            );
+          })}
+          <path d="M145 136l6 17-6-4-6 4Z" fill="#F59E0B" />
+          <text x="58" y="282" fontSize="11" fontWeight="700" fill="#F59E0B">
+            ! = CPA &lt; 1.0 nm (RED) · CLEAR (GREEN)
+          </text>
+        </svg>
 
-        {sorted.map((t) => {
-          const tightCpa = t.cpa < 1.0;
-          const idx = targets.indexOf(t) + 1;
-          return (
-            <div
-              key={t.name}
-              className={`border-b py-2 ${
-                tightCpa ? 'border-[#EF4444]' : 'border-[#22C55E]/35'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`truncate text-xs ${
-                    tightCpa ? 'font-extrabold text-[#EF4444]' : 'font-semibold text-[#22C55E]'
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+            <div className="flex items-center gap-1">
+              {([5, 10, 15] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  aria-pressed={rangeNm === r}
+                  onClick={() => setRangeNm(r)}
+                  className={`min-h-7 cursor-pointer rounded border px-2 text-[11px] font-bold ${
+                    rangeNm === r
+                      ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                      : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
                   }`}
                 >
-                  {idx} · {t.name}
-                </span>
-                {tightCpa ? (
-                  <span className="shrink-0 rounded bg-[#EF4444] px-1.5 py-0.5 text-[10px] font-bold text-[#090A0D]">
-                    CPA {t.cpa.toFixed(1)} nm
-                  </span>
-                ) : (
-                  <span className="shrink-0 rounded border border-[#22C55E]/60 px-1.5 py-0.5 text-[10px] font-bold text-[#22C55E]">
-                    CLEAR · {t.type}
-                  </span>
-                )}
-              </div>
+                  {r}nm
+                </button>
+              ))}
+            </div>
+            <span className="rounded border border-[#EF4444] bg-[#240B0E] px-1.5 py-0.5 text-[10px] font-bold text-[#EF4444]">
+              {tightCount} CPA &lt; 1.0 NM
+            </span>
+          </div>
+
+          {sorted.map((t) => {
+            const tightCpa = t.cpa < 1.0;
+            const idx = targets.indexOf(t) + 1;
+            return (
               <div
-                className={`mt-1 text-xs ${
-                  tightCpa ? 'font-bold text-[#EF4444]' : 'font-medium text-[#F59E0B]'
+                key={t.name}
+                className={`border-b py-1.5 ${
+                  tightCpa ? 'border-[#EF4444]' : 'border-[#22C55E]/35'
                 }`}
               >
-                RNG {t.range.toFixed(1)} nm · CPA {t.cpa.toFixed(1)} nm · SOG {t.speed.toFixed(1)} kn
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`truncate text-xs ${
+                      tightCpa ? 'font-extrabold text-[#EF4444]' : 'font-semibold text-[#22C55E]'
+                    }`}
+                  >
+                    {idx} · {t.name}
+                  </span>
+                  {tightCpa ? (
+                    <span className="shrink-0 rounded bg-[#EF4444] px-1.5 py-0.5 text-[10px] font-bold text-[#090A0D]">
+                      CPA {t.cpa.toFixed(1)} nm
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded border border-[#22C55E]/60 px-1.5 py-0.5 text-[10px] font-bold text-[#22C55E]">
+                      CLEAR · {t.type}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
 
-        <p
-          className={`mt-2 text-xs font-semibold ${
-            staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
-          }`}
-        >
-          AIS-catcher -x · {staleFeed ? 'STALE WATCHDOG · NO LIVE FEED' : 'UDP NMEA · SIMULATED'}
-        </p>
+          <p
+            className={`mt-1.5 text-xs font-semibold ${
+              staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
+            }`}
+          >
+            AIS-catcher -x · {staleFeed ? 'STALE WATCHDOG · NO LIVE FEED' : `UDP NMEA · ${rangeNm}.0 NM`}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-1.5 shrink-0 border-t border-[#F59E0B]/40 pt-1 text-[11px] leading-4">
+        <div className="truncate font-bold text-[#F8FAFC]">
+          15.0 NM MAX · {sorted.map((t, i) => `#${i + 1} RNG ${t.range.toFixed(1)} CPA ${t.cpa.toFixed(1)} SOG ${t.speed.toFixed(1)}`).join(' | ')}
+        </div>
+        <div className={`truncate font-semibold ${staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'}`}>
+          VIEW {rangeNm}.0 NM · {staleFeed ? 'STALE WATCHDOG' : 'UDP NMEA SIM'}
+        </div>
       </div>
     </div>
   );
@@ -1022,11 +1054,11 @@ function WeatherForecastPanel({
   const [paneMode, setPaneMode] = useState<'forecast' | 'satellite'>('forecast');
   const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
   const [satIdx, setSatIdx] = useState(0);
-  const [source, setSource] = useState<'Open-Meteo' | 'Met Office' | 'EUMETSAT'>('Open-Meteo');
+  const [source, setSource] = useState<'Open-Meteo' | 'Met Office' | 'EUMETSAT'>('Met Office');
   const [slotsBySource, setSlotsBySource] = useState(initialForecastSlots);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState(0);
   const [fetching, setFetching] = useState(false);
-  const [fetchNote, setFetchNote] = useState('Cached Solent model · Swipe L/R for Satellite');
+  const [fetchNote, setFetchNote] = useState('Proxy ready (/api/weather) · Sensor GPS Solent 50.74°N, 1.38°W');
 
   const slots = slotsBySource[source];
   const activeSlot = slots[selectedSlotIdx] ?? slots[0];
@@ -1047,65 +1079,70 @@ function WeatherForecastPanel({
     }
   };
 
-  const fetchOpenMeteoForecast = async () => {
+  const syncProxyWeather = async (lane: 'routine' | 'hazard' | 'ai' = 'routine') => {
     setFetching(true);
+    const sensorLat = 50.74;
+    const sensorLon = -1.38;
     try {
-      const url =
-        'https://api.open-meteo.com/v1/forecast?latitude=50.74&longitude=-1.38&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,shortwave_radiation&forecast_days=2&timezone=Europe%2FLondon';
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const times: string[] = data?.hourly?.time ?? [];
-      const winds: number[] = data?.hourly?.wind_speed_10m ?? [];
-      const gusts: number[] = data?.hourly?.wind_gusts_10m ?? [];
-      const dirs: number[] = data?.hourly?.wind_direction_10m ?? [];
-      const press: number[] = data?.hourly?.pressure_msl ?? [];
-      const solar: number[] = data?.hourly?.shortwave_radiation ?? [];
+      const res = await fetch(
+        `/api/weather?lat=${encodeURIComponent(sensorLat)}&lon=${encodeURIComponent(sensorLon)}&lane=${encodeURIComponent(lane)}`
+      );
+      const data = await res.json().catch(() => null);
 
-      const offsets = [3, 6, 12, 24, 48];
-      const labels = ['+3h', '+6h', '+12h', '+24h', '+48h'];
-      if (times.length > 0 && winds.length > 0) {
-        const nextSlots: ForecastSlot[] = offsets.map((step, i) => {
-          const idx = Math.min(winds.length - 1, step);
-          const kn = +((winds[idx] ?? 14) * 0.539957).toFixed(1);
-          const gKn = +((gusts[idx] ?? winds[idx] * 1.3) * 0.539957).toFixed(1);
-          const deg = Math.round(dirs[idx] ?? 225);
-          const hpa = Math.round(press[idx] ?? telemetry.baroHpa);
-          const sw = Math.round(solar[idx] ?? 180);
-          return {
-            label: labels[i],
-            windKn: kn,
-            gustKn: gKn,
-            windDir: `${deg}°`,
-            baroHpa: hpa,
-            waveM: +(Math.max(0.4, kn * 0.065)).toFixed(1),
-            solarWm2: sw,
-            note: `Live Open-Meteo · ${kn} kn / gusts ${gKn} kn`,
-          };
-        });
-        if (press.length >= 4) {
-          const h3 = [
-            Math.round(press[0]),
-            Math.round(press[1]),
-            Math.round(press[2]),
-            Math.round(press[3]),
-          ];
-          const diff = h3[3] - h3[0];
-          const trend: TelemetryState['baroTrend'] =
-            diff <= -2 ? 'FALLING' : diff >= 2 ? 'RISING' : 'STEADY';
-          onUpdateBaro(h3[3], h3, trend);
-        }
-        setSlotsBySource((prev) => ({ ...prev, 'Open-Meteo': nextSlots }));
-        setSource('Open-Meteo');
-        setSelectedSlotIdx(0);
-        setFetchNote('Updated from Open-Meteo JSON (50.74°N, 1.38°W)');
-        onNotify('Open-Meteo forecast updated on Monitor 02.');
-      } else {
-        throw new Error('Empty forecast series');
+      if (!res.ok || !data || !Array.isArray(data.hourly) || data.hourly.length === 0) {
+        const msg = data?.error || data?.gateNote || `Proxy status ${res.status}`;
+        setFetchNote(`Kept cached forecast (${msg})`);
+        onNotify(`Weather proxy fallback: ${msg}`);
+        return;
       }
+
+      const labels = ['+3h', '+6h', '+12h', '+24h', '+48h'];
+      const indices = [0, 1, 2, 3, 4].map((n) => Math.min(data.hourly.length - 1, n));
+      const waves: number[] = Array.isArray(data?.marine?.wave_height) ? data.marine.wave_height : [];
+
+      const nextSlots: ForecastSlot[] = indices.map((idx, i) => {
+        const row = data.hourly[idx] || data.hourly[0];
+        const kn = typeof row.windKn === 'number' ? row.windKn : 14.0;
+        const gKn = typeof row.gustKn === 'number' ? row.gustKn : +(kn * 1.3).toFixed(1);
+        const hpa = typeof row.mslpHpa === 'number' ? Math.round(row.mslpHpa) : telemetry.baroHpa;
+        const rainMm = typeof row.precipMm === 'number' ? row.precipMm : 0;
+        const waveM = typeof waves[idx] === 'number' ? +waves[idx].toFixed(1) : +(Math.max(0.4, kn * 0.065)).toFixed(1);
+        return {
+          label: labels[i],
+          emoji: row.emoji || '⛅',
+          windKn: kn,
+          gustKn: gKn,
+          windDir: typeof row.windDirDeg === 'number' ? `${Math.round(row.windDirDeg)}°` : 'SW 225°',
+          baroHpa: hpa,
+          rainMm,
+          waveM,
+          solarWm2: Math.max(40, 320 - Math.round(rainMm * 55)),
+          note: `${row.emoji || '⛅'} ${row.weather || 'BPF'} · ${kn} kn`,
+        };
+      });
+
+      const h3 = [0, 1, 2, 3].map((i) => {
+        const r = data.hourly[Math.min(data.hourly.length - 1, i)];
+        return typeof r?.mslpHpa === 'number' ? Math.round(r.mslpHpa) : telemetry.baroHpa;
+      });
+      const diff3h = h3[3] - h3[0];
+      const trend: TelemetryState['baroTrend'] =
+        diff3h <= -1.5 ? 'FALLING' : diff3h >= 1.5 ? 'RISING' : 'STEADY';
+      onUpdateBaro(h3[3], h3, trend);
+
+      setSlotsBySource((prev) => ({ ...prev, 'Met Office': nextSlots }));
+      setSource('Met Office');
+      setSelectedSlotIdx(0);
+      const qRem = data?.quota?.remaining;
+      setFetchNote(
+        `${data.cached ? 'Cached' : 'Live'} proxy · ${data.stale ? 'STALE ' : ''}${
+          typeof qRem === 'number' ? `Quota rem: ${qRem}` : 'BPF + Marine'
+        }`
+      );
+      onNotify(`Weather updated via /api/weather (${lane} lane).`);
     } catch {
-      setFetchNote('Offline / API unreachable · Preserved last-known forecast data');
-      onNotify('Weather fetch fell back safely to existing forecast data.');
+      setFetchNote('Proxy unreachable · Preserved last-known forecast data');
+      onNotify('Weather sync offline · Preserved existing forecast data.');
     } finally {
       setFetching(false);
     }
@@ -1150,14 +1187,14 @@ function WeatherForecastPanel({
             <button
               type="button"
               disabled={fetching}
-              onClick={fetchOpenMeteoForecast}
+              onClick={() => syncProxyWeather('routine')}
               className={`${button} min-h-8 border border-[#22C55E] bg-[#09150E] px-2.5 text-[11px] font-bold text-[#22C55E] disabled:opacity-50`}
             >
-              {fetching ? 'Fetching…' : 'Sync Open-Meteo'}
+              {fetching ? 'Fetching…' : 'Sync /api/weather'}
             </button>
           ) : (
             <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[11px] font-bold text-[#22C55E]">
-              {activeSat.satSource}
+              {activeSat.emoji} {activeSat.satSource}
             </span>
           )}
           <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
@@ -1182,12 +1219,13 @@ function WeatherForecastPanel({
                       : 'border-[#F59E0B]/40 bg-[#0D0E12] text-[#F59E0B]'
                   }`}
                 >
-                  {fr.step}
+                  {fr.emoji} {fr.step}
                 </button>
               ))}
             </div>
             <span className="text-[11px] font-semibold text-[#38BDF8]">
-              IR Top: <strong className="text-[#F8FAFC]">{activeSat.irTemp}</strong> · Swipe L/R for Brief
+              Rain <strong className="text-[#22C55E]">{activeSat.rainMm}mm</strong> · IR{' '}
+              <strong className="text-[#F8FAFC]">{activeSat.irTemp}</strong>
             </span>
           </div>
 
@@ -1249,14 +1287,13 @@ function WeatherForecastPanel({
           </div>
 
           <div className="rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/75 px-2.5 py-1.5 text-xs text-[#F8FAFC]">
-            <span className="font-bold text-[#38BDF8]">SAT FORECAST: </span>
             {activeSat.summary}
           </div>
         </div>
       ) : (
         <>
           <div className="my-1 flex flex-wrap items-center gap-1.5">
-            {(['Open-Meteo', 'Met Office', 'EUMETSAT'] as const).map((src) => (
+            {(['Met Office', 'Open-Meteo', 'EUMETSAT'] as const).map((src) => (
               <button
                 key={src}
                 type="button"
@@ -1285,13 +1322,13 @@ function WeatherForecastPanel({
 
             <div className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 text-xs">
               <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
-                <span>BBC RADIO SHIPPING SUMMARY</span>
+                <span>⛅ ☁️ 🌧️ BBC RADIO SHIPPING SUMMARY</span>
                 <span className="text-[10px] text-[#22C55E]">WIGHT · PORTLAND · PLYMOUTH</span>
               </div>
               <p className="mt-1 leading-4 text-[#F8FAFC]">
-                <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Slight/mod sea; rain then drizzle; vis good, occ poor.
+                <strong>Wight:</strong> ⛅ SW 4–5 (occ 6), becoming cyclonic 2–4. 🌧️ Rain then drizzle; vis good, occ poor.
                 <br />
-                <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 in Portland). Mod/rough becoming slight/mod; rain/drizzle; vis mod/good.
+                <strong>Portland / Plymouth:</strong> ☁️ Cyclonic becoming SE 3–5 (occ 6 Portland). 🌧️ Rain/drizzle; vis mod/good.
               </p>
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#38BDF8]/25 pt-1 text-[10px] text-[#38BDF8]">
                 <span>{fetchNote}</span>
@@ -1304,7 +1341,7 @@ function WeatherForecastPanel({
             <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
               <span className="text-[#38BDF8]">FORECAST HORIZON (SCROLL L/R OR SELECT)</span>
               <span className="text-[#22C55E]">
-                {source} · {activeSlot.label}: {activeSlot.windKn} kn ({activeSlot.windDir}) · {activeSlot.baroHpa} hPa · {activeSlot.waveM}m sea
+                {activeSlot.emoji} {activeSlot.label}: {activeSlot.windKn} kn ({activeSlot.windDir}) · Rain {activeSlot.rainMm}mm · {activeSlot.baroHpa} hPa
               </span>
             </div>
 
@@ -1324,7 +1361,9 @@ function WeatherForecastPanel({
                     }`}
                   >
                     <div className="flex items-center justify-between text-[11px] font-extrabold">
-                      <span className="text-[#38BDF8]">{slot.label}</span>
+                      <span className="text-[#38BDF8]">
+                        {slot.emoji} {slot.label}
+                      </span>
                       <span className="text-[#22C55E]">{slot.baroHpa}</span>
                     </div>
                     <div className="mt-0.5 text-sm font-bold text-[#F8FAFC]">
@@ -1334,7 +1373,7 @@ function WeatherForecastPanel({
                       {slot.windDir} · G{slot.gustKn}
                     </div>
                     <div className="mt-0.5 text-[10px] text-[#22C55E]">
-                      Sea {slot.waveM}m · {slot.solarWm2}W/m²
+                      Rain {slot.rainMm}mm · {slot.waveM}m
                     </div>
                   </button>
                 );
