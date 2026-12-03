@@ -120,7 +120,7 @@ export function Chart({
   const [satDragStartX, setSatDragStartX] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
-  const [useFallbackChart, setUseFallbackChart] = useState(false);
+  const [useFallbackChart, setUseFallbackChart] = useState(true);
   const [nightBoost, setNightBoost] = useState(true);
 
   const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
@@ -163,7 +163,7 @@ export function Chart({
         <span className="truncate font-bold text-[#38BDF8]">
           {viewKind === 'satellite'
             ? `SAT ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
-            : `OpenSeaMap · ${navProfile.orientation.toUpperCase()} · SAFE ${safetyDepth}M`}
+            : `${useFallbackChart ? 'Solent Chart' : 'OpenSeaMap'} · ${navProfile.orientation.toUpperCase()} · SAFE ${safetyDepth}M`}
         </span>
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -216,15 +216,15 @@ export function Chart({
             <>
               <button
                 type="button"
-                aria-pressed={useFallbackChart}
+                aria-pressed={!useFallbackChart}
                 className={`cursor-pointer rounded border px-1 py-0.5 text-[7px] font-bold leading-none ${
-                  useFallbackChart
+                  !useFallbackChart
                     ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                     : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
                 }`}
                 onClick={() => setUseFallbackChart(!useFallbackChart)}
               >
-                {useFallbackChart ? 'Map' : 'Grid'}
+                {useFallbackChart ? 'Live Map' : 'Local Chart'}
               </button>
               <button
                 type="button"
@@ -240,7 +240,6 @@ export function Chart({
                 onClick={() => {
                   setAttempt((a) => a + 1);
                   setHidden(false);
-                  setUseFallbackChart(false);
                 }}
               >
                 Reload
