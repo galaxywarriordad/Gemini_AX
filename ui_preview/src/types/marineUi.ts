@@ -1,3 +1,92 @@
+export const CANONICAL_SPEC_VERSION = 'v5.68';
+export const CANONICAL_VAULT_KEY_INFO = 'piccolo-ax-gemini-oauth-v5.68';
+
+export type ZeroBootMode = 'MarineTransitDualMonitor' | 'DockedMode3CleanP2Go';
+export type Monitor2TransitView =
+  | 'Mode1ExclusiveAisCatcher'
+  | 'Mode2InstAisRadarWeather'
+  | 'TransitSingleAppMovies'
+  | 'TransitSingleAppMusic';
+export type DockedMode3SubView =
+  | 'Docked3AP2GoAndGenXEngines'
+  | 'Docked3BCleanAudioVideo'
+  | 'Docked3CCleanLightDesktop';
+export type CabinSpeakerProfile =
+  | 'Tier1_JblCharge6_FwdCentralSpace'
+  | 'Tier2_SonyUltField3_MustSecure'
+  | 'Tier3_SonyPairOfXps_Used25Each'
+  | 'Tier4_CreativePebbleV2_Glued';
+export type AlertPriorityTier =
+  | 'None'
+  | 'AdvisoryWeatherMsi'
+  | 'WatchZoneCaution'
+  | 'CollisionCpaOrIoT'
+  | 'DistressDscMayday';
+
+export interface Docked3AEngineMask {
+  p2goCore: boolean;
+  rmg: boolean;
+  blastEm: boolean;
+  cannonball: boolean;
+  eDuke32: boolean;
+  frontier: boolean;
+  flycast: boolean;
+  hatariExcluded: true;
+}
+
+export interface MarineLiteConfigState {
+  zeroBootMode: ZeroBootMode;
+  mon2TransitView: Monitor2TransitView;
+  docked3SubView: DockedMode3SubView;
+  speakerProfile: CabinSpeakerProfile;
+  activeAlertTier: AlertPriorityTier;
+  oneWayUdpAisEnabled: boolean;
+  dualMonitorActiveTransit: boolean;
+  untiledSingleFocusDocked: boolean;
+  zeroCleanP2GoWhenDocked: boolean;
+  gamesLockedInTransit: boolean;
+  monitorDimWhenIdle: boolean;
+  separate5vBuckRailsCount: 3;
+  logic3v3StrictBoundary: true;
+  cubieMicroSdEmptyActive: true;
+  cubieWifiRfkillOffshore: true;
+  starlinkAlwaysOnForbidden: true;
+  starlinkActiveRequested: boolean;
+  stepUpHighEffEnforced: true;
+  docked3AEngines: Docked3AEngineMask;
+}
+
+export const defaultMarineLiteConfig: MarineLiteConfigState = {
+  zeroBootMode: 'MarineTransitDualMonitor',
+  mon2TransitView: 'Mode1ExclusiveAisCatcher',
+  docked3SubView: 'Docked3AP2GoAndGenXEngines',
+  speakerProfile: 'Tier1_JblCharge6_FwdCentralSpace',
+  activeAlertTier: 'None',
+  oneWayUdpAisEnabled: true,
+  dualMonitorActiveTransit: true,
+  untiledSingleFocusDocked: true,
+  zeroCleanP2GoWhenDocked: true,
+  gamesLockedInTransit: true,
+  monitorDimWhenIdle: true,
+  separate5vBuckRailsCount: 3,
+  logic3v3StrictBoundary: true,
+  cubieMicroSdEmptyActive: true,
+  cubieWifiRfkillOffshore: true,
+  starlinkAlwaysOnForbidden: true,
+  starlinkActiveRequested: false,
+  stepUpHighEffEnforced: true,
+  docked3AEngines: {
+    p2goCore: true,
+    rmg: true,
+    blastEm: true,
+    cannonball: true,
+    eDuke32: true,
+    frontier: true,
+    flycast: true,
+    hatariExcluded: true,
+  },
+};
+
 export interface MarineStreamHealth {
   ageMs: number;
   maxAgeMs: number;
@@ -91,6 +180,10 @@ export interface TelemetryState {
   tideStatus: 'Verified' | 'StaleData' | 'UnverifiedMissingData';
 }
 
+function isFreshAge(ageMs: number, maxAgeMs: number): boolean {
+  return Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= maxAgeMs;
+}
+
 function buildTelemetryState(
   base: Omit<
     TelemetryState,
@@ -118,37 +211,37 @@ function buildTelemetryState(
     ageMs: gnssAgeMs,
     maxAgeMs: 5000,
     lastUpdateUtc: utc,
-    valid: gnssAgeMs <= 5000 && base.wgs84DatumOk,
+    valid: isFreshAge(gnssAgeMs, 5000) && base.wgs84DatumOk,
   };
   const navHealth: MarineStreamHealth = {
     ageMs: navAgeMs,
     maxAgeMs: 2000,
     lastUpdateUtc: utc,
-    valid: navAgeMs <= 2000,
+    valid: isFreshAge(navAgeMs, 2000),
   };
   const hydroHealth: MarineStreamHealth = {
     ageMs: hydroAgeMs,
     maxAgeMs: 2000,
     lastUpdateUtc: utc,
-    valid: hydroAgeMs <= 2000,
+    valid: isFreshAge(hydroAgeMs, 2000),
   };
   const msiHealth: MarineStreamHealth = {
     ageMs: msiAgeMs,
     maxAgeMs: 14400000,
     lastUpdateUtc: utc,
-    valid: msiAgeMs <= 14400000,
+    valid: isFreshAge(msiAgeMs, 14400000),
   };
   const aisHealth: MarineStreamHealth = {
     ageMs: aisAgeMs,
     maxAgeMs: 600000,
     lastUpdateUtc: utc,
-    valid: aisAgeMs <= 600000,
+    valid: isFreshAge(aisAgeMs, 600000),
   };
   const powerHealth: MarineStreamHealth = {
     ageMs: powerAgeMs,
     maxAgeMs: 5000,
     lastUpdateUtc: utc,
-    valid: powerAgeMs <= 5000,
+    valid: isFreshAge(powerAgeMs, 5000),
   };
 
   return {
@@ -221,8 +314,8 @@ export const button =
 
 export const rails = [
   { name: 'Buck Rail 1 · Watchkeeper', node: 'Radxa Cubie A5E · NMEA / AIS', watts: 10.4 },
-  { name: 'Buck Rail 2 · Host & Bridge', node: 'Main host · 15:10 displays', watts: 14.2 },
-  { name: 'Buck Rail 3 · Audio & Cabin', node: 'DAC / speakers · isolated rail', watts: 6.8 },
+  { name: 'Buck Rail 2 · Host & Bridge', node: 'Zero / Main host · 15:10 displays', watts: 14.2 },
+  { name: 'Buck Rail 3 · Audio & Cabin', node: '10.5" panels + 5V USB speakers', watts: 6.8 },
 ];
 
 export const scenarioPresets: Record<string, TelemetryState> = {
