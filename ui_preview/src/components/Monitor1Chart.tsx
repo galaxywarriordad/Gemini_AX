@@ -1,107 +1,12 @@
 import { useState, type PointerEvent } from 'react';
 import {
-  chartDeck,
   monitor1SatelliteImages,
   type NavProfile,
   type TelemetryState,
 } from '@/types/marineUi';
 
-export function FallbackSolentChart({
-  navProfile,
-  telemetry,
-  staleFeed,
-  telemetryStatus,
-}: {
-  navProfile: NavProfile;
-  telemetry: TelemetryState;
-  staleFeed: boolean;
-  telemetryStatus: string;
-}) {
-  const active = chartDeck[0];
-  const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
-  const hdg3 = String(Math.round(telemetry.hdgDeg)).padStart(3, '0');
-  const cog3 = String(Math.round(telemetry.cogDeg)).padStart(3, '0');
-
-  return (
-    <div className="h-full w-full bg-[#070B10]">
-      <svg
-        viewBox="0 0 600 260"
-        className="h-full w-full"
-        role="img"
-        aria-label="Solent nautical chart view"
-      >
-        {[45, 95, 145, 195, 240].map((y) => (
-          <line
-            key={y}
-            x1="20"
-            y1={y}
-            x2="580"
-            y2={y}
-            stroke="#38BDF8"
-            strokeOpacity="0.16"
-            strokeDasharray="4 4"
-          />
-        ))}
-        {[100, 200, 300, 400, 500].map((x) => (
-          <line
-            key={x}
-            x1={x}
-            y1="15"
-            x2={x}
-            y2="245"
-            stroke="#38BDF8"
-            strokeOpacity="0.16"
-            strokeDasharray="4 4"
-          />
-        ))}
-
-        <path d={active.contour} fill="none" stroke="#38BDF8" strokeWidth="2.5" />
-        {navProfile.fourColourDepth && (
-          <path
-            d={active.shoal}
-            fill="none"
-            stroke="#22C55E"
-            strokeWidth="2"
-            strokeDasharray="6 4"
-          />
-        )}
-
-        <circle cx="290" cy="150" r="24" fill="none" stroke="#F59E0B" strokeDasharray="3 3" />
-        {navProfile.showHeading && (
-          <line x1="290" y1="150" x2="225" y2="132" stroke="#F59E0B" strokeWidth="2" />
-        )}
-        {navProfile.showCog && (
-          <line
-            x1="290"
-            y1="150"
-            x2="215"
-            y2="172"
-            stroke="#22C55E"
-            strokeWidth="2"
-            strokeDasharray="4 3"
-          />
-        )}
-        <path d="M290 138l6 18-6-4-6 4Z" fill="#F59E0B" />
-
-        {navProfile.textLabelsT && (
-          <text x="304" y="154" fontSize="11" fontWeight="700" fill="#F8FAFC">
-            SOLSTICE · {hdg3}° · COG {cog3}°
-          </text>
-        )}
-
-        {navProfile.soundingsS && (
-          <text x="48" y="196" fontSize="10" fontWeight="700" fill="#38BDF8">
-            SAFE {safetyDepth}m · DEPTH {telemetry.depthM.toFixed(1)}m
-          </text>
-        )}
-
-        <text x="28" y="30" fontSize="10" fontWeight="700" fill="#38BDF8">
-          SOLENT N50°44.4&apos; W1°22.8&apos; · {staleFeed ? 'STALE' : telemetryStatus}
-        </text>
-      </svg>
-    </div>
-  );
-}
+const OPEN_SEA_MAP_EMBED_URL =
+  'https://map.openseamap.org/?zoom=12&lat=50.74&lon=-1.38&layers=BFTFFFTFFTF0FFFFFFFF';
 
 export function Chart({
   night,
@@ -120,9 +25,12 @@ export function Chart({
   const [satIndex, setSatIndex] = useState(0);
   const [satDragStartX, setSatDragStartX] = useState<number | null>(null);
   const [nightBoost, setNightBoost] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
   const activeSat = monitor1SatelliteImages[satIndex] ?? monitor1SatelliteImages[0];
+  const hdg3 = String(Math.round(telemetry.hdgDeg)).padStart(3, '0');
+  const cog3 = String(Math.round(telemetry.cogDeg)).padStart(3, '0');
 
   const rotateSat = (direction: -1 | 1) => {
     setSatIndex(
@@ -143,6 +51,12 @@ export function Chart({
     }
   };
 
+  const chartFilterClass = night
+    ? nightBoost
+      ? 'invert hue-rotate-180 contrast-125 brightness-80 saturate-75'
+      : 'brightness-75 contrast-115'
+    : 'brightness-95 contrast-105';
+
   const satFilterClass = night
     ? nightBoost
       ? 'brightness-75 contrast-125 sepia hue-rotate-[-15deg] saturate-125'
@@ -150,26 +64,26 @@ export function Chart({
     : 'brightness-95 contrast-110';
 
   return (
-    <div className="flex h-full flex-col bg-[#090A0D] text-[#F59E0B] tabular-nums">
-      <div className="flex h-5 shrink-0 items-center justify-between gap-1.5 overflow-hidden whitespace-nowrap border-b border-[#F59E0B]/25 px-1.5 text-[8px]">
+    <div className="flex h-full flex-col bg-[#060A0F] text-[#F59E0B] tabular-nums">
+      <div className="flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-b border-[#38BDF8]/30 bg-[#090D14] px-2 font-mono text-[8px]">
         <span className="truncate font-bold text-[#38BDF8]">
           {viewKind === 'satellite'
             ? `SAT ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
-            : `Solent Chart · ${navProfile.orientation.toUpperCase()} · SAFE ${safetyDepth}M`}
+            : `OPENSEAMAP · ${navProfile.orientation.toUpperCase()} · SAFE ${safetyDepth}M · HDG ${hdg3}° · COG ${cog3}°`}
         </span>
 
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             aria-pressed={viewKind === 'satellite'}
-            className={`cursor-pointer rounded border px-1 py-0.5 text-[7px] font-bold leading-none ${
+            className={`cursor-pointer rounded border px-1.5 py-0.5 text-[7px] font-bold leading-none ${
               viewKind === 'satellite'
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
             }`}
             onClick={() => setViewKind(viewKind === 'satellite' ? 'chart' : 'satellite')}
           >
-            {viewKind === 'satellite' ? 'Chart' : 'Sat'}
+            {viewKind === 'satellite' ? 'OpenSeaMap' : 'Sat'}
           </button>
 
           {viewKind === 'satellite' && (
@@ -200,11 +114,21 @@ export function Chart({
               className={`cursor-pointer rounded border px-1 py-0.5 text-[7px] font-bold leading-none ${
                 nightBoost
                   ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
-                  : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
+                  : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
               }`}
               onClick={() => setNightBoost(!nightBoost)}
             >
               Nite {nightBoost ? 'ON' : 'OFF'}
+            </button>
+          )}
+
+          {viewKind === 'chart' && (
+            <button
+              type="button"
+              className="cursor-pointer rounded border border-[#F59E0B]/50 bg-[#090A0D] px-1 py-0.5 text-[7px] font-bold leading-none text-[#F59E0B]"
+              onClick={() => setReloadKey((k) => k + 1)}
+            >
+              Reload
             </button>
           )}
         </div>
@@ -213,7 +137,7 @@ export function Chart({
       <div
         onPointerDown={handleViewportPointerDown}
         onPointerUp={handleViewportPointerUp}
-        className="relative min-h-0 flex-1 select-none bg-[#090A0D]"
+        className="relative min-h-0 flex-1 select-none bg-[#060A0F]"
       >
         {viewKind === 'satellite' ? (
           <div className="relative h-full w-full overflow-hidden bg-[#05080D]">
@@ -222,21 +146,23 @@ export function Chart({
               alt={`Satellite image — ${activeSat.label}`}
               className={`h-full w-full object-cover transition-[filter,opacity] duration-200 ${satFilterClass}`}
             />
-            <div className="pointer-events-none absolute inset-x-1.5 bottom-1 flex items-center justify-between text-[8px] font-bold text-[#F8FAFC]">
-              <span className="rounded bg-[#090A0D]/80 px-1.5 py-0.5 text-[#38BDF8]">
+            <div className="pointer-events-none absolute inset-x-1.5 bottom-1 flex items-center justify-between font-mono text-[8px] font-bold text-[#F8FAFC]">
+              <span className="rounded bg-[#090A0D]/85 px-1.5 py-0.5 text-[#38BDF8]">
                 {activeSat.label} ({satIndex + 1}/{monitor1SatelliteImages.length})
               </span>
-              <span className="rounded bg-[#090A0D]/80 px-1.5 py-0.5 text-[#22C55E]">
+              <span className="rounded bg-[#090A0D]/85 px-1.5 py-0.5 text-[#22C55E]">
                 {staleFeed ? 'STALE' : telemetryStatus}
               </span>
             </div>
           </div>
         ) : (
-          <FallbackSolentChart
-            navProfile={navProfile}
-            telemetry={telemetry}
-            staleFeed={staleFeed}
-            telemetryStatus={telemetryStatus}
+          <iframe
+            key={reloadKey}
+            src={OPEN_SEA_MAP_EMBED_URL}
+            title="OpenSeaMap nautical chart — Solent"
+            className={`h-full w-full border-0 bg-[#090A0D] transition-[filter] duration-200 ${chartFilterClass}`}
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
           />
         )}
       </div>
