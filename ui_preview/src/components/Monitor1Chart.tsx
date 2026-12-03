@@ -27,10 +27,12 @@ export function Chart({
   const [nightBoost, setNightBoost] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
+  const safetyDepth = (
+    (Number(navProfile?.draftM) || 2.0) + (Number(navProfile?.bufferM) || 0.8)
+  ).toFixed(1);
   const activeSat = monitor1SatelliteImages[satIndex] ?? monitor1SatelliteImages[0];
-  const hdg3 = String(Math.round(telemetry.hdgDeg)).padStart(3, '0');
-  const cog3 = String(Math.round(telemetry.cogDeg)).padStart(3, '0');
+  const hdg3 = String(Math.round(Number(telemetry?.hdgDeg) || 0)).padStart(3, '0');
+  const cog3 = String(Math.round(Number(telemetry?.cogDeg) || 0)).padStart(3, '0');
 
   const rotateSat = (direction: -1 | 1) => {
     setSatIndex(
@@ -69,7 +71,7 @@ export function Chart({
         <span className="truncate font-bold text-[#38BDF8]">
           {viewKind === 'satellite'
             ? `SAT ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
-            : `OPENSEAMAP · ${navProfile.orientation.toUpperCase()} · SAFE ${safetyDepth}M · HDG ${hdg3}° · COG ${cog3}°`}
+            : `OPENSEAMAP · ${(navProfile?.orientation ?? 'North-Up').toUpperCase()} · SAFE ${safetyDepth}M · HDG ${hdg3}° · COG ${cog3}°`}
         </span>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -114,7 +116,7 @@ export function Chart({
               className={`cursor-pointer rounded border px-1 py-0.5 text-[7px] font-bold leading-none ${
                 nightBoost
                   ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
-                  : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
+                  : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
               }`}
               onClick={() => setNightBoost(!nightBoost)}
             >
