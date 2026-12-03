@@ -68,7 +68,11 @@ export function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number 
     <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
       <div className="flex items-center justify-between text-[11px] font-bold">
         <span className="text-[#38BDF8]">STW vs SOG</span>
-        <span className={`font-mono tabular-nums ${deltaKn >= 0 ? 'text-[#22C55E]' : 'text-[#F59E0B]'}`}>
+        <span
+          className={`font-mono tabular-nums ${
+            deltaKn >= 0 ? 'text-[#22C55E]' : 'text-[#F59E0B]'
+          }`}
+        >
           {deltaKn >= 0 ? `+${deltaKn}` : deltaKn} kn
         </span>
       </div>
@@ -108,12 +112,6 @@ export function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number 
   );
 }
 
-/**
- * Unified SailSteer Compass Rose:
- * - Combines HDG lubber arrow, COG dashed vector, Leeway readout, boat icon at center, and wind ring plot.
- * - Red reserved strictly for Port wind (< 0°), Green reserved strictly for Starboard wind (> 0°).
- * - Optional Close-Hauled zoom magnifies the 20°–60° upwind sector across the top of the dial.
- */
 export function SailSteerRoseCard({
   telemetry,
   lightCanvas = false,
@@ -135,12 +133,13 @@ export function SailSteerRoseCard({
   const awaAbs = Math.min(180, Math.round(Math.abs(awaSigned)));
   const awsKn = telemetry.windKn;
 
-  // Derived True Wind (TWA / TWS) for tactical/navigation separation
   const awaRad = (awaSigned * Math.PI) / 180;
-  const twx = awsKn * Math.sin(awaRad) - telemetry.sogKn * Math.sin((leewayDeg * Math.PI) / 180);
-  const twy = awsKn * Math.cos(awaRad) - telemetry.sogKn * Math.cos((leewayDeg * Math.PI) / 180);
+  const twx =
+    awsKn * Math.sin(awaRad) - telemetry.sogKn * Math.sin((leewayDeg * Math.PI) / 180);
+  const twy =
+    awsKn * Math.cos(awaRad) - telemetry.sogKn * Math.cos((leewayDeg * Math.PI) / 180);
   const twsKn = Math.max(0, +Math.hypot(twx, twy).toFixed(1));
-  const twaSigned = (Math.atan2(twx, twy) * 180) / Math.PI;
+  const twaSigned = (Math.atan2(twx, twy) * 180) / 180;
   const twaAbs = Math.min(180, Math.round(Math.abs(twaSigned)));
   const twaSide = twaSigned < 0 ? 'P' : 'S';
 
@@ -152,16 +151,14 @@ export function SailSteerRoseCard({
   const cornerBg = lightCanvas ? '#F8FAFC' : '#0D0E12';
   const ringStroke = lightCanvas ? '#0F172A' : '#334155';
 
-  // Map vessel-relative angle (-180..180) into rose coordinates (0 = top / bow)
   const mapAngleToDeg = (relDeg: number) => {
     if (!closeHauledZoom) return relDeg;
     const clamped = Math.max(-60, Math.min(60, relDeg));
     return (clamped / 60) * 90;
   };
 
-  const cogRelDeg = leewayDeg;
   const hdgTipDeg = mapAngleToDeg(0);
-  const cogTipDeg = mapAngleToDeg(cogRelDeg);
+  const cogTipDeg = mapAngleToDeg(leewayDeg);
   const windTipDeg = mapAngleToDeg(awaSigned);
 
   const toPt = (degFromTop: number, r: number) => {
@@ -184,9 +181,7 @@ export function SailSteerRoseCard({
       className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/40 p-2"
       style={{ backgroundColor: cardBg }}
     >
-      {/* Top Row: Left AWA + Center Dial + Right AWS */}
       <div className="grid min-h-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-1.5">
-        {/* Top-Left: AWA */}
         <div
           className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/30 p-2"
           style={{ backgroundColor: cornerBg }}
@@ -196,9 +191,11 @@ export function SailSteerRoseCard({
               AWA
             </span>
             <span
-              className="rounded px-1 py-0.2 font-mono text-[9px] font-extrabold tabular-nums"
+              className="rounded px-1 py-0.5 font-mono text-[9px] font-extrabold tabular-nums"
               style={{
-                backgroundColor: isPortWind ? 'rgba(239,68,68,0.18)' : 'rgba(34,197,94,0.18)',
+                backgroundColor: isPortWind
+                  ? 'rgba(239,68,68,0.18)'
+                  : 'rgba(34,197,94,0.18)',
                 color: windColor,
               }}
             >
@@ -216,7 +213,6 @@ export function SailSteerRoseCard({
           </div>
         </div>
 
-        {/* Center: Unified SailSteer Compass Rose */}
         <div
           className="relative flex h-44 w-44 items-center justify-center rounded-full border sm:h-48 sm:w-48"
           style={{ backgroundColor: canvasBg, borderColor: ringStroke }}
@@ -240,7 +236,6 @@ export function SailSteerRoseCard({
             role="img"
             aria-label="Unified SailSteer compass rose showing Heading, COG, Leeway, and Wind"
           >
-            {/* Outer & inner rings */}
             <circle
               cx="110"
               cy="110"
@@ -258,7 +253,6 @@ export function SailSteerRoseCard({
               strokeOpacity="0.22"
               strokeDasharray="3 4"
             />
-            {/* Port (left) & Starboard (right) wind arc indicators */}
             <path
               d="M 110 20 A 90 90 0 0 0 110 200"
               fill="none"
@@ -274,7 +268,6 @@ export function SailSteerRoseCard({
               strokeWidth="3"
             />
 
-            {/* Sector labels */}
             <text
               x="62"
               y="56"
@@ -296,7 +289,6 @@ export function SailSteerRoseCard({
               {closeHauledZoom ? '60°S' : '60°'}
             </text>
 
-            {/* Heading (lubber) line */}
             <line
               x1="110"
               y1="110"
@@ -307,7 +299,6 @@ export function SailSteerRoseCard({
               strokeLinecap="round"
             />
 
-            {/* COG vector line */}
             <line
               x1="110"
               y1="110"
@@ -320,7 +311,6 @@ export function SailSteerRoseCard({
             />
             <circle cx={cogTip.x} cy={cogTip.y} r="4" fill={cogColor} />
 
-            {/* Wind vector arrow */}
             <line
               x1={windOuter.x}
               y1={windOuter.y}
@@ -332,7 +322,6 @@ export function SailSteerRoseCard({
             />
             <circle cx={windOuter.x} cy={windOuter.y} r="5" fill={windColor} />
 
-            {/* Boat hull icon at center */}
             <path
               d="M 110 92 C 118 102, 119 118, 115 128 L 105 128 C 101 118, 102 102, 110 92 Z"
               fill={lightCanvas ? '#0F172A' : '#E2E8F0'}
@@ -340,7 +329,6 @@ export function SailSteerRoseCard({
               strokeWidth="1.4"
             />
 
-            {/* Leeway readout inside lower rose */}
             <text
               x="110"
               y="152"
@@ -350,7 +338,9 @@ export function SailSteerRoseCard({
               fill={cogColor}
               className="font-mono tabular-nums"
             >
-              {leewayDeg >= 0 ? `+${Math.round(leewayDeg)}°` : `${Math.round(leewayDeg)}°`}
+              {leewayDeg >= 0
+                ? `+${Math.round(leewayDeg)}°`
+                : `${Math.round(leewayDeg)}°`}
             </text>
             <text
               x="110"
@@ -365,7 +355,6 @@ export function SailSteerRoseCard({
           </svg>
         </div>
 
-        {/* Top-Right: AWS */}
         <div
           className="flex h-full flex-col justify-between rounded-lg border border-[#38BDF8]/30 p-2 text-right"
           style={{ backgroundColor: cornerBg }}
@@ -383,7 +372,6 @@ export function SailSteerRoseCard({
         </div>
       </div>
 
-      {/* Bottom Row: Bottom-Left HDG, Bottom-Right COG, and True Wind (TWA/TWS) */}
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
         <div
           className="flex items-center justify-between rounded-lg border border-[#F59E0B]/30 px-2 py-1"
@@ -397,7 +385,9 @@ export function SailSteerRoseCard({
               {pad3(hdgNum)}°
             </div>
           </div>
-          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">HEADING</span>
+          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">
+            HEADING
+          </span>
         </div>
 
         <div
@@ -412,7 +402,9 @@ export function SailSteerRoseCard({
               {pad3(cogNum)}°
             </div>
           </div>
-          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">COURSE GND</span>
+          <span className="text-[8px] font-semibold uppercase text-[#94A3B8]">
+            COURSE GND
+          </span>
         </div>
       </div>
 
@@ -432,7 +424,7 @@ export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
   const tipX = 90 + Math.cos(rad) * 74;
   const tipY = 90 + Math.sin(rad) * 74;
-  const isPort = angleDeg < 0;
+  const pointerColor = angleDeg < 0 ? '#EF4444' : '#22C55E';
 
   return (
     <div className="flex h-full min-h-[190px] items-center justify-center rounded-lg border border-[#38BDF8]/40 bg-[#070B10] p-1">
@@ -460,8 +452,24 @@ export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
           strokeOpacity="0.25"
           strokeDasharray="4 4"
         />
-        <line x1="90" y1="6" x2="90" y2="174" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
-        <line x1="6" y1="90" x2="174" y2="90" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
+        <line
+          x1="90"
+          y1="6"
+          x2="90"
+          y2="174"
+          stroke="#38BDF8"
+          strokeOpacity="0.3"
+          strokeWidth="1.5"
+        />
+        <line
+          x1="6"
+          y1="90"
+          x2="174"
+          y2="90"
+          stroke="#38BDF8"
+          strokeOpacity="0.3"
+          strokeWidth="1.5"
+        />
         <text x="84" y="23" fontSize="15" fontWeight="800" fill="#F59E0B">
           B
         </text>
@@ -476,18 +484,24 @@ export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
           y1="90"
           x2={tipX}
           y2={tipY}
-          stroke={isPort ? '#EF4444' : '#22C55E'}
+          stroke={pointerColor}
           strokeWidth="4.5"
           strokeLinecap="round"
         />
-        <circle cx={tipX} cy={tipY} r="6.5" fill={isPort ? '#EF4444' : '#22C55E'} />
+        <circle cx={tipX} cy={tipY} r="6.5" fill={pointerColor} />
         <circle cx="90" cy="90" r="7" fill="#F59E0B" />
       </svg>
     </div>
   );
 }
 
-export function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
+export function HeadingCogDial({
+  hdgDeg,
+  cogDeg,
+}: {
+  hdgDeg: number;
+  cogDeg: number;
+}) {
   const hRad = ((hdgDeg - 90) * Math.PI) / 180;
   const cRad = ((cogDeg - 90) * Math.PI) / 180;
   const hX = 90 + Math.cos(hRad) * 74;
@@ -542,7 +556,15 @@ export function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: num
         <text x="84" y="23" fontSize="15" fontWeight="800" fill="#38BDF8">
           N
         </text>
-        <line x1="90" y1="90" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
+        <line
+          x1="90"
+          y1="90"
+          x2={hX}
+          y2={hY}
+          stroke="#F59E0B"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+        />
         <circle cx={hX} cy={hY} r="6" fill="#F59E0B" />
         <line
           x1="90"
@@ -602,7 +624,10 @@ export function BarometerGauge({
         <span className="font-mono text-base font-bold text-[#F8FAFC] tabular-nums">
           {hpa} <span className="text-[10px] font-semibold text-[#38BDF8]">hPa</span>
         </span>
-        <span className="font-mono text-[10px] font-bold tabular-nums" style={{ color: strokeColor }}>
+        <span
+          className="font-mono text-[10px] font-bold tabular-nums"
+          style={{ color: strokeColor }}
+        >
           {delta3h > 0 ? `+${delta3h}` : delta3h} hPa
         </span>
       </div>
