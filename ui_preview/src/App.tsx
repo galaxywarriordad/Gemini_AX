@@ -430,23 +430,23 @@ function DepthGaugeCard({
   const safePct = Math.min(95, Math.max(4, (safetyDepthM / maxDepthScale) * 100));
 
   return (
-    <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
-      <div className="flex items-center justify-between text-xs font-bold">
+    <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
+      <div className="flex items-center justify-between text-[11px] font-bold">
         <span className="text-[#38BDF8]">DEPTH &amp; KEEL</span>
         <span className={shoalRisk ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
           {shoalRisk ? 'SHALLOW' : `CLR ${clearanceM}m`}
         </span>
       </div>
       <div className="my-1 flex items-baseline justify-between">
-        <span className={`text-2xl font-bold ${shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'}`}>
-          {depthM.toFixed(1)} <span className="text-xs text-[#38BDF8]">m</span>
+        <span className={`text-xl font-bold ${shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'}`}>
+          {depthM.toFixed(1)} <span className="text-[11px] text-[#38BDF8]">m</span>
         </span>
-        <span className="text-xs font-semibold text-[#F59E0B]">
+        <span className="text-[11px] font-semibold text-[#F59E0B]">
           Safe {safetyDepthM.toFixed(1)}m
         </span>
       </div>
       <div>
-        <div className="relative h-4 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
+        <div className="relative h-3.5 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
           <div
             className={`h-full transition-all duration-300 ${
               shoalRisk ? 'bg-[#EF4444]' : 'bg-[#38BDF8]'
@@ -476,21 +476,21 @@ function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
   const deltaKn = +(sogKn - stwKn).toFixed(1);
 
   return (
-    <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
-      <div className="flex items-center justify-between text-xs font-bold">
+    <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
+      <div className="flex items-center justify-between text-[11px] font-bold">
         <span className="text-[#38BDF8]">STW vs SOG</span>
         <span className={deltaKn >= 0 ? 'text-[#22C55E]' : 'text-[#F59E0B]'}>
           {deltaKn >= 0 ? `+${deltaKn}` : deltaKn} kn
         </span>
       </div>
 
-      <div className="my-1 space-y-2 text-xs">
+      <div className="my-1 space-y-1.5 text-[11px]">
         <div>
           <div className="flex justify-between font-semibold">
             <span className="text-[#38BDF8]">STW</span>
-            <span className="text-sm font-bold text-[#F8FAFC]">{stwKn.toFixed(1)} kn</span>
+            <span className="text-xs font-bold text-[#F8FAFC]">{stwKn.toFixed(1)} kn</span>
           </div>
-          <div className="mt-0.5 h-2.5 overflow-hidden rounded bg-[#070B10]">
+          <div className="mt-0.5 h-2 overflow-hidden rounded bg-[#070B10]">
             <div
               className="h-full bg-[#38BDF8] transition-all duration-300"
               style={{ width: `${stwPct}%` }}
@@ -501,9 +501,9 @@ function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
         <div>
           <div className="flex justify-between font-semibold">
             <span className="text-[#22C55E]">SOG</span>
-            <span className="text-sm font-bold text-[#F8FAFC]">{sogKn.toFixed(1)} kn</span>
+            <span className="text-xs font-bold text-[#F8FAFC]">{sogKn.toFixed(1)} kn</span>
           </div>
-          <div className="mt-0.5 h-2.5 overflow-hidden rounded bg-[#070B10]">
+          <div className="mt-0.5 h-2 overflow-hidden rounded bg-[#070B10]">
             <div
               className="h-full bg-[#22C55E] transition-all duration-300"
               style={{ width: `${sogPct}%` }}
@@ -517,24 +517,24 @@ function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
 
 function WindDialGauge({ angleDeg }: { angleDeg: number }) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const tipX = 90 + Math.cos(rad) * 68;
-  const tipY = 90 + Math.sin(rad) * 68;
+  const tipX = 90 + Math.cos(rad) * 74;
+  const tipY = 90 + Math.sin(rad) * 74;
 
   return (
-    <div className="flex items-center justify-center rounded-lg border border-[#38BDF8]/40 bg-[#070B10] p-1.5">
+    <div className="flex h-full min-h-[210px] items-center justify-center rounded-lg border border-[#38BDF8]/40 bg-[#070B10] p-1">
       <svg
         viewBox="0 0 180 180"
-        className="h-44 w-44"
+        className="h-52 w-52 sm:h-56 sm:w-56"
         role="img"
         aria-label="Wind angle dial"
       >
-        <circle cx="90" cy="90" r="74" fill="#090A0D" stroke="#38BDF8" strokeOpacity="0.65" strokeWidth="3" />
-        <circle cx="90" cy="90" r="48" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="90" y1="8" x2="90" y2="172" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
-        <line x1="8" y1="90" x2="172" y2="90" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
-        <text x="85" y="24" fontSize="13" fontWeight="800" fill="#F59E0B">B</text>
-        <text x="16" y="95" fontSize="13" fontWeight="800" fill="#EF4444">P</text>
-        <text x="154" y="95" fontSize="13" fontWeight="800" fill="#22C55E">S</text>
+        <circle cx="90" cy="90" r="80" fill="#090A0D" stroke="#38BDF8" strokeOpacity="0.65" strokeWidth="3" />
+        <circle cx="90" cy="90" r="52" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="90" y1="6" x2="90" y2="174" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
+        <line x1="6" y1="90" x2="174" y2="90" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
+        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#F59E0B">B</text>
+        <text x="12" y="96" fontSize="15" fontWeight="800" fill="#EF4444">P</text>
+        <text x="157" y="96" fontSize="15" fontWeight="800" fill="#22C55E">S</text>
         <line x1="90" y1="90" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="4.5" strokeLinecap="round" />
         <circle cx={tipX} cy={tipY} r="6.5" fill="#22C55E" />
         <circle cx="90" cy="90" r="7" fill="#F59E0B" />
@@ -546,24 +546,24 @@ function WindDialGauge({ angleDeg }: { angleDeg: number }) {
 function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
   const hRad = ((hdgDeg - 90) * Math.PI) / 180;
   const cRad = ((cogDeg - 90) * Math.PI) / 180;
-  const hX = 90 + Math.cos(hRad) * 68;
-  const hY = 90 + Math.sin(hRad) * 68;
-  const cX = 90 + Math.cos(cRad) * 60;
-  const cY = 90 + Math.sin(cRad) * 60;
+  const hX = 90 + Math.cos(hRad) * 74;
+  const hY = 90 + Math.sin(hRad) * 74;
+  const cX = 90 + Math.cos(cRad) * 65;
+  const cY = 90 + Math.sin(cRad) * 65;
 
   return (
-    <div className="flex items-center justify-center rounded-lg border border-[#F59E0B]/40 bg-[#070B10] p-1.5">
+    <div className="flex h-full min-h-[210px] items-center justify-center rounded-lg border border-[#F59E0B]/40 bg-[#070B10] p-1">
       <svg
         viewBox="0 0 180 180"
-        className="h-44 w-44"
+        className="h-52 w-52 sm:h-56 sm:w-56"
         role="img"
         aria-label="Heading and course over ground dial"
       >
-        <circle cx="90" cy="90" r="74" fill="#090A0D" stroke="#F59E0B" strokeOpacity="0.65" strokeWidth="3" />
-        <circle cx="90" cy="90" r="48" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="90" y1="8" x2="90" y2="172" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="8" y1="90" x2="172" y2="90" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <text x="85" y="24" fontSize="13" fontWeight="800" fill="#38BDF8">N</text>
+        <circle cx="90" cy="90" r="80" fill="#090A0D" stroke="#F59E0B" strokeOpacity="0.65" strokeWidth="3" />
+        <circle cx="90" cy="90" r="52" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="90" y1="6" x2="90" y2="174" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="6" y1="90" x2="174" y2="90" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <text x="84" y="23" fontSize="15" fontWeight="800" fill="#38BDF8">N</text>
         <line x1="90" y1="90" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
         <circle cx={hX} cy={hY} r="6" fill="#F59E0B" />
         <line x1="90" y1="90" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="3.6" strokeDasharray="6 3" strokeLinecap="round" />
@@ -662,7 +662,7 @@ function FallbackSolentChart({
   const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
 
   return (
-    <div className="h-full w-full bg-[#070B10] p-1.5">
+    <div className="h-full w-full bg-[#070B10] p-1">
       <svg
         viewBox="0 0 600 260"
         className="h-full w-full"
@@ -2107,7 +2107,7 @@ function App() {
                 </span>
               </div>
 
-              <section className="grid gap-5 xl:grid-cols-2">
+              <section className="grid items-stretch gap-5 xl:grid-cols-2">
                 {[false, true].map((second) => (
                   <article
                     key={String(second)}
@@ -2178,8 +2178,8 @@ function App() {
                     <div
                       className={
                         !second
-                          ? 'min-h-[280px] w-full flex-1 sm:min-h-[340px]'
-                          : 'aspect-[15/10] w-full'
+                          ? 'min-h-[340px] w-full flex-1 sm:min-h-[390px]'
+                          : 'min-h-[340px] w-full flex-1 sm:min-h-[390px]'
                       }
                     >
                       {second && secondary === 'AIS traffic' ? (
@@ -2397,7 +2397,7 @@ function App() {
                           telemetry={telemetry}
                         />
                       ) : (
-                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-2.5 text-[#F59E0B]">
+                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-2 text-[#F59E0B]">
                           {!second ? (
                             <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center">
                               <h3 className="text-xl font-bold text-[#F8FAFC]">
@@ -2411,11 +2411,11 @@ function App() {
                           ) : secondary === '2A · Instruments' ? (
                             <>
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1">
-                                <span className="text-xs font-bold text-[#F8FAFC]">
+                                <span className="text-[11px] font-bold text-[#F8FAFC]">
                                   2A · HELM &amp; PASSAGE GAUGES
                                 </span>
                                 <span
-                                  className={`rounded border px-2 py-0.5 text-[11px] font-bold ${
+                                  className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
                                     +keelClearanceM < 1.5
                                       ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
                                       : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
@@ -2425,7 +2425,7 @@ function App() {
                                 </span>
                               </div>
 
-                              <div className="my-1 grid grid-cols-2 gap-2">
+                              <div className="my-1 grid flex-1 grid-cols-2 gap-1.5">
                                 <DepthGaugeCard
                                   depthM={telemetry.depthM}
                                   safetyDepthM={safetyDepthNum}
@@ -2441,28 +2441,28 @@ function App() {
                                   cogDeg={telemetry.cogDeg}
                                 />
 
-                                <div className="flex items-center justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/70 px-3 py-2 text-xs">
+                                <div className="flex items-center justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/70 px-2.5 py-1.5">
                                   <div>
                                     <div className="text-[11px] font-bold text-[#38BDF8]">
                                       WIND · {windSideLabel}
                                     </div>
-                                    <div className="text-xl font-bold text-[#F8FAFC]">
+                                    <div className="text-lg font-bold text-[#F8FAFC]">
                                       {telemetry.windKn.toFixed(1)}{' '}
-                                      <span className="text-xs text-[#38BDF8]">kn</span>
+                                      <span className="text-[10px] text-[#38BDF8]">kn</span>
                                     </div>
                                   </div>
-                                  <div className="text-right text-xs font-bold text-[#22C55E]">
+                                  <div className="text-right text-[10px] font-bold text-[#22C55E]">
                                     AWA {Math.abs(Math.round(telemetry.windAngleDeg))}°{' '}
                                     {telemetry.windAngleDeg < 0 ? 'P' : 'S'}
                                   </div>
                                 </div>
 
-                                <div className="flex items-center justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-3 py-2 text-xs">
+                                <div className="flex items-center justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-2.5 py-1.5">
                                   <div>
                                     <div className="text-[11px] font-bold text-[#F59E0B]">
                                       HDG / COG
                                     </div>
-                                    <div className="text-lg font-bold text-[#F8FAFC]">
+                                    <div className="text-sm font-bold text-[#F8FAFC]">
                                       <span className="text-[#F59E0B]">
                                         H {Math.round(telemetry.hdgDeg)}°
                                       </span>{' '}
@@ -2471,14 +2471,14 @@ function App() {
                                       </span>
                                     </div>
                                   </div>
-                                  <div className="text-right text-[11px] font-semibold text-[#38BDF8]">
+                                  <div className="text-right text-[10px] font-semibold text-[#38BDF8]">
                                     Amber HDG · Green COG
                                   </div>
                                 </div>
                               </div>
 
                               <div
-                                className={`border-t border-[#F59E0B]/30 pt-1 text-center text-[11px] font-bold ${
+                                className={`border-t border-[#F59E0B]/30 pt-0.5 text-center text-[10px] font-bold ${
                                   staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
                                 }`}
                               >
