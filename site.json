@@ -1,0 +1,10 @@
+{
+  "description": "Manage a marine navigation and entertainment setup across two monitors and an e-paper display, with tools for charts, AIS, audio, and docked operation.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
