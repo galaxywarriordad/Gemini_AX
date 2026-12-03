@@ -1,3 +1,4 @@
+// server.mjs (drop-in fixes for AI budget check, empty-array fallbacks, and safe 3h pressure delta)
 import express from 'express';
 import {
   buildEdrPositionUrl,
@@ -21,13 +22,11 @@ const EDR_BASE_URL =
 const ROUTINE_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MINUTES || 30) * 60 * 1000;
 const HAZARD_RESERVE = Number(process.env.HAZARD_RESERVE_REQUESTS || 7);
 const AI_INTERVAL_MS = Number(process.env.AI_SPARE_POLL_MINUTES || 15) * 60 * 1000;
-// Conservative daily cap guard (adjust to match your DataHub plan allowance)
 const DAILY_QUOTA_CAP = Number(process.env.DAILY_QUOTA_CAP || 55);
 
-const forecastCache = new Map(); // key -> { fetchedAt, payload }
+const forecastCache = new Map();
 let lastAiPollAt = 0;
 
-// Daily quota tracker resetting at 00:00 UTC
 const quotaState = {
   dayUtc: currentUtcDay(),
   usedToday: 0,
@@ -55,11 +54,9 @@ function canSpendRequest(lane) {
   if (rem <= 0) return { allowed: false, reason: 'Daily quota exhausted (00:00 UTC reset)' };
 
   if (lane === 'hazard') {
-    // Hazard lane is allowed to dip into the reserved 7 calls
     return { allowed: true, reason: 'Hazard/changing-weather reserve permitted' };
   }
 
-  // Routine and AI lanes must leave HAZARD_RESERVE untouched
   const nonReserveBudget = Math.max(0, rem - HAZARD_RESERVE);
   if (nonReserveBudget <= 0) {
     return {
@@ -76,10 +73,10 @@ function canSpendRequest(lane) {
         reason: `AI 15m cadence active (${Math.ceil((AI_INTERVAL_MS - elapsed) / 1000)}s left)`,
       };
     }
-    if (nonReserveBudget < 2) {
+    if (nonReserveBudget < 1) {
       return {
         allowed: false,
-        reason: 'Insufficient spare quota beyond routine + hazard reserve',
+        reason: 'No spare quota beyond hazard reserve',
       };
     }
   }
@@ -97,6 +94,14 @@ function parseCoords(rawLat, rawLon) {
     lon: +lon.toFixed(4),
     bucketKey: `${lat.toFixed(2)},${lon.toFixed(2)}`,
   };
+}
+
+function pickSeries(covJson, keys) {
+  for (const key of keys) {
+    const rows = extractTimeSeriesFromCoverageJson(covJson, key);
+    if (Array.isArray(rows) && rows.length > 0) return rows;
+  }
+  return [];
 }
 
 function isWeatherChangingOrDangerous(hourlyRows) {
@@ -141,24 +146,12 @@ async function resolveCollectionAndInstance(apiKey) {
 }
 
 function normalizeEdrCoverage(covJson) {
-  const windSeries =
-    extractTimeSeriesFromCoverageJson(covJson, 'windSpeed10m') ||
-    extractTimeSeriesFromCoverageJson(covJson, 'windSpeed10m50thPercentile');
-  const gustSeries =
-    extractTimeSeriesFromCoverageJson(covJson, 'windGustSpeed10m') ||
-    extractTimeSeriesFromCoverageJson(covJson, 'windGustSpeed10m50thPercentile');
-  const dirSeries =
-    extractTimeSeriesFromCoverageJson(covJson, 'windDirectionFrom10m') ||
-    extractTimeSeriesFromCoverageJson(covJson, 'windDirectionFrom10m50thPercentile');
-  const mslpSeries =
-    extractTimeSeriesFromCoverageJson(covJson, 'mslp') ||
-    extractTimeSeriesFromCoverageJson(covJson, 'pressureReducedToMeanSeaLevel');
-  const visSeries =
-    extractTimeSeriesFromCoverageJson(covJson, 'visibility') ||
-    extractTimeSeriesFromCoverageJson(covJson, 'visibilityInMetres');
-  const codeSeries =
-    extractTimeSeriesFromCoverageJson(covJson, 'significantWeatherCode') ||
-    extractTimeSeriesFromCoverageJson(covJson, 'weatherSymbol');
+  const windSeries = pickSeries(covJson, ['windSpeed10m', 'windSpeed10m50thPercentile']);
+  const gustSeries = pickSeries(covJson, ['windGustSpeed10m', 'windGustSpeed10m50thPercentile']);
+  const dirSeries = pickSeries(covJson, ['windDirectionFrom10m', 'windDirectionFrom10m50thPercentile']);
+  const mslpSeries = pickSeries(covJson, ['mslp', 'pressureReducedToMeanSeaLevel']);
+  const visSeries = pickSeries(covJson, ['visibility', 'visibilityInMetres']);
+  const codeSeries = pickSeries(covJson, ['significantWeatherCode', 'weatherSymbol']);
 
   const baseAxis =
     windSeries.length > 0
@@ -167,22 +160,23 @@ function normalizeEdrCoverage(covJson) {
       ? mslpSeries
       : codeSeries;
 
-  const mslpHpaValues = mslpSeries
-    .map((pt) => (typeof pt.value === 'number' ? +(pt.value > 2000 ? pt.value / 100 : pt.value).toFixed(1) : null))
-    .filter((v) => typeof v === 'number');
+  const mslpByIndex = baseAxis.map((_, i) => {
+    const raw = mslpSeries[i]?.value;
+    return typeof raw === 'number' && Number.isFinite(raw)
+      ? +(raw > 2000 ? raw / 100 : raw).toFixed(1)
+      : null;
+  });
 
   return baseAxis.slice(0, 12).map((pt, idx) => {
     const rawCode = codeSeries[idx]?.value ?? null;
     const wx = getWeatherDisplay(rawCode);
     const windKn = msToKnots(windSeries[idx]?.value);
     const gustKn = msToKnots(gustSeries[idx]?.value);
-    const rawMslp = mslpSeries[idx]?.value;
-    const mslpHpa =
-      typeof rawMslp === 'number' ? +(rawMslp > 2000 ? rawMslp / 100 : rawMslp).toFixed(1) : null;
-    const historyWindow = mslpHpaValues.slice(Math.max(0, idx - 3), idx + 1);
+    const mslpHpa = mslpByIndex[idx];
+    const prev3h = idx >= 3 ? mslpByIndex[idx - 3] : mslpByIndex[0];
     const pressureTrend =
-      typeof mslpHpa === 'number'
-        ? getPressureTrend3h(historyWindow, mslpHpa)
+      typeof mslpHpa === 'number' && typeof prev3h === 'number'
+        ? getPressureTrend3h([prev3h, mslpHpa], mslpHpa)
         : { deltaHpa: 0, arrow: '→', label: 'STEADY' };
     const visibilityFlag = getVisibilityFlag(visSeries[idx]?.value ?? null);
 
