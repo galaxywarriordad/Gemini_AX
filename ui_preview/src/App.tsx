@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react';
+import { useEffect, useState, type PointerEvent } from 'react';
 
 type IconName =
   | 'grid'
@@ -46,6 +46,105 @@ function Icon({ name, className = 'h-5 w-5' }: { name: IconName; className?: str
     </svg>
   );
 }
+
+interface TelemetryState {
+  depthM: number;
+  stwKn: number;
+  sogKn: number;
+  hdgDeg: number;
+  cogDeg: number;
+  windKn: number;
+  windAngleDeg: number; // -180 (port) to +180 (stbd)
+  baroHpa: number;
+  baroTrend: 'STEADY' | 'RISING' | 'FALLING';
+  batteryV: number;
+  batteryPct: number;
+  solarW: number;
+  roPct: number;
+  gpsFix: boolean;
+  wpLabel: string;
+  wpNm: number;
+  shockG: number;
+}
+
+const scenarioPresets: Record<string, TelemetryState> = {
+  'Normal Passage': {
+    depthM: 12.4,
+    stwKn: 6.2,
+    sogKn: 5.8,
+    hdgDeg: 264,
+    cogDeg: 245,
+    windKn: 14.2,
+    windAngleDeg: -38,
+    baroHpa: 1016,
+    baroTrend: 'STEADY',
+    batteryV: 13.3,
+    batteryPct: 84,
+    solarW: 126,
+    roPct: 78,
+    gpsFix: false,
+    wpLabel: 'HURST N',
+    wpNm: 4.3,
+    shockG: 0.0,
+  },
+  'Spring Set/Drift': {
+    depthM: 9.6,
+    stwKn: 5.5,
+    sogKn: 7.4,
+    hdgDeg: 252,
+    cogDeg: 284,
+    windKn: 18.5,
+    windAngleDeg: 52,
+    baroHpa: 1012,
+    baroTrend: 'FALLING',
+    batteryV: 13.2,
+    batteryPct: 82,
+    solarW: 95,
+    roPct: 77,
+    gpsFix: true,
+    wpLabel: 'NEEDLES',
+    wpNm: 7.8,
+    shockG: 0.2,
+  },
+  'Shoal Alert': {
+    depthM: 3.1,
+    stwKn: 4.1,
+    sogKn: 3.7,
+    hdgDeg: 78,
+    cogDeg: 86,
+    windKn: 11.0,
+    windAngleDeg: 24,
+    baroHpa: 1015,
+    baroTrend: 'STEADY',
+    batteryV: 13.1,
+    batteryPct: 80,
+    solarW: 110,
+    roPct: 76,
+    gpsFix: true,
+    wpLabel: 'COWES ENT',
+    wpNm: 1.4,
+    shockG: 0.1,
+  },
+  'Shock / MOB': {
+    depthM: 8.8,
+    stwKn: 6.6,
+    sogKn: 6.1,
+    hdgDeg: 215,
+    cogDeg: 210,
+    windKn: 22.4,
+    windAngleDeg: -65,
+    baroHpa: 1004,
+    baroTrend: 'FALLING',
+    batteryV: 13.0,
+    batteryPct: 79,
+    solarW: 68,
+    roPct: 75,
+    gpsFix: true,
+    wpLabel: 'MOB MARK',
+    wpNm: 0.2,
+    shockG: 3.4,
+  },
+};
 
 const targets = [
   { name: 'SOLENT SPIRIT', type: 'Sailing', range: 1.2, cpa: 0.6, speed: 5.1 },
@@ -115,16 +214,225 @@ interface NavProfile {
   anchoringA: boolean;
 }
 
+function WindDialGauge({ speedKn, angleDeg }: { speedKn: number; angleDeg: number }) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  const tipX = 64 + Math.cos(rad) * 40;
+  const tipY = 64 + Math.sin(rad) * 40;
+  const side = angleDeg < 0 ? 'PORT' : 'STBD';
+
+  return (
+    <div className="flex flex-col items-center rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
+      <div className="flex w-full items-center justify-between text-[11px] font-bold">
+        <span className="text-[#38BDF8]">WIND DIAL</span>
+        <span className="text-[#22C55E]">{side}</span>
+      </div>
+      <svg
+        viewBox="0 0 128 128"
+        className="my-1 h-24 w-24"
+        role="img"
+        aria-label={`Wind ${speedKn.toFixed(1)} knots at ${Math.abs(Math.round(angleDeg))} degrees ${side}`}
+      >
+        <circle cx="64" cy="64" r="50" fill="#070B10" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="2" />
+        <circle cx="64" cy="64" r="30" fill="none" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
+        <line x1="64" y1="10" x2="64" y2="118" stroke="#38BDF8" strokeOpacity="0.22" />
+        <line x1="10" y1="64" x2="118" y2="64" stroke="#38BDF8" strokeOpacity="0.22" />
+        <text x="60" y="9" fontSize="9" fontWeight="700" fill="#F59E0B">B</text>
+        <text x="16" y="67" fontSize="9" fontWeight="700" fill="#EF4444">P</text>
+        <text x="106" y="67" fontSize="9" fontWeight="700" fill="#22C55E">S</text>
+        <line x1="64" y1="64" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
+        <circle cx={tipX} cy={tipY} r="4" fill="#22C55E" />
+        <circle cx="64" cy="64" r="5" fill="#F59E0B" />
+      </svg>
+      <div className="text-base font-bold text-[#F8FAFC]">
+        {speedKn.toFixed(1)} <span className="text-xs font-semibold text-[#38BDF8]">kn</span>
+      </div>
+      <div className="text-[11px] font-semibold text-[#38BDF8]">
+        AWA {Math.abs(Math.round(angleDeg))}° {angleDeg < 0 ? 'P' : 'S'}
+      </div>
+    </div>
+  );
+}
+
+function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
+  const hRad = ((hdgDeg - 90) * Math.PI) / 180;
+  const cRad = ((cogDeg - 90) * Math.PI) / 180;
+  const hX = 64 + Math.cos(hRad) * 40;
+  const hY = 64 + Math.sin(hRad) * 40;
+  const cX = 64 + Math.cos(cRad) * 36;
+  const cY = 64 + Math.sin(cRad) * 36;
+
+  return (
+    <div className="flex flex-col items-center rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
+      <div className="flex w-full items-center justify-between text-[11px] font-bold">
+        <span className="text-[#F59E0B]">HDG / COG</span>
+        <span className="text-[#22C55E]">SET/DRIFT</span>
+      </div>
+      <svg
+        viewBox="0 0 128 128"
+        className="my-1 h-24 w-24"
+        role="img"
+        aria-label={`Heading ${Math.round(hdgDeg)} degrees and COG ${Math.round(cogDeg)} degrees`}
+      >
+        <circle cx="64" cy="64" r="50" fill="#070B10" stroke="#F59E0B" strokeOpacity="0.45" strokeWidth="2" />
+        <line x1="64" y1="12" x2="64" y2="116" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
+        <line x1="12" y1="64" x2="116" y2="64" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
+        <text x="60" y="9" fontSize="9" fontWeight="700" fill="#38BDF8">N</text>
+        <line x1="64" y1="64" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="2.8" />
+        <circle cx={hX} cy={hY} r="3.5" fill="#F59E0B" />
+        <line x1="64" y1="64" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="2.4" strokeDasharray="4 2" />
+        <circle cx={cX} cy={cY} r="3.5" fill="#22C55E" />
+        <circle cx="64" cy="64" r="4" fill="#F8FAFC" />
+      </svg>
+      <div className="text-sm font-bold text-[#F8FAFC]">
+        <span className="text-[#F59E0B]">H {Math.round(hdgDeg)}°</span>{' '}
+        <span className="text-[#38BDF8]">/</span>{' '}
+        <span className="text-[#22C55E]">C {Math.round(cogDeg)}°</span>
+      </div>
+      <div className="text-[11px] font-semibold text-[#38BDF8]">
+        Amber HDG · Green COG
+      </div>
+    </div>
+  );
+}
+
+function DepthSpeedGaugePanel({
+  telemetry,
+  safetyDepthM,
+}: {
+  telemetry: TelemetryState;
+  safetyDepthM: number;
+}) {
+  const clearanceM = +(telemetry.depthM - safetyDepthM).toFixed(1);
+  const shoalRisk = clearanceM < 1.5;
+  const maxDepthScale = Math.max(20, Math.ceil(telemetry.depthM * 1.15));
+  const depthPct = Math.min(100, Math.max(4, (telemetry.depthM / maxDepthScale) * 100));
+  const safePct = Math.min(95, Math.max(4, (safetyDepthM / maxDepthScale) * 100));
+
+  const maxSpeedScale = Math.max(12, Math.ceil(Math.max(telemetry.stwKn, telemetry.sogKn) * 1.25));
+  const stwPct = Math.min(100, Math.max(5, (telemetry.stwKn / maxSpeedScale) * 100));
+  const sogPct = Math.min(100, Math.max(5, (telemetry.sogKn / maxSpeedScale) * 100));
+  const deltaKn = +(telemetry.sogKn - telemetry.stwKn).toFixed(1);
+
+  return (
+    <div className="grid gap-2.5 sm:grid-cols-2">
+      <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-3">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span className="text-[#38BDF8]">DEPTH &amp; KEEL CLEARANCE</span>
+          <span className={shoalRisk ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
+            {shoalRisk ? 'SHALLOW' : `CLR ${clearanceM}m`}
+          </span>
+        </div>
+        <div className="mt-1 flex items-baseline justify-between">
+          <span className={`text-2xl font-bold ${shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'}`}>
+            {telemetry.depthM.toFixed(1)} <span className="text-xs text-[#38BDF8]">m</span>
+          </span>
+          <span className="text-[11px] font-semibold text-[#F59E0B]">
+            Safe {safetyDepthM.toFixed(1)}m
+          </span>
+        </div>
+
+        <div className="relative mt-2.5 h-5 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
+          <div
+            className={`h-full transition-all duration-300 ${
+              shoalRisk ? 'bg-[#EF4444]' : 'bg-[#38BDF8]'
+            }`}
+            style={{ width: `${depthPct}%` }}
+          />
+          <div
+            title={`Safety contour ${safetyDepthM.toFixed(1)}m`}
+            className="absolute inset-y-0 w-0.5 bg-[#F59E0B]"
+            style={{ left: `${safePct}%` }}
+          />
+        </div>
+        <div className="mt-1 flex justify-between text-[10px] font-semibold text-[#38BDF8]">
+          <span>0m</span>
+          <span className="text-[#F59E0B]">| Safe {safetyDepthM.toFixed(1)}m</span>
+          <span>{maxDepthScale}m</span>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-3">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span className="text-[#38BDF8]">STW vs SOG SPEED</span>
+          <span className={deltaKn >= 0 ? 'text-[#22C55E]' : 'text-[#F59E0B]'}>
+            {deltaKn >= 0 ? `+${deltaKn}` : deltaKn} kn delta
+          </span>
+        </div>
+
+        <div className="mt-2 space-y-2 text-xs">
+          <div>
+            <div className="flex justify-between font-semibold">
+              <span className="text-[#38BDF8]">STW (Water)</span>
+              <span className="font-bold text-[#F8FAFC]">{telemetry.stwKn.toFixed(1)} kn</span>
+            </div>
+            <div className="mt-1 h-2.5 overflow-hidden rounded bg-[#070B10]">
+              <div
+                className="h-full bg-[#38BDF8] transition-all duration-300"
+                style={{ width: `${stwPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex justify-between font-semibold">
+              <span className="text-[#22C55E]">SOG (Ground)</span>
+              <span className="font-bold text-[#F8FAFC]">{telemetry.sogKn.toFixed(1)} kn</span>
+            </div>
+            <div className="mt-1 h-2.5 overflow-hidden rounded bg-[#070B10]">
+              <div
+                className="h-full bg-[#22C55E] transition-all duration-300"
+                style={{ width: `${sogPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BarometerGauge({ hpa, trend }: { hpa: number; trend: TelemetryState['baroTrend'] }) {
+  const pct = Math.min(100, Math.max(0, ((hpa - 970) / (1050 - 970)) * 100));
+  const trendColor =
+    trend === 'FALLING' ? 'text-[#EF4444]' : trend === 'RISING' ? 'text-[#22C55E]' : 'text-[#38BDF8]';
+
+  return (
+    <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-3">
+      <div className="flex items-center justify-between text-xs font-bold">
+        <span className="text-[#38BDF8]">BAROMETER</span>
+        <span className={trendColor}>{trend}</span>
+      </div>
+      <div className="mt-1 flex items-baseline gap-1.5">
+        <span className="text-xl font-bold text-[#F8FAFC]">{hpa}</span>
+        <span className="text-xs font-semibold text-[#38BDF8]">hPa</span>
+      </div>
+      <div className="mt-2 h-2.5 overflow-hidden rounded border border-[#38BDF8]/40 bg-[#070B10]">
+        <div
+          className="h-full bg-[#38BDF8] transition-all duration-300"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] font-semibold text-[#F59E0B]">
+        <span>970</span>
+        <span>1013 STD</span>
+        <span>1050</span>
+      </div>
+    </div>
+  );
+}
+
 function Chart({
   night,
   telemetryStatus,
   staleFeed,
   navProfile,
+  telemetry,
 }: {
   night: boolean;
   telemetryStatus: string;
   staleFeed: boolean;
   navProfile: NavProfile;
+  telemetry: TelemetryState;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
@@ -132,8 +440,8 @@ function Chart({
 
   const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
   const vesselY = navProfile.lookAhead ? 235 : 185;
-  const headingAngleRad = ((264 - 90) * Math.PI) / 180;
-  const cogAngleRad = ((245 - 90) * Math.PI) / 180;
+  const headingAngleRad = ((telemetry.hdgDeg - 90) * Math.PI) / 180;
+  const cogAngleRad = ((telemetry.cogDeg - 90) * Math.PI) / 180;
   const hdEndX = 300 + Math.cos(headingAngleRad) * 95;
   const hdEndY = vesselY + Math.sin(headingAngleRad) * 95;
   const cogEndX = 300 + Math.cos(cogAngleRad) * 115;
@@ -284,7 +592,7 @@ function Chart({
                       fontWeight="700"
                       fill="#F59E0B"
                     >
-                      HDG 264°
+                      HDG {Math.round(telemetry.hdgDeg)}°
                     </text>
                   )}
                 </g>
@@ -309,7 +617,7 @@ function Chart({
                       fontWeight="700"
                       fill="#22C55E"
                     >
-                      COG 245°
+                      COG {Math.round(telemetry.cogDeg)}°
                     </text>
                   )}
                 </g>
@@ -325,7 +633,7 @@ function Chart({
               {navProfile.soundingsS && (
                 <>
                   <text x="145" y="95" fontSize="11" fontWeight="700" fill="#38BDF8">
-                    {navProfile.declutteredText ? '14.2m' : 'SND 14.2m (LAT)'}
+                    {navProfile.declutteredText ? `${telemetry.depthM.toFixed(1)}m` : `SND ${telemetry.depthM.toFixed(1)}m`}
                   </text>
                   <text x="415" y="255" fontSize="11" fontWeight="700" fill="#EF4444">
                     {navProfile.declutteredText ? `${safetyDepth}m!` : `SHOAL ${safetyDepth}m (<SAFE)`}
@@ -534,12 +842,14 @@ function SwipeChartDeck({
   staleFeed,
   telemetryStatus,
   navProfile,
+  telemetry,
 }: {
   chartIndex: number;
   onChangeChart: (nextIndex: number) => void;
   staleFeed: boolean;
   telemetryStatus: string;
   navProfile: NavProfile;
+  telemetry: TelemetryState;
 }) {
   const [dragStartX, setDragStartX] = useState<number | null>(null);
   const active = chartDeck[chartIndex];
@@ -668,7 +978,7 @@ function SwipeChartDeck({
           <path d="M300 153l6 18-6-4-6 4Z" fill="#F59E0B" />
           {navProfile.textLabelsT && (
             <text x="312" y="169" fontSize="12" fontWeight="700" fill="#F8FAFC">
-              S/Y SOLSTICE
+              S/Y SOLSTICE · {Math.round(telemetry.hdgDeg)}°
             </text>
           )}
 
@@ -739,6 +1049,9 @@ function App() {
   const [docked, setDocked] = useState(false);
   const [theme, setTheme] = useState<'Day' | 'Night Dim' | 'Alert Wake'>('Night Dim');
   const [staleFeed, setStaleFeed] = useState(false);
+  const [liveTick, setLiveTick] = useState(true);
+  const [activeScenario, setActiveScenario] = useState<string>('Normal Passage');
+  const [telemetry, setTelemetry] = useState<TelemetryState>(scenarioPresets['Normal Passage']);
   const [alert, setAlert] = useState('Normal');
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialPage, setDialPage] = useState(0);
@@ -764,11 +1077,55 @@ function App() {
     anchoringA: true,
   });
 
+  useEffect(() => {
+    if (!liveTick || staleFeed) return;
+    const timer = window.setInterval(() => {
+      setTelemetry((prev) => {
+        const nextWindAngle = Math.max(-140, Math.min(140, prev.windAngleDeg + (Math.random() - 0.5) * 6));
+        const nextWindKn = Math.max(2, +(prev.windKn + (Math.random() - 0.5) * 0.6).toFixed(1));
+        const nextStw = Math.max(0.5, +(prev.stwKn + (Math.random() - 0.5) * 0.25).toFixed(1));
+        const nextSog = Math.max(0.5, +(prev.sogKn + (Math.random() - 0.5) * 0.3).toFixed(1));
+        const nextHdg = ((prev.hdgDeg + (Math.random() - 0.5) * 4) % 360 + 360) % 360;
+        const nextCog = ((prev.cogDeg + (Math.random() - 0.5) * 5) % 360 + 360) % 360;
+        const nextDepth = Math.max(1.2, +(prev.depthM + (Math.random() - 0.5) * 0.2).toFixed(1));
+        return {
+          ...prev,
+          depthM: nextDepth,
+          stwKn: nextStw,
+          sogKn: nextSog,
+          hdgDeg: nextHdg,
+          cogDeg: nextCog,
+          windKn: nextWindKn,
+          windAngleDeg: nextWindAngle,
+        };
+      });
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [liveTick, staleFeed]);
+
+  const applyScenario = (name: string) => {
+    const preset = scenarioPresets[name];
+    if (!preset) return;
+    setActiveScenario(name);
+    setTelemetry(preset);
+    if (name === 'Shock / MOB') {
+      setAlert('High-Urgency');
+      setTheme('Alert Wake');
+      setPlaying(false);
+    } else if (name === 'Shoal Alert') {
+      setAlert('Watch-Zone');
+    } else {
+      setAlert('Normal');
+    }
+  };
+
   const night = theme === 'Night Dim';
   const alertWake = theme === 'Alert Wake';
   const telemetryStatus = staleFeed
     ? 'STALE WATCHDOG · NO LIVE FEED'
-    : 'UDP NMEA · SIMULATED / NO LIVE FEED';
+    : liveTick
+    ? `UDP NMEA · SIM TICK · ${activeScenario.toUpperCase()}`
+    : `UDP NMEA · PAUSED · ${activeScenario.toUpperCase()}`;
 
   const paperPages = ['OVERVIEW', 'POWER', 'WEATHER', 'WATCHKEEPER', 'ALERTS'];
   const total = rails.reduce((n, r) => n + r.watts, 0);
@@ -830,7 +1187,7 @@ function App() {
   }`;
 
   const safetyDepthNum = navProfile.draftM + navProfile.bufferM;
-  const keelClearanceM = (12.4 - safetyDepthNum).toFixed(1);
+  const keelClearanceM = (telemetry.depthM - safetyDepthNum).toFixed(1);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#090A0D] font-sans text-[#F59E0B] tabular-nums">
@@ -957,24 +1314,35 @@ function App() {
 
         <main className="mx-auto max-w-[1600px] p-5 md:p-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F59E0B]/40 bg-[#0D0E12] px-4 py-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="font-bold tracking-wider text-[#F8FAFC]">COLOR KEY:</span>
-              <span className="flex items-center gap-1.5 font-semibold text-[#F59E0B]">
-                <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
-                Amber: Frames &amp; watch UI
-              </span>
-              <span className="flex items-center gap-1.5 font-semibold text-[#38BDF8]">
-                <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
-                Blue: Chart, nav &amp; weather
-              </span>
-              <span className="flex items-center gap-1.5 font-semibold text-[#22C55E]">
-                <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
-                Green: Online, clear &amp; nominal
-              </span>
-              <span className="flex items-center gap-1.5 font-semibold text-[#EF4444]">
-                <span className="h-2 w-2 rounded-full bg-[#EF4444]" />
-                Red: CPA &lt; 1.0 nm, alert &amp; stale feed
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold tracking-wider text-[#F8FAFC]">SCENARIO:</span>
+              {Object.keys(scenarioPresets).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={activeScenario === name}
+                  onClick={() => applyScenario(name)}
+                  className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
+                    activeScenario === name
+                      ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                      : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+                  }`}
+                >
+                  {name}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={liveTick}
+                onClick={() => setLiveTick(!liveTick)}
+                className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
+                  liveTick && !staleFeed
+                    ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+                }`}
+              >
+                {liveTick && !staleFeed ? 'Tick: ON' : 'Tick: OFF'}
+              </button>
             </div>
             <span
               className={`rounded border px-2 py-0.5 font-mono text-[11px] font-bold ${
@@ -1229,6 +1597,7 @@ function App() {
                           staleFeed={staleFeed}
                           telemetryStatus={telemetryStatus}
                           navProfile={navProfile}
+                          telemetry={telemetry}
                         />
                       ) : second && secondary === 'OpenCPN Profile' && !docked ? (
                         <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-4 text-[#F59E0B]">
@@ -1431,6 +1800,7 @@ function App() {
                           telemetryStatus={telemetryStatus}
                           staleFeed={staleFeed}
                           navProfile={navProfile}
+                          telemetry={telemetry}
                         />
                       ) : (
                         <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-4 text-[#F59E0B]">
@@ -1449,53 +1819,78 @@ function App() {
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
                                 <div>
                                   <h3 className="text-base font-bold text-[#F8FAFC]">
-                                    2A · Core Helm &amp; Passage Instruments
+                                    2A · Visual Helm &amp; Passage Gauges
                                   </h3>
                                   <p className="text-xs text-[#38BDF8]">
-                                    STW vs SOG stream/leeway check · Keel clearance vs safe depth · GPS fix &amp; WP
+                                    Wind dial · HDG/COG ring · Depth/keel bar · STW vs SOG speed bars
                                   </p>
                                 </div>
-                                <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[11px] font-bold text-[#22C55E]">
+                                <span
+                                  className={`rounded border px-2 py-0.5 text-[11px] font-bold ${
+                                    +keelClearanceM < 1.5
+                                      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                                      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
+                                  }`}
+                                >
                                   KEEL CLR {keelClearanceM} m
                                 </span>
                               </div>
 
-                              <div className="my-2 grid grid-cols-3 gap-2.5 text-center sm:grid-cols-4">
-                                {[
-                                  ['Depth', '12.4 m', `Safe ${safetyDepthNum.toFixed(1)}m`, 'text-[#38BDF8]'],
-                                  ['STW', '6.2 kn', 'Paddlewheel · sim', 'text-[#38BDF8]'],
-                                  ['SOG', '5.8 kn', 'GNSS · -0.4kn set', 'text-[#22C55E]'],
-                                  ['Wind', '14.2 kn', 'AWA 038° P · sim', 'text-[#38BDF8]'],
-                                  ['Heading', '264°', 'Mag/HDG · sim', 'text-[#38BDF8]'],
-                                  ['Battery', '13.3 V', '84% · 126W solar', 'text-[#22C55E]'],
-                                  ['RO tank', '78%', 'Fresh reserve', 'text-[#38BDF8]'],
-                                  ['GPS / WP', 'NO FIX', 'WP: — · 0.0 nm', 'text-[#F59E0B]'],
-                                ].map(([k, v, sub, tone]) => (
-                                  <div
-                                    key={k}
-                                    className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2.5"
-                                  >
-                                    <div className="text-[11px] font-semibold text-[#F59E0B]">
-                                      {k}
-                                    </div>
-                                    <div className={`mt-0.5 text-lg font-bold ${tone}`}>{v}</div>
-                                    <div className="mt-0.5 text-[10px] font-medium text-[#38BDF8]">
-                                      {sub}
-                                    </div>
-                                  </div>
-                                ))}
+                              <div className="my-2 grid gap-2.5 lg:grid-cols-[1.35fr_0.65fr_0.65fr]">
+                                <DepthSpeedGaugePanel
+                                  telemetry={telemetry}
+                                  safetyDepthM={safetyDepthNum}
+                                />
+                                <WindDialGauge
+                                  speedKn={telemetry.windKn}
+                                  angleDeg={telemetry.windAngleDeg}
+                                />
+                                <HeadingCogDial
+                                  hdgDeg={telemetry.hdgDeg}
+                                  cogDeg={telemetry.cogDeg}
+                                />
                               </div>
 
-                              <div className="border-t border-[#F59E0B]/30 pt-2 text-center text-xs font-semibold text-[#22C55E]">
-                                Steering · WINDVANE 0 W · Pypilot standby · Compressor hold OFF
-                                <br />
-                                <span
-                                  className={`text-[11px] font-bold ${
-                                    staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
-                                  }`}
-                                >
-                                  {telemetryStatus}
-                                </span>
+                              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                                <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2">
+                                  <span className="text-[#F59E0B]">Battery · </span>
+                                  <span className="font-bold text-[#22C55E]">
+                                    {telemetry.batteryV.toFixed(1)}V ({telemetry.batteryPct}%)
+                                  </span>
+                                  <span className="block text-[10px] text-[#38BDF8]">
+                                    Solar {telemetry.solarW}W · RO {telemetry.roPct}%
+                                  </span>
+                                </div>
+                                <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2">
+                                  <span className="text-[#F59E0B]">GPS / WP · </span>
+                                  <span className="font-bold text-[#F8FAFC]">
+                                    {telemetry.gpsFix ? 'FIX OK' : 'NO FIX'}
+                                  </span>
+                                  <span className="block text-[10px] text-[#38BDF8]">
+                                    {telemetry.wpLabel} · {telemetry.wpNm.toFixed(1)} nm
+                                  </span>
+                                </div>
+                                <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2">
+                                  <span className="text-[#F59E0B]">Shock / Log · </span>
+                                  <span
+                                    className={`font-bold ${
+                                      telemetry.shockG >= 2.0 ? 'text-[#EF4444]' : 'text-[#22C55E]'
+                                    }`}
+                                  >
+                                    {telemetry.shockG.toFixed(1)}G
+                                  </span>
+                                  <span className="block text-[10px] text-[#38BDF8]">
+                                    Windvane 0W · Pypilot stby
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div
+                                className={`mt-1.5 border-t border-[#F59E0B]/30 pt-1.5 text-center text-[11px] font-bold ${
+                                  staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
+                                }`}
+                              >
+                                {telemetryStatus}
                               </div>
                             </>
                           ) : secondary === '2B · Weather / MSI' ? (
@@ -1503,36 +1898,52 @@ function App() {
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
                                 <div>
                                   <h3 className="text-base font-bold text-[#F8FAFC]">
-                                    2B · Weather, MSI, Watch Log &amp; MOB
+                                    2B · Weather, Barometer, MSI, Log &amp; MOB
                                   </h3>
                                   <p className="text-xs text-[#38BDF8]">
-                                    Barometer trend · Warnings · Voyage log &amp; shock/MOB status
+                                    Pressure gauge · Warnings · Voyage log &amp; shock/MOB status
                                   </p>
                                 </div>
                                 <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
-                                  BARO 1016 hPa (STEADY)
+                                  {telemetry.baroHpa} hPa · {telemetry.baroTrend}
                                 </span>
                               </div>
 
-                              <div className="my-2 grid gap-2.5 sm:grid-cols-2">
-                                <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-3 text-xs">
-                                  <div className="font-bold text-[#38BDF8]">
-                                    WEATHER &amp; MSI BRIEF
-                                  </div>
-                                  <p className="mt-1.5 leading-5 text-[#F8FAFC]">
-                                    Solent · SW 3–4 (14 kn) · Sea slight · Vis good
-                                    <br />
-                                    Barometer: <span className="font-bold text-[#22C55E]">1016 hPa</span> · NAVTEX 518/490 kHz · HMCG MSI
-                                    <br />
-                                    Alert level: <span className="font-bold text-[#22C55E]">{alert}</span> · Starlink OFF (on-demand)
-                                  </p>
-                                </div>
+                              <div className="my-2 grid gap-2.5 lg:grid-cols-[0.7fr_1.3fr]">
+                                <BarometerGauge
+                                  hpa={telemetry.baroHpa}
+                                  trend={telemetry.baroTrend}
+                                />
 
-                                <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-3 text-xs">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="font-bold text-[#F59E0B]">
-                                      LOGBOOK, SHOCK &amp; MOB
-                                    </span>
+                                <div className="flex flex-col justify-between gap-2">
+                                  <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/80 p-2.5 text-xs">
+                                    <div className="font-bold text-[#38BDF8]">
+                                      WEATHER &amp; MSI BRIEF
+                                    </div>
+                                    <p className="mt-1 leading-5 text-[#F8FAFC]">
+                                      Solent · SW 3–4 ({telemetry.windKn.toFixed(1)} kn) · Sea slight · Vis good
+                                      <br />
+                                      NAVTEX 518/490 kHz · HMCG MSI · Alert:{' '}
+                                      <span className="font-bold text-[#22C55E]">{alert}</span> · Starlink OFF
+                                    </p>
+                                  </div>
+
+                                  <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5 text-xs">
+                                    <div>
+                                      <span className="font-bold text-[#F59E0B]">
+                                        LOGBOOK &amp; SHOCK:{' '}
+                                      </span>
+                                      <span
+                                        className={`font-bold ${
+                                          telemetry.shockG >= 2.0 ? 'text-[#EF4444]' : 'text-[#22C55E]'
+                                        }`}
+                                      >
+                                        {telemetry.shockG.toFixed(1)}G
+                                      </span>
+                                      <span className="block text-[11px] text-[#38BDF8]">
+                                        Auto-log active · Watchkeeper one-way Cubie A5E
+                                      </span>
+                                    </div>
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1545,17 +1956,11 @@ function App() {
                                       MOB MARK
                                     </button>
                                   </div>
-                                  <p className="mt-1.5 leading-5 text-[#F8FAFC]">
-                                    Auto-log: Passage snapshot ready · Last shock:{' '}
-                                    <span className="font-bold text-[#22C55E]">0.0G (None)</span>
-                                    <br />
-                                    Watchkeeper: One-way Cubie A5E · Alerts never auto-cleared
-                                  </p>
                                 </div>
                               </div>
 
                               <div
-                                className={`border-t border-[#F59E0B]/30 pt-2 text-center text-xs font-bold ${
+                                className={`border-t border-[#F59E0B]/30 pt-1.5 text-center text-[11px] font-bold ${
                                   staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
                                 }`}
                               >
@@ -1626,20 +2031,20 @@ function App() {
                         : [
                             [
                               'SOG',
-                              '—',
-                              staleFeed ? 'stale feed' : 'no feed',
-                              'text-[#EF4444]',
+                              staleFeed ? '—' : telemetry.sogKn.toFixed(1),
+                              staleFeed ? 'stale feed' : 'kn · sim',
+                              staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]',
                             ],
                             [
                               'COG',
-                              '—',
-                              staleFeed ? 'stale feed' : 'no feed',
-                              'text-[#EF4444]',
+                              staleFeed ? '—' : `${Math.round(telemetry.cogDeg)}°`,
+                              staleFeed ? 'stale feed' : 'sim',
+                              staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]',
                             ],
                             [
                               'NEXT WAYPOINT',
-                              '—',
-                              staleFeed ? 'stale feed' : 'not set',
+                              staleFeed ? '—' : telemetry.wpLabel,
+                              staleFeed ? 'stale feed' : `${telemetry.wpNm.toFixed(1)} nm`,
                               'text-[#38BDF8]',
                             ],
                           ]
@@ -1760,7 +2165,11 @@ function App() {
                               ? '[o ◎ WATCH]'
                               : '## URGENT ##',
                           ],
-                          ['POWER & WATER', '13.3V 84%', 'RO 78%'],
+                          [
+                            'POWER & WATER',
+                            `${telemetry.batteryV.toFixed(1)}V ${telemetry.batteryPct}%`,
+                            `RO ${telemetry.roPct}%`,
+                          ],
                           [
                             'WATCH / STEER',
                             staleFeed ? 'FEED STALE' : 'CUBIE OK',
@@ -1778,26 +2187,26 @@ function App() {
                       <div className="grid grid-cols-3 gap-3 py-4">
                         {(page === 1
                           ? [
-                              ['BATTERY', '84', '%'],
-                              ['BUS', '13.3', 'V'],
-                              ['RO', '78', '%'],
+                              ['BATTERY', String(telemetry.batteryPct), '%'],
+                              ['BUS', telemetry.batteryV.toFixed(1), 'V'],
+                              ['RO', String(telemetry.roPct), '%'],
                             ]
                           : page === 2
                           ? [
-                              ['WIND', '14.2', 'kn'],
-                              ['DIR', 'SW', ''],
+                              ['WIND', telemetry.windKn.toFixed(1), 'kn'],
+                              ['BARO', String(telemetry.baroHpa), 'hPa'],
                               ['SEA', 'SLIGHT', ''],
                             ]
                           : page === 3
                           ? [
-                              ['GNSS', '1', 's'],
-                              ['NAV', '1', 's'],
+                              ['DEPTH', telemetry.depthM.toFixed(1), 'm'],
+                              ['SOG', telemetry.sogKn.toFixed(1), 'kn'],
                               ['AIS', staleFeed ? 'STALE' : '12', staleFeed ? '' : 's'],
                             ]
                           : [
                               ['CRITICAL', alert === 'High-Urgency' ? '1' : '0', ''],
                               ['CAUTION', alert === 'Watch-Zone' ? '1' : '0', ''],
-                              ['ADVISORY', '1', ''],
+                              ['SHOCK', telemetry.shockG.toFixed(1), 'G'],
                             ]
                         ).map(([k, v, u]) => (
                           <div key={k}>
