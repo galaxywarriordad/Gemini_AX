@@ -1,0 +1,16 @@
+# Logitech ERGO M575S -> OpenCPN shortcuts (X11 + xdotool)
+# Repo source: marine/input/xbindkeysrc.m575s
+# Linked at runtime to: $HOME/.xbindkeysrc
+# Verify exact button numbers first with: xev | grep -i button
+
+# Forward Button (Top Index, Button 9) -> Toggle Auto-Follow (Ctrl + A)
+"xdotool key --clearmodifiers ctrl+a"
+  b:9
+
+# Back Button (Bottom Index, Button 8) -> Measure Pencil (M)
+"xdotool key --clearmodifiers m"
+  b:8
+
+# Middle Click / Scroll Wheel Push (Button 2) -> Drop Cursor Mark (Ctrl + M)
+"xdotool key --clearmodifiers ctrl+m"
+  b:2
