@@ -56,7 +56,7 @@ interface TelemetryState {
   windKn: number;
   windAngleDeg: number;
   baroHpa: number;
-  baroHistory3h: number[]; // [-3h, -2h, -1h, Now]
+  baroHistory3h: number[];
   baroTrend: 'STEADY' | 'RISING' | 'FALLING';
   batteryV: number;
   batteryPct: number;
@@ -78,6 +78,50 @@ interface ForecastSlot {
   solarWm2: number;
   note: string;
 }
+
+interface SatFrame {
+  step: string;
+  satSource: string;
+  cloudBandY: number;
+  frontOffsetX: number;
+  irTemp: string;
+  summary: string;
+}
+
+const satFrames: SatFrame[] = [
+  {
+    step: 'NOW',
+    satSource: 'EUMETSAT MSG IR10.8',
+    cloudBandY: 98,
+    frontOffsetX: 0,
+    irTemp: '-24°C',
+    summary: 'Broken cloud over Central Solent; frontal band approaching from SW.',
+  },
+  {
+    step: '+3h',
+    satSource: 'EUMETSAT HRV / VIS',
+    cloudBandY: 112,
+    frontOffsetX: 26,
+    irTemp: '-29°C',
+    summary: 'Rain & drizzle band crossing Wight and Portland; visibility dropping in showers.',
+  },
+  {
+    step: '+6h',
+    satSource: 'EUMETSAT IR10.8 + SOLAR',
+    cloudBandY: 128,
+    frontOffsetX: 54,
+    irTemp: '-33°C',
+    summary: 'Core cloud mass over English Channel; solar irradiance dipping during passage.',
+  },
+  {
+    step: '+12h',
+    satSource: 'EUMETSAT POST-FRONTAL',
+    cloudBandY: 82,
+    frontOffsetX: 88,
+    irTemp: '-14°C',
+    summary: 'Clearing behind trough with brighter NW breaks and easing swell.',
+  },
+];
 
 const initialForecastSlots: Record<'Open-Meteo' | 'Met Office' | 'EUMETSAT', ForecastSlot[]> = {
   'Open-Meteo': [
@@ -269,17 +313,17 @@ function DepthGaugeCard({
 
   return (
     <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
-      <div className="flex items-center justify-between text-[11px] font-bold">
+      <div className="flex items-center justify-between text-xs font-bold">
         <span className="text-[#38BDF8]">DEPTH &amp; KEEL</span>
         <span className={shoalRisk ? 'text-[#EF4444]' : 'text-[#22C55E]'}>
           {shoalRisk ? 'SHALLOW' : `CLR ${clearanceM}m`}
         </span>
       </div>
       <div className="my-1 flex items-baseline justify-between">
-        <span className={`text-xl font-bold ${shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'}`}>
+        <span className={`text-2xl font-bold ${shoalRisk ? 'text-[#EF4444]' : 'text-[#F8FAFC]'}`}>
           {depthM.toFixed(1)} <span className="text-xs text-[#38BDF8]">m</span>
         </span>
-        <span className="text-[11px] font-semibold text-[#F59E0B]">
+        <span className="text-xs font-semibold text-[#F59E0B]">
           Safe {safetyDepthM.toFixed(1)}m
         </span>
       </div>
@@ -315,20 +359,20 @@ function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
 
   return (
     <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
-      <div className="flex items-center justify-between text-[11px] font-bold">
+      <div className="flex items-center justify-between text-xs font-bold">
         <span className="text-[#38BDF8]">STW vs SOG</span>
         <span className={deltaKn >= 0 ? 'text-[#22C55E]' : 'text-[#F59E0B]'}>
           {deltaKn >= 0 ? `+${deltaKn}` : deltaKn} kn
         </span>
       </div>
 
-      <div className="my-1 space-y-1.5 text-xs">
+      <div className="my-1 space-y-2 text-xs">
         <div>
           <div className="flex justify-between font-semibold">
             <span className="text-[#38BDF8]">STW</span>
-            <span className="font-bold text-[#F8FAFC]">{stwKn.toFixed(1)} kn</span>
+            <span className="text-sm font-bold text-[#F8FAFC]">{stwKn.toFixed(1)} kn</span>
           </div>
-          <div className="mt-0.5 h-2 overflow-hidden rounded bg-[#070B10]">
+          <div className="mt-0.5 h-2.5 overflow-hidden rounded bg-[#070B10]">
             <div
               className="h-full bg-[#38BDF8] transition-all duration-300"
               style={{ width: `${stwPct}%` }}
@@ -339,9 +383,9 @@ function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
         <div>
           <div className="flex justify-between font-semibold">
             <span className="text-[#22C55E]">SOG</span>
-            <span className="font-bold text-[#F8FAFC]">{sogKn.toFixed(1)} kn</span>
+            <span className="text-sm font-bold text-[#F8FAFC]">{sogKn.toFixed(1)} kn</span>
           </div>
-          <div className="mt-0.5 h-2 overflow-hidden rounded bg-[#070B10]">
+          <div className="mt-0.5 h-2.5 overflow-hidden rounded bg-[#070B10]">
             <div
               className="h-full bg-[#22C55E] transition-all duration-300"
               style={{ width: `${sogPct}%` }}
@@ -355,27 +399,27 @@ function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
 
 function WindDialGauge({ angleDeg }: { angleDeg: number }) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const tipX = 74 + Math.cos(rad) * 54;
-  const tipY = 74 + Math.sin(rad) * 54;
+  const tipX = 90 + Math.cos(rad) * 68;
+  const tipY = 90 + Math.sin(rad) * 68;
 
   return (
-    <div className="flex items-center justify-center rounded-lg border border-[#38BDF8]/40 bg-[#070B10] p-2">
+    <div className="flex items-center justify-center rounded-lg border border-[#38BDF8]/40 bg-[#070B10] p-1.5">
       <svg
-        viewBox="0 0 148 148"
-        className="h-36 w-36"
+        viewBox="0 0 180 180"
+        className="h-44 w-44"
         role="img"
         aria-label="Wind angle dial"
       >
-        <circle cx="74" cy="74" r="60" fill="#090A0D" stroke="#38BDF8" strokeOpacity="0.6" strokeWidth="2.5" />
-        <circle cx="74" cy="74" r="38" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="74" y1="8" x2="74" y2="140" stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="1.5" />
-        <line x1="8" y1="74" x2="140" y2="74" stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="1.5" />
-        <text x="70" y="22" fontSize="11" fontWeight="800" fill="#F59E0B">B</text>
-        <text x="16" y="78" fontSize="11" fontWeight="800" fill="#EF4444">P</text>
-        <text x="124" y="78" fontSize="11" fontWeight="800" fill="#22C55E">S</text>
-        <line x1="74" y1="74" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="4" strokeLinecap="round" />
-        <circle cx={tipX} cy={tipY} r="5.5" fill="#22C55E" />
-        <circle cx="74" cy="74" r="6" fill="#F59E0B" />
+        <circle cx="90" cy="90" r="74" fill="#090A0D" stroke="#38BDF8" strokeOpacity="0.65" strokeWidth="3" />
+        <circle cx="90" cy="90" r="48" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="90" y1="8" x2="90" y2="172" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
+        <line x1="8" y1="90" x2="172" y2="90" stroke="#38BDF8" strokeOpacity="0.3" strokeWidth="1.5" />
+        <text x="85" y="24" fontSize="13" fontWeight="800" fill="#F59E0B">B</text>
+        <text x="16" y="95" fontSize="13" fontWeight="800" fill="#EF4444">P</text>
+        <text x="154" y="95" fontSize="13" fontWeight="800" fill="#22C55E">S</text>
+        <line x1="90" y1="90" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="4.5" strokeLinecap="round" />
+        <circle cx={tipX} cy={tipY} r="6.5" fill="#22C55E" />
+        <circle cx="90" cy="90" r="7" fill="#F59E0B" />
       </svg>
     </div>
   );
@@ -384,29 +428,29 @@ function WindDialGauge({ angleDeg }: { angleDeg: number }) {
 function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
   const hRad = ((hdgDeg - 90) * Math.PI) / 180;
   const cRad = ((cogDeg - 90) * Math.PI) / 180;
-  const hX = 74 + Math.cos(hRad) * 54;
-  const hY = 74 + Math.sin(hRad) * 54;
-  const cX = 74 + Math.cos(cRad) * 48;
-  const cY = 74 + Math.sin(cRad) * 48;
+  const hX = 90 + Math.cos(hRad) * 68;
+  const hY = 90 + Math.sin(hRad) * 68;
+  const cX = 90 + Math.cos(cRad) * 60;
+  const cY = 90 + Math.sin(cRad) * 60;
 
   return (
-    <div className="flex items-center justify-center rounded-lg border border-[#F59E0B]/40 bg-[#070B10] p-2">
+    <div className="flex items-center justify-center rounded-lg border border-[#F59E0B]/40 bg-[#070B10] p-1.5">
       <svg
-        viewBox="0 0 148 148"
-        className="h-36 w-36"
+        viewBox="0 0 180 180"
+        className="h-44 w-44"
         role="img"
         aria-label="Heading and course over ground dial"
       >
-        <circle cx="74" cy="74" r="60" fill="#090A0D" stroke="#F59E0B" strokeOpacity="0.6" strokeWidth="2.5" />
-        <circle cx="74" cy="74" r="38" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="74" y1="8" x2="74" y2="140" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <line x1="8" y1="74" x2="140" y2="74" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
-        <text x="70" y="22" fontSize="11" fontWeight="800" fill="#38BDF8">N</text>
-        <line x1="74" y1="74" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="3.8" strokeLinecap="round" />
-        <circle cx={hX} cy={hY} r="5" fill="#F59E0B" />
-        <line x1="74" y1="74" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="3.2" strokeDasharray="5 3" strokeLinecap="round" />
-        <circle cx={cX} cy={cY} r="5" fill="#22C55E" />
-        <circle cx="74" cy="74" r="5.5" fill="#F8FAFC" />
+        <circle cx="90" cy="90" r="74" fill="#090A0D" stroke="#F59E0B" strokeOpacity="0.65" strokeWidth="3" />
+        <circle cx="90" cy="90" r="48" fill="none" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="90" y1="8" x2="90" y2="172" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <line x1="8" y1="90" x2="172" y2="90" stroke="#38BDF8" strokeOpacity="0.25" strokeDasharray="4 4" />
+        <text x="85" y="24" fontSize="13" fontWeight="800" fill="#38BDF8">N</text>
+        <line x1="90" y1="90" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
+        <circle cx={hX} cy={hY} r="6" fill="#F59E0B" />
+        <line x1="90" y1="90" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="3.6" strokeDasharray="6 3" strokeLinecap="round" />
+        <circle cx={cX} cy={cY} r="6" fill="#22C55E" />
+        <circle cx="90" cy="90" r="6.5" fill="#F8FAFC" />
       </svg>
     </div>
   );
@@ -989,14 +1033,33 @@ function WeatherForecastPanel({
   telemetryStatus: string;
   onNotify: (msg: string) => void;
 }) {
+  const [paneMode, setPaneMode] = useState<'forecast' | 'satellite'>('forecast');
+  const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
+  const [satIdx, setSatIdx] = useState(0);
   const [source, setSource] = useState<'Open-Meteo' | 'Met Office' | 'EUMETSAT'>('Open-Meteo');
   const [slotsBySource, setSlotsBySource] = useState(initialForecastSlots);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState(0);
   const [fetching, setFetching] = useState(false);
-  const [fetchNote, setFetchNote] = useState('Cached Solent model · Scroll L/R for steps');
+  const [fetchNote, setFetchNote] = useState('Cached Solent model · Swipe L/R for Satellite');
 
   const slots = slotsBySource[source];
   const activeSlot = slots[selectedSlotIdx] ?? slots[0];
+  const activeSat = satFrames[satIdx] ?? satFrames[0];
+
+  const handleWeatherPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    setSwipeStartX(e.clientX);
+  };
+
+  const handleWeatherPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (swipeStartX === null) return;
+    const dx = e.clientX - swipeStartX;
+    setSwipeStartX(null);
+    if (Math.abs(dx) >= 45) {
+      setPaneMode(dx < 0 ? 'satellite' : 'forecast');
+    }
+  };
 
   const fetchOpenMeteoForecast = async () => {
     setFetching(true);
@@ -1063,134 +1126,265 @@ function WeatherForecastPanel({
   };
 
   return (
-    <div className="flex h-full flex-col justify-between overflow-y-auto bg-[#090A0D] p-3 text-[#F59E0B]">
+    <div
+      onPointerDown={handleWeatherPointerDown}
+      onPointerUp={handleWeatherPointerUp}
+      className="flex h-full select-none flex-col justify-between overflow-y-auto bg-[#090A0D] p-3 text-[#F59E0B]"
+    >
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(['Open-Meteo', 'Met Office', 'EUMETSAT'] as const).map((src) => (
-            <button
-              key={src}
-              type="button"
-              aria-pressed={source === src}
-              onClick={() => {
-                setSource(src);
-                setSelectedSlotIdx(0);
-              }}
-              className={`${button} min-h-8 border px-2 text-[11px] font-bold ${
-                source === src
-                  ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                  : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
-              }`}
-            >
-              {src}
-            </button>
-          ))}
-        </div>
-
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            disabled={fetching}
-            onClick={fetchOpenMeteoForecast}
-            className={`${button} min-h-8 border border-[#22C55E] bg-[#09150E] px-2.5 text-[11px] font-bold text-[#22C55E] disabled:opacity-50`}
+            aria-pressed={paneMode === 'forecast'}
+            onClick={() => setPaneMode('forecast')}
+            className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
+              paneMode === 'forecast'
+                ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+            }`}
           >
-            {fetching ? 'Fetching…' : 'Sync Open-Meteo'}
+            1/2 · Forecast &amp; Brief
           </button>
+          <button
+            type="button"
+            aria-pressed={paneMode === 'satellite'}
+            onClick={() => setPaneMode('satellite')}
+            className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
+              paneMode === 'satellite'
+                ? 'border-[#22C55E] bg-[#22C55E] text-[#090A0D]'
+                : 'border-[#38BDF8]/40 bg-[#090A0D] text-[#38BDF8]'
+            }`}
+          >
+            2/2 · Satellite Forecast (Swipe)
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {paneMode === 'forecast' ? (
+            <button
+              type="button"
+              disabled={fetching}
+              onClick={fetchOpenMeteoForecast}
+              className={`${button} min-h-8 border border-[#22C55E] bg-[#09150E] px-2.5 text-[11px] font-bold text-[#22C55E] disabled:opacity-50`}
+            >
+              {fetching ? 'Fetching…' : 'Sync Open-Meteo'}
+            </button>
+          ) : (
+            <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[11px] font-bold text-[#22C55E]">
+              {activeSat.satSource}
+            </span>
+          )}
           <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
             {telemetry.baroHpa} hPa · {telemetry.baroTrend}
           </span>
         </div>
       </div>
 
-      <div className="my-1.5 grid gap-2 sm:grid-cols-[156px_1fr]">
-        <BarometerGauge
-          hpa={telemetry.baroHpa}
-          trend={telemetry.baroTrend}
-          history3h={telemetry.baroHistory3h}
-        />
-
-        <div className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 text-xs">
-          <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
-            <span>BBC RADIO SHIPPING SUMMARY</span>
-            <span className="text-[10px] text-[#22C55E]">WIGHT · PORTLAND · PLYMOUTH</span>
+      {paneMode === 'satellite' ? (
+        <div className="my-1.5 flex flex-1 flex-col justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {satFrames.map((fr, idx) => (
+                <button
+                  key={fr.step}
+                  type="button"
+                  aria-pressed={satIdx === idx}
+                  onClick={() => setSatIdx(idx)}
+                  className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
+                    satIdx === idx
+                      ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                      : 'border-[#F59E0B]/40 bg-[#0D0E12] text-[#F59E0B]'
+                  }`}
+                >
+                  {fr.step}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] font-semibold text-[#38BDF8]">
+              IR Top: <strong className="text-[#F8FAFC]">{activeSat.irTemp}</strong> · Swipe L/R for Brief
+            </span>
           </div>
-          <p className="mt-1 leading-4 text-[#F8FAFC]">
-            <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Slight/mod sea; rain then drizzle; vis good, occ poor.
-            <br />
-            <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 in Portland). Mod/rough becoming slight/mod; rain/drizzle; vis mod/good.
-          </p>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#38BDF8]/25 pt-1 text-[10px] text-[#38BDF8]">
-            <span>{fetchNote}</span>
-            <span className="font-bold text-[#22C55E]">{activeSlot.note}</span>
+
+          <div className="relative flex-1 overflow-hidden rounded-lg border border-[#38BDF8]/40 bg-[#05080D]">
+            <svg
+              viewBox="0 0 520 190"
+              className="h-full w-full"
+              role="img"
+              aria-label={`Satellite weather forecast ${activeSat.step}: ${activeSat.summary}`}
+            >
+              <rect x="0" y="0" width="520" height="190" fill="#05080D" />
+              {[38, 76, 114, 152].map((y) => (
+                <line key={y} x1="0" y1={y} x2="520" y2={y} stroke="#38BDF8" strokeOpacity="0.14" strokeDasharray="3 4" />
+              ))}
+              {[104, 208, 312, 416].map((x) => (
+                <line key={x} x1={x} y1="0" x2={x} y2="190" stroke="#38BDF8" strokeOpacity="0.14" strokeDasharray="3 4" />
+              ))}
+
+              {/* Simplified UK / Channel / Solent reference outline */}
+              <path
+                d="M 110 22 L 155 18 L 190 48 L 235 66 L 265 92 L 220 112 L 165 104 L 118 82 Z"
+                fill="#0D1824"
+                stroke="#38BDF8"
+                strokeOpacity="0.55"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M 145 145 L 260 132 L 380 124 L 495 138 L 495 185 L 145 185 Z"
+                fill="#0A131D"
+                stroke="#38BDF8"
+                strokeOpacity="0.4"
+                strokeWidth="1.2"
+              />
+
+              {/* Moving satellite cloud/frontal forecast band */}
+              <ellipse
+                cx={210 + activeSat.frontOffsetX}
+                cy={activeSat.cloudBandY}
+                rx="92"
+                ry="34"
+                fill="#38BDF8"
+                fillOpacity="0.22"
+                stroke="#38BDF8"
+                strokeWidth="1.6"
+                strokeDasharray="5 3"
+              />
+              <ellipse
+                cx={235 + activeSat.frontOffsetX}
+                cy={activeSat.cloudBandY - 8}
+                rx="56"
+                ry="18"
+                fill="#F8FAFC"
+                fillOpacity="0.18"
+              />
+
+              {/* Solent marker */}
+              <circle cx="215" cy="108" r="5" fill="#F59E0B" />
+              <text x="224" y="112" fontSize="11" fontWeight="700" fill="#F59E0B">
+                SOLENT ({activeSat.step})
+              </text>
+            </svg>
+          </div>
+
+          <div className="rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/75 px-2.5 py-1.5 text-xs text-[#F8FAFC]">
+            <span className="font-bold text-[#38BDF8]">SAT FORECAST: </span>
+            {activeSat.summary}
           </div>
         </div>
-      </div>
-
-      <div className="my-1">
-        <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
-          <span className="text-[#38BDF8]">FORECAST HORIZON (SCROLL L/R OR SELECT)</span>
-          <span className="text-[#22C55E]">
-            {source} · {activeSlot.label}: {activeSlot.windKn} kn ({activeSlot.windDir}) · {activeSlot.baroHpa} hPa · {activeSlot.waveM}m sea
-          </span>
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {slots.map((slot, idx) => {
-            const active = selectedSlotIdx === idx;
-            return (
+      ) : (
+        <>
+          <div className="my-1 flex flex-wrap items-center gap-1.5">
+            {(['Open-Meteo', 'Met Office', 'EUMETSAT'] as const).map((src) => (
               <button
-                key={slot.label}
+                key={src}
                 type="button"
-                aria-pressed={active}
-                onClick={() => setSelectedSlotIdx(idx)}
-                className={`${button} min-h-0 min-w-[116px] shrink-0 border p-2 text-left ${
-                  active
-                    ? 'border-[#38BDF8] bg-[#0B1926] text-[#F8FAFC]'
-                    : 'border-[#F59E0B]/35 bg-[#0D0E12] text-[#F59E0B]'
+                aria-pressed={source === src}
+                onClick={() => {
+                  setSource(src);
+                  setSelectedSlotIdx(0);
+                }}
+                className={`${button} min-h-8 border px-2 text-[11px] font-bold ${
+                  source === src
+                    ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                    : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
                 }`}
               >
-                <div className="flex items-center justify-between text-[11px] font-extrabold">
-                  <span className="text-[#38BDF8]">{slot.label}</span>
-                  <span className="text-[#22C55E]">{slot.baroHpa}</span>
-                </div>
-                <div className="mt-0.5 text-sm font-bold text-[#F8FAFC]">
-                  {slot.windKn} <span className="text-[10px] text-[#38BDF8]">kn</span>
-                </div>
-                <div className="text-[10px] font-semibold text-[#F59E0B]">
-                  {slot.windDir} · G{slot.gustKn}
-                </div>
-                <div className="mt-0.5 text-[10px] text-[#22C55E]">
-                  Sea {slot.waveM}m · {slot.solarWm2}W/m²
-                </div>
+                {src}
               </button>
-            );
-          })}
-        </div>
-      </div>
+            ))}
+          </div>
 
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-2.5 py-1.5 text-xs">
-        <div>
-          <span className="font-bold text-[#F59E0B]">MSI &amp; SHOCK: </span>
-          <span
-            className={`font-bold ${
-              telemetry.shockG >= 2.0 ? 'text-[#EF4444]' : 'text-[#22C55E]'
-            }`}
-          >
-            {telemetry.shockG.toFixed(1)}G
-          </span>
-          <span className="ml-2 text-[10px] text-[#38BDF8]">
-            NAVTEX 518/490 kHz · Alert: {alert} · Starlink OFF
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() =>
-            onNotify('MOB drill logged in preview only. No distress/DSC signal transmitted.')
-          }
-          className={`${button} min-h-8 border border-[#EF4444] bg-[#240B0E] px-2.5 text-[11px] font-extrabold text-[#EF4444]`}
-        >
-          MOB MARK
-        </button>
-      </div>
+          <div className="my-1 grid gap-2 sm:grid-cols-[156px_1fr]">
+            <BarometerGauge
+              hpa={telemetry.baroHpa}
+              trend={telemetry.baroTrend}
+              history3h={telemetry.baroHistory3h}
+            />
+
+            <div className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 text-xs">
+              <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
+                <span>BBC RADIO SHIPPING SUMMARY</span>
+                <span className="text-[10px] text-[#22C55E]">WIGHT · PORTLAND · PLYMOUTH</span>
+              </div>
+              <p className="mt-1 leading-4 text-[#F8FAFC]">
+                <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Slight/mod sea; rain then drizzle; vis good, occ poor.
+                <br />
+                <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 in Portland). Mod/rough becoming slight/mod; rain/drizzle; vis mod/good.
+              </p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#38BDF8]/25 pt-1 text-[10px] text-[#38BDF8]">
+                <span>{fetchNote}</span>
+                <span className="font-bold text-[#22C55E]">{activeSlot.note}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="my-1">
+            <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
+              <span className="text-[#38BDF8]">FORECAST HORIZON (SCROLL L/R OR SELECT)</span>
+              <span className="text-[#22C55E]">
+                {source} · {activeSlot.label}: {activeSlot.windKn} kn ({activeSlot.windDir}) · {activeSlot.baroHpa} hPa · {activeSlot.waveM}m sea
+              </span>
+            </div>
+
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {slots.map((slot, idx) => {
+                const active = selectedSlotIdx === idx;
+                return (
+                  <button
+                    key={slot.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedSlotIdx(idx)}
+                    className={`${button} min-h-0 min-w-[116px] shrink-0 border p-2 text-left ${
+                      active
+                        ? 'border-[#38BDF8] bg-[#0B1926] text-[#F8FAFC]'
+                        : 'border-[#F59E0B]/35 bg-[#0D0E12] text-[#F59E0B]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-extrabold">
+                      <span className="text-[#38BDF8]">{slot.label}</span>
+                      <span className="text-[#22C55E]">{slot.baroHpa}</span>
+                    </div>
+                    <div className="mt-0.5 text-sm font-bold text-[#F8FAFC]">
+                      {slot.windKn} <span className="text-[10px] text-[#38BDF8]">kn</span>
+                    </div>
+                    <div className="text-[10px] font-semibold text-[#F59E0B]">
+                      {slot.windDir} · G{slot.gustKn}
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-[#22C55E]">
+                      Sea {slot.waveM}m · {slot.solarWm2}W/m²
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-2.5 py-1.5 text-xs">
+            <div>
+              <span className="font-bold text-[#F59E0B]">MSI &amp; SHOCK: </span>
+              <span
+                className={`font-bold ${
+                  telemetry.shockG >= 2.0 ? 'text-[#EF4444]' : 'text-[#22C55E]'
+                }`}
+              >
+                {telemetry.shockG.toFixed(1)}G
+              </span>
+              <span className="ml-2 text-[10px] text-[#38BDF8]">
+                NAVTEX 518/490 kHz · Alert: {alert} · Starlink OFF
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onNotify('MOB drill logged in preview only. No distress/DSC signal transmitted.')
+              }
+              className={`${button} min-h-8 border border-[#EF4444] bg-[#240B0E] px-2.5 text-[11px] font-extrabold text-[#EF4444]`}
+            >
+              MOB MARK
+            </button>
+          </div>
+        </>
+      )}
 
       <div
         className={`mt-1 border-t border-[#F59E0B]/30 pt-1 text-center text-[11px] font-bold ${
@@ -1965,7 +2159,7 @@ function App() {
                           navProfile={navProfile}
                         />
                       ) : (
-                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-3 text-[#F59E0B]">
+                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-2.5 text-[#F59E0B]">
                           {!second ? (
                             <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center">
                               <h3 className="text-xl font-bold text-[#F8FAFC]">
@@ -1979,14 +2173,9 @@ function App() {
                           ) : secondary === '2A · Instruments' ? (
                             <>
                               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1">
-                                <div>
-                                  <h3 className="text-sm font-bold text-[#F8FAFC]">
-                                    2A · Visual Helm &amp; Passage Gauges
-                                  </h3>
-                                  <p className="text-[11px] text-[#38BDF8]">
-                                    2×3 layout · Row 1 Depth/STW · Row 2 Large Dials · Row 3 Dial readouts
-                                  </p>
-                                </div>
+                                <span className="text-xs font-bold text-[#F8FAFC]">
+                                  2A · HELM &amp; PASSAGE GAUGES
+                                </span>
                                 <span
                                   className={`rounded border px-2 py-0.5 text-[11px] font-bold ${
                                     +keelClearanceM < 1.5
@@ -1998,7 +2187,7 @@ function App() {
                                 </span>
                               </div>
 
-                              <div className="my-1.5 grid grid-cols-2 gap-2">
+                              <div className="my-1 grid grid-cols-2 gap-2">
                                 <DepthGaugeCard
                                   depthM={telemetry.depthM}
                                   safetyDepthM={safetyDepthNum}
@@ -2016,15 +2205,15 @@ function App() {
 
                                 <div className="flex items-center justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/70 px-3 py-2 text-xs">
                                   <div>
-                                    <div className="text-[10px] font-bold text-[#38BDF8]">
+                                    <div className="text-[11px] font-bold text-[#38BDF8]">
                                       WIND · {windSideLabel}
                                     </div>
-                                    <div className="text-lg font-bold text-[#F8FAFC]">
+                                    <div className="text-xl font-bold text-[#F8FAFC]">
                                       {telemetry.windKn.toFixed(1)}{' '}
                                       <span className="text-xs text-[#38BDF8]">kn</span>
                                     </div>
                                   </div>
-                                  <div className="text-right text-[11px] font-semibold text-[#22C55E]">
+                                  <div className="text-right text-xs font-bold text-[#22C55E]">
                                     AWA {Math.abs(Math.round(telemetry.windAngleDeg))}°{' '}
                                     {telemetry.windAngleDeg < 0 ? 'P' : 'S'}
                                   </div>
@@ -2032,10 +2221,10 @@ function App() {
 
                                 <div className="flex items-center justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-3 py-2 text-xs">
                                   <div>
-                                    <div className="text-[10px] font-bold text-[#F59E0B]">
+                                    <div className="text-[11px] font-bold text-[#F59E0B]">
                                       HDG / COG
                                     </div>
-                                    <div className="text-base font-bold text-[#F8FAFC]">
+                                    <div className="text-lg font-bold text-[#F8FAFC]">
                                       <span className="text-[#F59E0B]">
                                         H {Math.round(telemetry.hdgDeg)}°
                                       </span>{' '}
