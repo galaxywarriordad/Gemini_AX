@@ -60,7 +60,7 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
       <div className="my-1 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
         <svg
           viewBox="0 0 230 190"
-          className="h-full max-h-[215px] w-full max-w-[300px]"
+          className="h-full max-h-[258px] w-full max-w-[360px]"
           role="img"
           aria-label={`AIS CPA radar plot at ${rangeNm} nautical miles`}
         >
@@ -145,7 +145,7 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
         </svg>
       </div>
 
-      <div className="grid shrink-0 grid-cols-3 gap-1.5 text-[10px]">
+      <div className="grid shrink-0 grid-cols-6 gap-1 text-[9px]">
         {targets.map((t, i) => {
           const danger = t.cpa < 1.0;
           const selected = i === selectedIdx;
@@ -154,7 +154,7 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
               key={t.name}
               type="button"
               onClick={() => setSelectedIdx(i)}
-              className={`cursor-pointer truncate rounded border px-2 py-1 text-left ${
+              className={`min-w-0 cursor-pointer truncate rounded border px-1.5 py-1 text-left ${
                 selected
                   ? 'border-[#38BDF8] bg-[#0B1926]'
                   : danger
@@ -169,8 +169,8 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
               >
                 {i + 1}·{t.name}
               </div>
-              <div className="truncate text-[9px] text-[#F8FAFC]">
-                R{t.range}·CPA{t.cpa}·{t.speed}kn
+              <div className="truncate font-mono text-[8px] text-[#F8FAFC]">
+                R{t.range}·CPA{t.cpa}
               </div>
             </button>
           );
