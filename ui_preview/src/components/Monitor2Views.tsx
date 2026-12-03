@@ -9,6 +9,50 @@ import {
   type TelemetryState,
 } from '@/types/marineUi';
 
+interface QueueTrackEntry {
+  trackNumber: number;
+  title: string;
+  artist: string;
+  album: string;
+  duration: string;
+  spec: string;
+  elapsed: string;
+  pct: number;
+}
+
+const LEGEND_QUEUE: QueueTrackEntry[] = [
+  {
+    trackNumber: 3,
+    title: '"Could You Be Loved"',
+    artist: 'Marley',
+    album: 'Uprising (1980)',
+    duration: '3:57',
+    spec: '24-BIT · 96.0 kHz · 2,780 kbps',
+    elapsed: '0:00',
+    pct: 0,
+  },
+  {
+    trackNumber: 4,
+    title: '"Three Little Birds"',
+    artist: 'Marley',
+    album: 'Exodus (1977)',
+    duration: '3:00',
+    spec: '24-BIT · 96.0 kHz · 2,842 kbps',
+    elapsed: '1:03',
+    pct: 35,
+  },
+  {
+    trackNumber: 5,
+    title: '"Buffalo Soldier" (7" Edit)',
+    artist: 'Marley, Noel Williams',
+    album: 'Confrontation (1983)',
+    duration: '2:43',
+    spec: '24-BIT · 96.0 kHz · 2,895 kbps',
+    elapsed: '0:00',
+    pct: 0,
+  },
+];
+
 export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
   const [rangeNm, setRangeNm] = useState<5 | 10 | 15>(5);
   const sixTargets = targets.slice(0, 6);
@@ -80,8 +124,8 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
               const x = 130 + ((Math.sin(angle) * clampedRange) / rangeNm) * radius;
               const y = 110 - ((Math.cos(angle) * clampedRange) / rangeNm) * radius;
               const cpaRatio = Math.min(1, t.cpa / rangeNm);
-              const cpaX = 130 + (Math.sin(angle) * cpaRatio) * radius;
-              const cpaY = 110 - (Math.cos(angle) * cpaRatio) * radius;
+              const cpaX = 130 + ((Math.sin(angle) * cpaRatio) / 1) * radius;
+              const cpaY = 110 - ((Math.cos(angle) * cpaRatio) / 1) * radius;
               const tightCpa = t.cpa < 1.0;
               const strokeColor = tightCpa ? '#EF4444' : '#22C55E';
 
@@ -370,18 +414,28 @@ export function FlacNowPlayingPanel({
   playing: boolean;
   onTogglePlay: () => void;
 }) {
-  const [trackIdx, setTrackIdx] = useState(0);
+  const [queueIdx, setQueueIdx] = useState(1);
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState(false);
-  const track = flacTracks[trackIdx] ?? flacTracks[0];
 
-  const prevTrack = () =>
-    setTrackIdx((prev) => (prev + flacTracks.length - 1) % flacTracks.length);
+  const activeEntry = LEGEND_QUEUE[queueIdx] ?? LEGEND_QUEUE[1];
+  const prevEntry = queueIdx > 0 ? LEGEND_QUEUE[queueIdx - 1] : null;
+  const nextEntry = queueIdx < LEGEND_QUEUE.length - 1 ? LEGEND_QUEUE[queueIdx + 1] : null;
+  const fallbackTrack = flacTracks[queueIdx % flacTracks.length];
+
+  const prevTrack = () => {
+    if (queueIdx > 0) {
+      setQueueIdx(queueIdx - 1);
+    } else if (repeat) {
+      setQueueIdx(LEGEND_QUEUE.length - 1);
+    }
+  };
+
   const nextTrack = () => {
-    if (shuffle) {
-      setTrackIdx((prev) => (prev + 1) % flacTracks.length);
-    } else {
-      setTrackIdx((prev) => (prev + 1) % flacTracks.length);
+    if (queueIdx < LEGEND_QUEUE.length - 1) {
+      setQueueIdx(queueIdx + 1);
+    } else if (repeat) {
+      setQueueIdx(0);
     }
   };
 
@@ -418,45 +472,61 @@ export function FlacNowPlayingPanel({
               Bob Marley &amp; The Wailers
             </div>
           </div>
-          <div className="flex h-12 w-12 items-center justify-center self-end rounded-full bg-[#141414] shadow-md">
-            <div
-              className="flex h-5 w-5 items-center justify-center rounded-full"
-              style={{
-                background:
-                  'conic-gradient(#1db954 0deg 120deg, #f4b41a 120deg 240deg, #d93829 240deg 360deg)',
-              }}
-            >
-              <div className="h-1.5 w-1.5 rounded-full bg-[#1c1a17]" />
-            </div>
+          <div className="self-end rounded border border-[#f4b41a]/40 bg-[#141414]/90 px-2 py-0.5 font-mono text-[9px] font-bold tracking-wider text-[#f4b41a]">
+            24/96 FLAC
           </div>
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col justify-between">
-          <div>
-            <div className="truncate text-base font-bold text-[#f8fafc]">{track.title}</div>
-            <div className="truncate text-xs text-[#9e9b91]">{track.album}</div>
+          {prevEntry ? (
+            <div className="truncate font-mono text-[10px] text-[#9CA3AF]">
+              {prevEntry.trackNumber}. {prevEntry.title} · {prevEntry.artist} · {prevEntry.album} ·{' '}
+              {prevEntry.duration}
+            </div>
+          ) : (
+            <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
+          )}
+
+          <div className="my-1">
+            <div className="truncate text-base font-bold text-[#f8fafc]">
+              {activeEntry.trackNumber}. {activeEntry.title}
+            </div>
+            <div className="truncate text-xs text-[#9e9b91]">
+              {activeEntry.artist} · {activeEntry.album} · {activeEntry.duration}
+            </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[10px] text-[#b5b1a6]">
               <span className="rounded bg-white/5 px-2 py-0.5">24-BIT</span>
               <span className="rounded bg-white/5 px-2 py-0.5">96.0 kHz</span>
               <span className="rounded bg-white/5 px-2 py-0.5">
-                {track.spec.split('·')[2]?.trim() || '2,842 kbps'}
+                {activeEntry.spec.split('·')[2]?.trim() ||
+                  fallbackTrack?.spec.split('·')[2]?.trim() ||
+                  '2,842 kbps'}
               </span>
             </div>
           </div>
+
+          {nextEntry ? (
+            <div className="truncate font-mono text-[10px] text-[#9CA3AF]">
+              {nextEntry.trackNumber}. {nextEntry.title} · {nextEntry.artist} · {nextEntry.album} ·{' '}
+              {nextEntry.duration}
+            </div>
+          ) : (
+            <div className="font-mono text-[10px] text-[#9CA3AF]/50">—</div>
+          )}
 
           <div className="mt-2">
             <div className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
               <div
                 className="h-full rounded-full"
                 style={{
-                  width: `${track.pct}%`,
+                  width: `${activeEntry.pct}%`,
                   background: 'linear-gradient(90deg, #1db954, #f4b41a)',
                 }}
               />
             </div>
             <div className="flex justify-between font-mono text-[10px] text-[#9e9b91]">
-              <span>{track.elapsed}</span>
-              <span>{track.duration}</span>
+              <span>{activeEntry.elapsed}</span>
+              <span>{activeEntry.duration}</span>
             </div>
           </div>
         </div>
