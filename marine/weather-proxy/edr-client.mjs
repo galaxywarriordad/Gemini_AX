@@ -26,29 +26,49 @@ export function buildEdrPositionUrl({
   return url.toString();
 }
 
-export function extractTimeSeriesFromCoverageJson(coverageJson, paramKey) {
+export function extractTimeSeriesFromCoverageJson(coverageJson, paramKey, preferredPercentile = '50') {
   const coverages = Array.isArray(coverageJson?.coverages) ? coverageJson.coverages : [];
   for (const cov of coverages) {
     const range = cov?.ranges?.[paramKey];
     const tValues = cov?.domain?.axes?.t?.values;
-    if (range && Array.isArray(range.values) && Array.isArray(tValues)) {
-      const axisNames = Array.isArray(range.axisNames) ? range.axisNames : ['t'];
-      const shape = Array.isArray(range.shape) ? range.shape : [range.values.length];
-      const tIndex = axisNames.indexOf('t');
+    if (!range || !Array.isArray(range.values) || !Array.isArray(tValues)) continue;
 
-      if (axisNames.length === 1 && tIndex === 0) {
-        return tValues.map((time, i) => ({ time, value: range.values[i] ?? null }));
+    const axisNames = Array.isArray(range.axisNames) ? range.axisNames : ['t'];
+    const shape = Array.isArray(range.shape) ? range.shape : [];
+    const pValues = cov?.domain?.axes?.percentiles?.values;
+
+    // Case 1: 2D ["percentiles", "t"] with shape [P, T]
+    if (axisNames.length === 2 && axisNames[0] === 'percentiles' && axisNames[1] === 't') {
+      const pLen = Number(shape[0] || (Array.isArray(pValues) ? pValues.length : 1) || 1);
+      const tLen = Number(shape[1] || tValues.length || 0);
+      let pIdx = 0;
+      if (Array.isArray(pValues) && pValues.length > 0) {
+        const found = pValues.findIndex((v) => String(v) === String(preferredPercentile));
+        pIdx = found >= 0 ? found : Math.min(pLen - 1, Math.floor(pLen / 2));
+      } else if (pLen > 1) {
+        pIdx = Math.min(pLen - 1, Math.floor(pLen / 2));
       }
-      if (tIndex === 0 && shape.length >= 2) {
-        const stride = shape.slice(1).reduce((acc, n) => acc * Number(n || 1), 1);
-        return tValues.map((time, i) => ({
-          time,
-          value: range.values[i * stride] ?? null,
-          slice: range.values.slice(i * stride, (i + 1) * stride),
-        }));
-      }
-      return tValues.map((time, i) => ({ time, value: range.values[i] ?? null }));
+      const offset = pIdx * tLen;
+      const count = Math.min(tValues.length, Math.max(0, range.values.length - offset));
+      return tValues.slice(0, count).map((time, tIdx) => ({
+        time,
+        value: range.values[offset + tIdx] ?? null,
+      }));
     }
+
+    // Case 2: 1D ["t"]
+    if (axisNames.length === 1 && axisNames[0] === 't') {
+      return tValues.map((time, i) => ({
+        time,
+        value: range.values[i] ?? null,
+      }));
+    }
+
+    // Generic fallback
+    return tValues.map((time, i) => ({
+      time,
+      value: range.values[i] ?? null,
+    }));
   }
   return [];
 }
