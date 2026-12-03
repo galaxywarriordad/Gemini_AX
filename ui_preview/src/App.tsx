@@ -592,19 +592,19 @@ function App() {
                       </div>
 
                       {second && (
-                        <div className="flex h-9 items-center gap-2 overflow-hidden border-b border-[#F59E0B]/30 px-3">
+                        <div className="flex h-9 items-center gap-2 overflow-hidden border-b border-[#F59E0B]/30 bg-[#090A0D] px-3">
                           <div
                             role="tablist"
                             aria-label="Secondary display view"
-                            className="flex h-full gap-3"
+                            className="flex h-7 items-center gap-2.5 overflow-hidden"
                           >
                             {tabs.map((t) => (
                               <button
                                 role="tab"
                                 aria-selected={secondary === t}
-                                className={`${button} min-h-7 shrink-0 rounded-none border-b-2 text-[11px] ${
+                                className={`h-7 shrink-0 cursor-pointer whitespace-nowrap rounded-none border-b-2 px-1 text-[11px] leading-7 transition-colors ${
                                   secondary === t
-                                    ? 'border-b-2 border-[#38BDF8] font-bold text-[#38BDF8]'
+                                    ? 'border-[#38BDF8] font-bold text-[#38BDF8]'
                                     : 'border-transparent font-medium text-[#F59E0B]'
                                 }`}
                                 key={t}
@@ -639,7 +639,7 @@ function App() {
                           <VesselSubsystemsPanel
                             telemetry={telemetry}
                             staleFeed={staleFeed}
-                            wgs84DatumOk={navProfile.anchoringA}
+                            wgs84DatumOk={telemetry.wgs84DatumOk}
                             docked={docked}
                             onNotify={notify}
                           />
