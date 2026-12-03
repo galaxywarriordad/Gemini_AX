@@ -35,6 +35,21 @@ export function ExteriorEpaperSection({
   const [targetCursor, setTargetCursor] = useState(0);
   const [partialCount, setPartialCount] = useState(7);
 
+  // Starlink / Passage / Battery profile state
+  const [passageZone, setPassageZone] = useState<'CoastalUk' | 'Offshore'>('CoastalUk');
+  const [distanceFromCoastNm, setDistanceFromCoastNm] = useState(14);
+  const [starlinkRequested, setStarlinkRequested] = useState(false);
+  const [solarWattsSpec, setSolarWattsSpec] = useState<250 | 300>(300);
+
+  const effectivePassageZone: 'CoastalUk' | 'Offshore' =
+    distanceFromCoastNm > 25 ? 'Offshore' : passageZone;
+  const starlinkActive = starlinkRequested;
+  const starlinkPowerW = starlinkActive ? 85 : 0;
+
+  const usableWh = 2867;
+  const estRemainingWh = Math.round((usableWh * telemetry.batteryPct) / 100);
+  const nextWakeOffsetLabel = 'next_broadcast_epoch - 90 s';
+
   const paperPages = [
     'OVERVIEW',
     'AIS DETAIL',
@@ -83,11 +98,11 @@ export function ExteriorEpaperSection({
     <>
       <section className="mt-7 grid gap-5 xl:grid-cols-[1.45fr_1fr]">
         <article className={`rounded-xl border p-5 ${cardSurface}`}>
-          <div className="mb-5 flex items-start justify-between">
+          <div className="mb-4 flex items-start justify-between">
             <div>
               <h2 className="flex items-center gap-2 text-base font-bold text-[#F8FAFC]">
                 <Icon name="paper" className="h-4 w-4 text-[#38BDF8]" />
-                Exterior e-paper
+                Exterior e-paper (Primary)
               </h2>
               <p className="mt-1 text-xs font-medium text-[#F59E0B]">
                 CrowPanel 5.79″ · 792 × 272 · 2× SSD1683 · ESP32-S3 (3.3V max) · Junction-box mounted
@@ -98,6 +113,65 @@ export function ExteriorEpaperSection({
             </span>
           </div>
 
+          {/* Starlink / Passage / Battery Control Strip */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/65 px-3 py-2 text-[10px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={effectivePassageZone === 'CoastalUk'}
+                onClick={() => {
+                  setPassageZone('CoastalUk');
+                  setDistanceFromCoastNm(14);
+                }}
+                className={`min-h-7 cursor-pointer rounded border px-2 font-bold ${
+                  effectivePassageZone === 'CoastalUk'
+                    ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                    : 'border-[#38BDF8]/40 bg-[#090A0D] text-[#38BDF8]'
+                }`}
+              >
+                CoastalUk
+              </button>
+              <button
+                type="button"
+                aria-pressed={effectivePassageZone === 'Offshore'}
+                onClick={() => {
+                  setPassageZone('Offshore');
+                  setDistanceFromCoastNm(32);
+                }}
+                className={`min-h-7 cursor-pointer rounded border px-2 font-bold ${
+                  effectivePassageZone === 'Offshore'
+                    ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                    : 'border-[#38BDF8]/40 bg-[#090A0D] text-[#38BDF8]'
+                }`}
+              >
+                Offshore (&gt;25nm)
+              </button>
+              <button
+                type="button"
+                aria-pressed={starlinkRequested}
+                onClick={() => setStarlinkRequested(!starlinkRequested)}
+                className={`min-h-7 cursor-pointer rounded border px-2 font-bold ${
+                  starlinkActive
+                    ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+                }`}
+              >
+                Starlink: {starlinkActive ? `ON-DEMAND (${starlinkPowerW}W · 12.8→57V)` : 'OFF (0W)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSolarWattsSpec((w) => (w === 300 ? 250 : 300))}
+                className="min-h-7 cursor-pointer rounded border border-[#38BDF8]/40 bg-[#090A0D] px-2 font-bold text-[#38BDF8]"
+              >
+                Solar {solarWattsSpec}W · MPPT 100/30
+              </button>
+            </div>
+            <div className="font-mono text-[9px] font-semibold text-[#22C55E]">
+              {effectivePassageZone} ({distanceFromCoastNm}nm / 25nm) · {nextWakeOffsetLabel} · Drift
+              280Ah (~{estRemainingWh}/{usableWh}Wh, 500A)
+            </div>
+          </div>
+
           <div className="rounded-xl bg-[#000000] p-2.5">
             <div
               style={{ filter: 'url(#epaper-1bit)' }}
@@ -106,7 +180,7 @@ export function ExteriorEpaperSection({
               {/* Top Status Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 pb-2 text-xs font-bold">
                 <span>
-                  [{docked ? 'DOCKED' : 'TRANSIT'}] {page}: {paperPages[page]}
+                  [{docked ? 'DOCKED' : effectivePassageZone.toUpperCase()}] {page}: {paperPages[page]}
                 </span>
                 <span
                   role="status"
@@ -153,36 +227,36 @@ export function ExteriorEpaperSection({
                       {nearestCpa.toFixed(1)}NM / 6M
                     </div>
                     <div className="mt-1 border px-1.5 py-0.5 text-[11px] font-bold">
-                      [o ◎ {tightCount}X &lt;1.ØNM]
+                      [o ◎ {tightCount}X &lt;1.0NM]
                     </div>
                     <div className="mt-1 text-[11px] font-bold">
-                      {targets.length} AIS · BRG 112°
+                      {targets.length} AIS · {effectivePassageZone.toUpperCase()} ({distanceFromCoastNm}NM)
                     </div>
                   </div>
 
                   <div className="px-2 py-1.5">
-                    <div className="text-[11px] font-bold">HEATER &amp; CABIN</div>
-                    <div className="mt-1.5 text-lg font-extrabold">
-                      58.4° ↑ <span className="text-xs font-bold">(+Ø.6°/H)</span>
+                    <div className="text-[11px] font-bold">PASSAGE &amp; STARLINK</div>
+                    <div className="mt-1.5 text-base font-extrabold">
+                      {starlinkActive ? `SLK ${starlinkPowerW}W ↑` : 'SLK ØW ØFF'}
                     </div>
                     <div className="mt-1 text-[11px] font-bold">
-                      {docked ? '23ØV RELAY · CALORIFIER' : 'ECO 45W · -18.Ø°C'}
+                      12.8V-&gt;57V STEP-UP {starlinkActive ? 'REQ' : 'LOCK'}
                     </div>
                     <div className="mt-1 text-[11px] font-bold">
-                      CAB 21.2° · BILGE DRY
+                      WAKE: T-9ØS · CAB 21.2°
                     </div>
                   </div>
 
                   <div className="px-2 py-1.5">
-                    <div className="text-[11px] font-bold">POWER &amp; WATER</div>
+                    <div className="text-[11px] font-bold">BATTERY &amp; SOLAR</div>
                     <div className="mt-1.5 text-lg font-extrabold">
                       {telemetry.batteryV.toFixed(1)}V {telemetry.batteryPct}%
                     </div>
                     <div className="mt-1 text-[11px] font-bold">
-                      {telemetry.solarW}W MPPT · 28ØAH
+                      DRIFT 28ØAH (~{estRemainingWh}/2,867WH)
                     </div>
                     <div className="mt-1 text-[11px] font-bold">
-                      2-CUBBY 6ØL · RO {telemetry.roPct}%
+                      {solarWattsSpec}W SOLAR · MPPT 1ØØ/3Ø · 5ØØA
                     </div>
                   </div>
 
@@ -248,21 +322,29 @@ export function ExteriorEpaperSection({
                   </div>
                 </div>
               ) : page === 3 ? (
-                /* Screen 3: 3: POWER & WATER */
+                /* Screen 3: 3: POWER, BATTERY & STARLINK */
                 <div className="grid grid-cols-1 divide-y py-3 text-xs font-bold sm:grid-cols-2 sm:divide-x sm:divide-y-0">
                   <div className="space-y-1.5 px-2.5 py-1">
-                    <div className="text-sm font-extrabold">FOGSTAR 12V 28ØAH</div>
+                    <div className="text-sm font-extrabold">FOGSTAR DRIFT 12V 28ØAH</div>
                     <div>
-                      BUS: {telemetry.batteryV.toFixed(1)}V · {telemetry.batteryPct}% (~2,867WH USABLE)
+                      NOM: 3,584WH · USABLE: ~2,867WH (@8Ø% DØD)
                     </div>
-                    <div>SOLAR / MPPT: {telemetry.solarW}W (25Ø-3ØØW UK)</div>
-                    <div>BUCK RAILS 1/2/3: 3× 12.8V-&gt;5V 5A</div>
+                    <div>
+                      NOW: {telemetry.batteryV.toFixed(1)}V · {telemetry.batteryPct}% (~{estRemainingWh}WH) · 5ØØA SHUNT
+                    </div>
+                    <div>
+                      SOLAR: {solarWattsSpec}W UK · MPPT 1ØØ/3Ø ({telemetry.solarW}W PV)
+                    </div>
                   </div>
                   <div className="space-y-1.5 px-2.5 py-1">
-                    <div className="text-sm font-extrabold">RO WATER &amp; STEERING</div>
-                    <div>2-CUBBY 6ØL · RO {telemetry.roPct}% · 3-5M FLUSH</div>
-                    <div>WINDVANE: ØW 316L (QTY 2 SPARES)</div>
-                    <div>PYPILOT: STANDBYATBØØT · STARLINK ØW</div>
+                    <div className="text-sm font-extrabold">PASSAGE &amp; STARLINK</div>
+                    <div>
+                      ZONE: {effectivePassageZone.toUpperCase()} ({distanceFromCoastNm}NM / 25NM AUTO)
+                    </div>
+                    <div>WAKE ALIGN: NEXT_BRØADCAST_EPØCH - 9ØS</div>
+                    <div>
+                      STARLINK: {starlinkActive ? `ØN-DEMAND (${starlinkPowerW}W · 12.8-&gt;57V)` : 'ØFF (ØW · ØN-DEMAND ØNLY)'}
+                    </div>
                   </div>
                 </div>
               ) : (
