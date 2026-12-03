@@ -313,39 +313,27 @@ function SpeedGaugeCard({ stwKn, sogKn }: { stwKn: number; sogKn: number }) {
   );
 }
 
-function WindDialGauge({ speedKn, angleDeg }: { speedKn: number; angleDeg: number }) {
+function WindDialGauge({ angleDeg }: { angleDeg: number }) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const tipX = 64 + Math.cos(rad) * 38;
-  const tipY = 64 + Math.sin(rad) * 38;
-  const side = angleDeg < 0 ? 'PORT' : 'STBD';
+  const tipX = 64 + Math.cos(rad) * 44;
+  const tipY = 64 + Math.sin(rad) * 44;
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
+    <div className="flex items-center justify-center rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
       <svg
         viewBox="0 0 128 128"
-        className="h-20 w-20 shrink-0"
+        className="h-28 w-28"
         role="img"
-        aria-label={`Wind ${speedKn.toFixed(1)} knots at ${Math.abs(Math.round(angleDeg))} degrees ${side}`}
+        aria-label="Wind angle dial"
       >
-        <circle cx="64" cy="64" r="48" fill="#070B10" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="2" />
-        <line x1="64" y1="12" x2="64" y2="116" stroke="#38BDF8" strokeOpacity="0.22" />
-        <line x1="12" y1="64" x2="116" y2="64" stroke="#38BDF8" strokeOpacity="0.22" />
-        <text x="60" y="9" fontSize="9" fontWeight="700" fill="#F59E0B">B</text>
-        <text x="16" y="67" fontSize="9" fontWeight="700" fill="#EF4444">P</text>
-        <text x="106" y="67" fontSize="9" fontWeight="700" fill="#22C55E">S</text>
-        <line x1="64" y1="64" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
-        <circle cx={tipX} cy={tipY} r="4" fill="#22C55E" />
+        <circle cx="64" cy="64" r="52" fill="#070B10" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="2" />
+        <circle cx="64" cy="64" r="32" fill="none" stroke="#38BDF8" strokeOpacity="0.18" strokeDasharray="3 3" />
+        <line x1="64" y1="10" x2="64" y2="118" stroke="#38BDF8" strokeOpacity="0.22" />
+        <line x1="10" y1="64" x2="118" y2="64" stroke="#38BDF8" strokeOpacity="0.22" />
+        <line x1="64" y1="64" x2={tipX} y2={tipY} stroke="#38BDF8" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx={tipX} cy={tipY} r="4.5" fill="#22C55E" />
         <circle cx="64" cy="64" r="5" fill="#F59E0B" />
       </svg>
-      <div className="min-w-0 flex-1 text-right">
-        <div className="text-[11px] font-bold text-[#38BDF8]">WIND · {side}</div>
-        <div className="mt-0.5 text-xl font-bold text-[#F8FAFC]">
-          {speedKn.toFixed(1)} <span className="text-xs font-semibold text-[#38BDF8]">kn</span>
-        </div>
-        <div className="mt-0.5 text-[11px] font-semibold text-[#22C55E]">
-          AWA {Math.abs(Math.round(angleDeg))}° {angleDeg < 0 ? 'P' : 'S'}
-        </div>
-      </div>
     </div>
   );
 }
@@ -353,39 +341,29 @@ function WindDialGauge({ speedKn, angleDeg }: { speedKn: number; angleDeg: numbe
 function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
   const hRad = ((hdgDeg - 90) * Math.PI) / 180;
   const cRad = ((cogDeg - 90) * Math.PI) / 180;
-  const hX = 64 + Math.cos(hRad) * 38;
-  const hY = 64 + Math.sin(hRad) * 38;
-  const cX = 64 + Math.cos(cRad) * 34;
-  const cY = 64 + Math.sin(cRad) * 34;
+  const hX = 64 + Math.cos(hRad) * 44;
+  const hY = 64 + Math.sin(hRad) * 44;
+  const cX = 64 + Math.cos(cRad) * 38;
+  const cY = 64 + Math.sin(cRad) * 38;
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
+    <div className="flex items-center justify-center rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
       <svg
         viewBox="0 0 128 128"
-        className="h-20 w-20 shrink-0"
+        className="h-28 w-28"
         role="img"
-        aria-label={`Heading ${Math.round(hdgDeg)} degrees and COG ${Math.round(cogDeg)} degrees`}
+        aria-label="Heading and course over ground dial"
       >
-        <circle cx="64" cy="64" r="48" fill="#070B10" stroke="#F59E0B" strokeOpacity="0.45" strokeWidth="2" />
-        <line x1="64" y1="12" x2="64" y2="116" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
-        <line x1="12" y1="64" x2="116" y2="64" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
-        <text x="60" y="9" fontSize="9" fontWeight="700" fill="#38BDF8">N</text>
-        <line x1="64" y1="64" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="2.8" />
-        <circle cx={hX} cy={hY} r="3.5" fill="#F59E0B" />
-        <line x1="64" y1="64" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="2.4" strokeDasharray="4 2" />
-        <circle cx={cX} cy={cY} r="3.5" fill="#22C55E" />
-        <circle cx="64" cy="64" r="4" fill="#F8FAFC" />
+        <circle cx="64" cy="64" r="52" fill="#070B10" stroke="#F59E0B" strokeOpacity="0.45" strokeWidth="2" />
+        <circle cx="64" cy="64" r="32" fill="none" stroke="#38BDF8" strokeOpacity="0.18" strokeDasharray="3 3" />
+        <line x1="64" y1="10" x2="64" y2="118" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
+        <line x1="10" y1="64" x2="118" y2="64" stroke="#38BDF8" strokeOpacity="0.2" strokeDasharray="3 3" />
+        <line x1="64" y1="64" x2={hX} y2={hY} stroke="#F59E0B" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx={hX} cy={hY} r="4" fill="#F59E0B" />
+        <line x1="64" y1="64" x2={cX} y2={cY} stroke="#22C55E" strokeWidth="2.6" strokeDasharray="4 2" />
+        <circle cx={cX} cy={cY} r="4" fill="#22C55E" />
+        <circle cx="64" cy="64" r="4.5" fill="#F8FAFC" />
       </svg>
-      <div className="min-w-0 flex-1 text-right">
-        <div className="text-[11px] font-bold text-[#F59E0B]">HDG / COG</div>
-        <div className="mt-0.5 text-base font-bold text-[#F8FAFC]">
-          <span className="text-[#F59E0B]">H {Math.round(hdgDeg)}°</span>
-        </div>
-        <div className="text-sm font-bold text-[#22C55E]">
-          C {Math.round(cogDeg)}°
-        </div>
-        <div className="text-[10px] font-semibold text-[#38BDF8]">Amber HDG · Green COG</div>
-      </div>
     </div>
   );
 }
@@ -1189,6 +1167,7 @@ function App() {
 
   const safetyDepthNum = navProfile.draftM + navProfile.bufferM;
   const keelClearanceM = (telemetry.depthM - safetyDepthNum).toFixed(1);
+  const windSideLabel = telemetry.windAngleDeg < 0 ? 'PORT' : 'STBD';
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#090A0D] font-sans text-[#F59E0B] tabular-nums">
@@ -1804,7 +1783,7 @@ function App() {
                           telemetry={telemetry}
                         />
                       ) : (
-                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-3.5 text-[#F59E0B]">
+                        <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-3 text-[#F59E0B]">
                           {!second ? (
                             <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center">
                               <h3 className="text-xl font-bold text-[#F8FAFC]">
@@ -1817,13 +1796,13 @@ function App() {
                             </div>
                           ) : secondary === '2A · Instruments' ? (
                             <>
-                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1">
                                 <div>
-                                  <h3 className="text-base font-bold text-[#F8FAFC]">
+                                  <h3 className="text-sm font-bold text-[#F8FAFC]">
                                     2A · Visual Helm &amp; Passage Gauges
                                   </h3>
-                                  <p className="text-xs text-[#38BDF8]">
-                                    2×2 primary instrumentation · Depth/keel · STW/SOG · Wind · HDG/COG
+                                  <p className="text-[11px] text-[#38BDF8]">
+                                    2×3 layout · Row 1 Depth/STW · Row 2 Dials · Row 3 Dial readouts
                                   </p>
                                 </div>
                                 <span
@@ -1837,7 +1816,7 @@ function App() {
                                 </span>
                               </div>
 
-                              <div className="my-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                              <div className="my-1.5 grid grid-cols-2 gap-2">
                                 <DepthGaugeCard
                                   depthM={telemetry.depthM}
                                   safetyDepthM={safetyDepthNum}
@@ -1846,52 +1825,51 @@ function App() {
                                   stwKn={telemetry.stwKn}
                                   sogKn={telemetry.sogKn}
                                 />
-                                <WindDialGauge
-                                  speedKn={telemetry.windKn}
-                                  angleDeg={telemetry.windAngleDeg}
-                                />
+
+                                <WindDialGauge angleDeg={telemetry.windAngleDeg} />
                                 <HeadingCogDial
                                   hdgDeg={telemetry.hdgDeg}
                                   cogDeg={telemetry.cogDeg}
                                 />
-                              </div>
 
-                              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                                <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2">
-                                  <span className="text-[#F59E0B]">Battery · </span>
-                                  <span className="font-bold text-[#22C55E]">
-                                    {telemetry.batteryV.toFixed(1)}V ({telemetry.batteryPct}%)
-                                  </span>
-                                  <span className="block text-[10px] text-[#38BDF8]">
-                                    Solar {telemetry.solarW}W · RO {telemetry.roPct}%
-                                  </span>
+                                <div className="flex items-center justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/70 px-3 py-2 text-xs">
+                                  <div>
+                                    <div className="text-[10px] font-bold text-[#38BDF8]">
+                                      WIND · {windSideLabel}
+                                    </div>
+                                    <div className="text-lg font-bold text-[#F8FAFC]">
+                                      {telemetry.windKn.toFixed(1)}{' '}
+                                      <span className="text-xs text-[#38BDF8]">kn</span>
+                                    </div>
+                                  </div>
+                                  <div className="text-right text-[11px] font-semibold text-[#22C55E]">
+                                    AWA {Math.abs(Math.round(telemetry.windAngleDeg))}°{' '}
+                                    {telemetry.windAngleDeg < 0 ? 'P' : 'S'}
+                                  </div>
                                 </div>
-                                <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2">
-                                  <span className="text-[#F59E0B]">GPS / WP · </span>
-                                  <span className="font-bold text-[#F8FAFC]">
-                                    {telemetry.gpsFix ? 'FIX OK' : 'NO FIX'}
-                                  </span>
-                                  <span className="block text-[10px] text-[#38BDF8]">
-                                    {telemetry.wpLabel} · {telemetry.wpNm.toFixed(1)} nm
-                                  </span>
-                                </div>
-                                <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2">
-                                  <span className="text-[#F59E0B]">Shock / Log · </span>
-                                  <span
-                                    className={`font-bold ${
-                                      telemetry.shockG >= 2.0 ? 'text-[#EF4444]' : 'text-[#22C55E]'
-                                    }`}
-                                  >
-                                    {telemetry.shockG.toFixed(1)}G
-                                  </span>
-                                  <span className="block text-[10px] text-[#38BDF8]">
-                                    Windvane 0W · Pypilot stby
-                                  </span>
+
+                                <div className="flex items-center justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-3 py-2 text-xs">
+                                  <div>
+                                    <div className="text-[10px] font-bold text-[#F59E0B]">
+                                      HDG / COG
+                                    </div>
+                                    <div className="text-base font-bold text-[#F8FAFC]">
+                                      <span className="text-[#F59E0B]">
+                                        H {Math.round(telemetry.hdgDeg)}°
+                                      </span>{' '}
+                                      <span className="text-[#22C55E]">
+                                        / C {Math.round(telemetry.cogDeg)}°
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="text-right text-[11px] font-semibold text-[#38BDF8]">
+                                    Amber HDG · Green COG
+                                  </div>
                                 </div>
                               </div>
 
                               <div
-                                className={`mt-1.5 border-t border-[#F59E0B]/30 pt-1.5 text-center text-[11px] font-bold ${
+                                className={`border-t border-[#F59E0B]/30 pt-1 text-center text-[11px] font-bold ${
                                   staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
                                 }`}
                               >
