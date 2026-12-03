@@ -47,6 +47,110 @@ function Icon({ name, className = 'h-5 w-5' }: { name: IconName; className?: str
   );
 }
 
+type MetOfficeWeatherLabel =
+  | 'Sunny day'
+  | 'Clear night'
+  | 'Sunny intervals'
+  | 'Partly cloudy (night)'
+  | 'Cloudy'
+  | 'Overcast'
+  | 'Mist / Fog'
+  | 'Drizzle / Light rain'
+  | 'Light rain shower (day)'
+  | 'Light rain shower (night)'
+  | 'Heavy rain'
+  | 'Heavy rain shower (day)'
+  | 'Thunder shower'
+  | 'Thunder'
+  | 'Sleet / Hail'
+  | 'Light snow / Heavy snow';
+
+const MET_OFFICE_WEATHER: Record<
+  MetOfficeWeatherLabel,
+  { emoji: string; group: string; note: string }
+> = {
+  'Sunny day': {
+    emoji: '☀️',
+    group: 'Clear, Cloud & Visibility',
+    note: 'Standard bright sun.',
+  },
+  'Clear night': {
+    emoji: '🌙',
+    group: 'Clear, Cloud & Visibility',
+    note: 'Crescent moon for clear night skies.',
+  },
+  'Sunny intervals': {
+    emoji: '⛅',
+    group: 'Clear, Cloud & Visibility',
+    note: 'Sun behind small cloud.',
+  },
+  'Partly cloudy (night)': {
+    emoji: '☁️',
+    group: 'Clear, Cloud & Visibility',
+    note: 'Plain cloud for night cloud cover.',
+  },
+  Cloudy: {
+    emoji: '🌥️',
+    group: 'Clear, Cloud & Visibility',
+    note: 'Sun mostly obscured behind a large cloud.',
+  },
+  Overcast: {
+    emoji: '☁️',
+    group: 'Clear, Cloud & Visibility',
+    note: 'Solid grey/white cloud for full sky cover.',
+  },
+  'Mist / Fog': {
+    emoji: '🌫️',
+    group: 'Clear, Cloud & Visibility',
+    note: 'Standard fog/mist cloud glyph.',
+  },
+  'Drizzle / Light rain': {
+    emoji: '🌧️',
+    group: 'Rain & Drizzle',
+    note: 'Standard rain cloud.',
+  },
+  'Light rain shower (day)': {
+    emoji: '🌦️',
+    group: 'Rain & Drizzle',
+    note: 'Sun behind rain cloud for intermittent daytime showers.',
+  },
+  'Light rain shower (night)': {
+    emoji: '🌧️',
+    group: 'Rain & Drizzle',
+    note: 'Nighttime rain shower glyph.',
+  },
+  'Heavy rain': {
+    emoji: '🌧️',
+    group: 'Rain & Drizzle',
+    note: 'Heavy rain glyph.',
+  },
+  'Heavy rain shower (day)': {
+    emoji: '🌦️',
+    group: 'Rain & Drizzle',
+    note: 'Daytime heavy shower glyph.',
+  },
+  'Thunder shower': {
+    emoji: '⛈️',
+    group: 'Thunder, Sleet, Hail & Snow',
+    note: 'Cloud with lightning and rain.',
+  },
+  Thunder: {
+    emoji: '🌩️',
+    group: 'Thunder, Sleet, Hail & Snow',
+    note: 'Cloud with lightning bolt.',
+  },
+  'Sleet / Hail': {
+    emoji: '🌨️',
+    group: 'Thunder, Sleet, Hail & Snow',
+    note: 'Cloud with snow/ice pellets.',
+  },
+  'Light snow / Heavy snow': {
+    emoji: '❄️',
+    group: 'Thunder, Sleet, Hail & Snow',
+    note: 'Snowflake glyph for general snow.',
+  },
+};
+
 interface TelemetryState {
   depthM: number;
   stwKn: number;
@@ -70,7 +174,7 @@ interface TelemetryState {
 
 interface ForecastSlot {
   label: string;
-  emoji: string;
+  weatherLabel: MetOfficeWeatherLabel;
   windKn: number;
   gustKn: number;
   windDir: string;
@@ -83,7 +187,7 @@ interface ForecastSlot {
 
 interface SatFrame {
   step: string;
-  emoji: string;
+  weatherLabel: MetOfficeWeatherLabel;
   satSource: string;
   cloudBandY: number;
   frontOffsetX: number;
@@ -95,67 +199,67 @@ interface SatFrame {
 const satFrames: SatFrame[] = [
   {
     step: 'NOW',
-    emoji: '⛅',
+    weatherLabel: 'Sunny intervals',
     satSource: 'EUMETSAT MSG IR10.8',
     cloudBandY: 98,
     frontOffsetX: 0,
     irTemp: '-24°C',
     rainMm: 0.4,
-    summary: '⛅ Overcast/broken cloud over Central Solent; light rain approaching from SW.',
+    summary: 'Sunny intervals over Central Solent; light rain approaching from SW.',
   },
   {
     step: '+3h',
-    emoji: '🌧️',
+    weatherLabel: 'Light rain shower (day)',
     satSource: 'EUMETSAT HRV / VIS',
     cloudBandY: 112,
     frontOffsetX: 26,
     irTemp: '-29°C',
     rainMm: 2.8,
-    summary: '🌧️ Raining across Wight and Portland; visibility dropping in showers.',
+    summary: 'Light rain shower (day) across Wight and Portland; visibility dropping in showers.',
   },
   {
     step: '+6h',
-    emoji: '🌧️',
+    weatherLabel: 'Heavy rain',
     satSource: 'EUMETSAT IR10.8 + SOLAR',
     cloudBandY: 128,
     frontOffsetX: 54,
     irTemp: '-33°C',
     rainMm: 4.2,
-    summary: '🌧️ Heavy rain & dense cloud over Channel; solar irradiance dipping.',
+    summary: 'Heavy rain & overcast cloud over Channel; solar irradiance dipping.',
   },
   {
     step: '+12h',
-    emoji: '☁️',
+    weatherLabel: 'Cloudy',
     satSource: 'EUMETSAT POST-FRONTAL',
     cloudBandY: 82,
     frontOffsetX: 88,
     irTemp: '-14°C',
     rainMm: 0.2,
-    summary: '☁️ Cloud lingering behind trough with easing rain and lighter swell.',
+    summary: 'Cloudy behind trough with easing rain and lighter swell.',
   },
 ];
 
 const initialForecastSlots: Record<'Open-Meteo' | 'Met Office' | 'EUMETSAT', ForecastSlot[]> = {
   'Open-Meteo': [
-    { label: '+3h', emoji: '⛅', windKn: 14.2, gustKn: 19.0, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.4, waveM: 0.8, solarWm2: 240, note: 'Overcast spells · slight chop' },
-    { label: '+6h', emoji: '🌧️', windKn: 16.5, gustKn: 22.0, windDir: 'WSW 245°', baroHpa: 1014, rainMm: 2.6, waveM: 1.0, solarWm2: 185, note: 'Raining · flood backing' },
-    { label: '+12h', emoji: '🌧️', windKn: 18.8, gustKn: 25.0, windDir: 'W 268°', baroHpa: 1011, rainMm: 4.5, waveM: 1.3, solarWm2: 90, note: 'Rain & gusts · Solent' },
-    { label: '+24h', emoji: '☁️', windKn: 12.4, gustKn: 16.5, windDir: 'NW 310°', baroHpa: 1015, rainMm: 0.6, waveM: 0.9, solarWm2: 310, note: 'Cloudy · easing rain' },
-    { label: '+48h', emoji: '⛅', windKn: 9.5, gustKn: 13.0, windDir: 'NNE 025°', baroHpa: 1021, rainMm: 0.0, waveM: 0.6, solarWm2: 360, note: 'Dry · light cloud' },
+    { label: '+3h', weatherLabel: 'Sunny intervals', windKn: 14.2, gustKn: 19.0, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.4, waveM: 0.8, solarWm2: 240, note: 'Sunny intervals · slight chop' },
+    { label: '+6h', weatherLabel: 'Light rain shower (day)', windKn: 16.5, gustKn: 22.0, windDir: 'WSW 245°', baroHpa: 1014, rainMm: 2.6, waveM: 1.0, solarWm2: 185, note: 'Light rain shower (day) · flood backing' },
+    { label: '+12h', weatherLabel: 'Heavy rain', windKn: 18.8, gustKn: 25.0, windDir: 'W 268°', baroHpa: 1011, rainMm: 4.5, waveM: 1.3, solarWm2: 90, note: 'Heavy rain & gusts · Solent' },
+    { label: '+24h', weatherLabel: 'Cloudy', windKn: 12.4, gustKn: 16.5, windDir: 'NW 310°', baroHpa: 1015, rainMm: 0.6, waveM: 0.9, solarWm2: 310, note: 'Cloudy · easing rain' },
+    { label: '+48h', weatherLabel: 'Sunny day', windKn: 9.5, gustKn: 13.0, windDir: 'NNE 025°', baroHpa: 1021, rainMm: 0.0, waveM: 0.6, solarWm2: 360, note: 'Sunny day · light cloud' },
   ],
   'Met Office': [
-    { label: '+3h', emoji: '⛅', windKn: 15.0, gustKn: 20.5, windDir: 'SW 220°', baroHpa: 1016, rainMm: 0.5, waveM: 0.9, solarWm2: 225, note: 'BPF UK · overcast/rain' },
-    { label: '+6h', emoji: '🌧️', windKn: 17.5, gustKn: 24.0, windDir: 'WSW 240°', baroHpa: 1013, rainMm: 3.1, waveM: 1.1, solarWm2: 165, note: 'Raining · coastal band' },
-    { label: '+12h', emoji: '🌧️', windKn: 19.5, gustKn: 26.5, windDir: 'W 270°', baroHpa: 1010, rainMm: 5.0, waveM: 1.4, solarWm2: 75, note: 'Steady rain · mod/rough' },
-    { label: '+24h', emoji: '☁️', windKn: 13.0, gustKn: 17.0, windDir: 'NW 315°', baroHpa: 1016, rainMm: 0.8, waveM: 0.9, solarWm2: 295, note: 'Cloudy · vis improving' },
-    { label: '+48h', emoji: '⛅', windKn: 10.0, gustKn: 13.5, windDir: 'NE 040°', baroHpa: 1022, rainMm: 0.0, waveM: 0.6, solarWm2: 345, note: 'Dry · calm spells' },
+    { label: '+3h', weatherLabel: 'Sunny intervals', windKn: 15.0, gustKn: 20.5, windDir: 'SW 220°', baroHpa: 1016, rainMm: 0.5, waveM: 0.9, solarWm2: 225, note: 'Sunny intervals · overcast/rain' },
+    { label: '+6h', weatherLabel: 'Light rain shower (day)', windKn: 17.5, gustKn: 24.0, windDir: 'WSW 240°', baroHpa: 1013, rainMm: 3.1, waveM: 1.1, solarWm2: 165, note: 'Light rain shower (day) · coastal band' },
+    { label: '+12h', weatherLabel: 'Heavy rain', windKn: 19.5, gustKn: 26.5, windDir: 'W 270°', baroHpa: 1010, rainMm: 5.0, waveM: 1.4, solarWm2: 75, note: 'Heavy rain · mod/rough' },
+    { label: '+24h', weatherLabel: 'Cloudy', windKn: 13.0, gustKn: 17.0, windDir: 'NW 315°', baroHpa: 1016, rainMm: 0.8, waveM: 0.9, solarWm2: 295, note: 'Cloudy · vis improving' },
+    { label: '+48h', weatherLabel: 'Sunny day', windKn: 10.0, gustKn: 13.5, windDir: 'NE 040°', baroHpa: 1022, rainMm: 0.0, waveM: 0.6, solarWm2: 345, note: 'Sunny day · calm spells' },
   ],
   EUMETSAT: [
-    { label: '+3h', emoji: '☁️', windKn: 14.5, gustKn: 19.5, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.3, waveM: 0.8, solarWm2: 230, note: 'Overcast IR · cloud deck' },
-    { label: '+6h', emoji: '🌧️', windKn: 17.0, gustKn: 23.0, windDir: 'WSW 245°', baroHpa: 1013, rainMm: 2.4, waveM: 1.1, solarWm2: 150, note: 'Frontal rain cell' },
-    { label: '+12h', emoji: '🌧️', windKn: 18.5, gustKn: 24.5, windDir: 'W 265°', baroHpa: 1011, rainMm: 3.8, waveM: 1.3, solarWm2: 80, note: 'Raining across Channel' },
-    { label: '+24h', emoji: '⛅', windKn: 12.0, gustKn: 16.0, windDir: 'NW 305°', baroHpa: 1015, rainMm: 0.5, waveM: 0.9, solarWm2: 305, note: 'Cloud breaks post-front' },
-    { label: '+48h', emoji: '☁️', windKn: 9.0, gustKn: 12.5, windDir: 'NNE 030°', baroHpa: 1020, rainMm: 0.0, waveM: 0.6, solarWm2: 350, note: 'Low cloud cover' },
+    { label: '+3h', weatherLabel: 'Overcast', windKn: 14.5, gustKn: 19.5, windDir: 'SW 225°', baroHpa: 1016, rainMm: 0.3, waveM: 0.8, solarWm2: 230, note: 'Overcast IR · cloud deck' },
+    { label: '+6h', weatherLabel: 'Drizzle / Light rain', windKn: 17.0, gustKn: 23.0, windDir: 'WSW 245°', baroHpa: 1013, rainMm: 2.4, waveM: 1.1, solarWm2: 150, note: 'Drizzle / Light rain frontal cell' },
+    { label: '+12h', weatherLabel: 'Heavy rain shower (day)', windKn: 18.5, gustKn: 24.5, windDir: 'W 265°', baroHpa: 1011, rainMm: 3.8, waveM: 1.3, solarWm2: 80, note: 'Heavy rain shower (day) across Channel' },
+    { label: '+24h', weatherLabel: 'Partly cloudy (night)', windKn: 12.0, gustKn: 16.0, windDir: 'NW 305°', baroHpa: 1015, rainMm: 0.5, waveM: 0.9, solarWm2: 305, note: 'Partly cloudy (night) post-front' },
+    { label: '+48h', weatherLabel: 'Clear night', windKn: 9.0, gustKn: 12.5, windDir: 'NNE 030°', baroHpa: 1020, rainMm: 0.0, waveM: 0.6, solarWm2: 350, note: 'Clear night · low cloud cover' },
   ],
 };
 
@@ -247,6 +351,8 @@ const targets = [
   { name: 'WIGHT SKY', type: 'Passenger', range: 2.4, cpa: 0.8, speed: 12.6 },
   { name: 'SEAFARER', type: 'Sailing', range: 3.1, cpa: 1.4, speed: 6.2 },
   { name: 'NORDIC BREEZE', type: 'Cargo', range: 4.8, cpa: 2.1, speed: 10.4 },
+  { name: 'NEEDLES STAR', type: 'Fishing', range: 6.2, cpa: 2.9, speed: 7.0 },
+  { name: 'COWES TRADER', type: 'Pilot', range: 8.5, cpa: 3.6, speed: 9.2 },
 ];
 
 const rails = [
@@ -546,121 +652,92 @@ function FallbackSolentChart({
   telemetry,
   staleFeed,
   telemetryStatus,
-  onOpenExternal,
 }: {
   navProfile: NavProfile;
   telemetry: TelemetryState;
   staleFeed: boolean;
   telemetryStatus: string;
-  onOpenExternal: () => void;
 }) {
   const active = chartDeck[0];
   const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
 
   return (
-    <div className="flex h-full flex-col justify-between bg-[#070B10] p-3 text-[#F59E0B]">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="rounded border border-[#F59E0B]/50 bg-[#16120B] px-2 py-0.5 font-bold text-[#F59E0B]">
-          LOCAL FALLBACK CHART · SOLENT N50°44.4&apos; W1°22.8&apos;
-        </span>
-        <button
-          type="button"
-          onClick={onOpenExternal}
-          className="cursor-pointer rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 font-bold text-[#38BDF8] hover:bg-[#112538]"
-        >
-          Retry iframe
-        </button>
-      </div>
-
-      <div className="my-1.5 min-h-0 flex-1 rounded-lg border border-[#38BDF8]/35 bg-[#05080D] p-2">
-        <svg
-          viewBox="0 0 600 260"
-          className="h-full w-full"
-          role="img"
-          aria-label="Fallback Solent nautical chart view"
-        >
-          {[45, 95, 145, 195, 240].map((y) => (
-            <line
-              key={y}
-              x1="20"
-              y1={y}
-              x2="580"
-              y2={y}
-              stroke="#38BDF8"
-              strokeOpacity="0.16"
-              strokeDasharray="4 4"
-            />
-          ))}
-          {[100, 200, 300, 400, 500].map((x) => (
-            <line
-              key={x}
-              x1={x}
-              y1="15"
-              x2={x}
-              y2="245"
-              stroke="#38BDF8"
-              strokeOpacity="0.16"
-              strokeDasharray="4 4"
-            />
-          ))}
-
-          <path d={active.contour} fill="none" stroke="#38BDF8" strokeWidth="2.5" />
-          {navProfile.fourColourDepth && (
-            <path
-              d={active.shoal}
-              fill="none"
-              stroke="#22C55E"
-              strokeWidth="2"
-              strokeDasharray="6 4"
-            />
-          )}
-
-          <circle cx="290" cy="150" r="24" fill="none" stroke="#F59E0B" strokeDasharray="3 3" />
-          {navProfile.showHeading && (
-            <line x1="290" y1="150" x2="225" y2="132" stroke="#F59E0B" strokeWidth="2" />
-          )}
-          {navProfile.showCog && (
-            <line
-              x1="290"
-              y1="150"
-              x2="215"
-              y2="172"
-              stroke="#22C55E"
-              strokeWidth="2"
-              strokeDasharray="4 3"
-            />
-          )}
-          <path d="M290 138l6 18-6-4-6 4Z" fill="#F59E0B" />
-
-          {navProfile.textLabelsT && (
-            <text x="304" y="154" fontSize="12" fontWeight="700" fill="#F8FAFC">
-              S/Y SOLSTICE · {Math.round(telemetry.hdgDeg)}°
-            </text>
-          )}
-
-          {navProfile.soundingsS && (
-            <text x="56" y="192" fontSize="11" fontWeight="700" fill="#38BDF8">
-              {navProfile.declutteredText
-                ? `SAFE ${safetyDepth}m · DEPTH ${telemetry.depthM.toFixed(1)}m`
-                : `DRAFT ${navProfile.draftM.toFixed(1)}m + ${navProfile.bufferM.toFixed(1)}m`}
-            </text>
-          )}
-
-          <rect
-            x="24"
-            y="18"
-            width="315"
-            height="24"
-            rx="4"
-            fill="#0B1926"
+    <div className="h-full w-full bg-[#070B10] p-1.5">
+      <svg
+        viewBox="0 0 600 260"
+        className="h-full w-full"
+        role="img"
+        aria-label="Fallback Solent nautical chart view"
+      >
+        {[45, 95, 145, 195, 240].map((y) => (
+          <line
+            key={y}
+            x1="20"
+            y1={y}
+            x2="580"
+            y2={y}
             stroke="#38BDF8"
-            strokeOpacity="0.5"
+            strokeOpacity="0.16"
+            strokeDasharray="4 4"
           />
-          <text x="34" y="34" fontSize="11" fontWeight="700" fill="#38BDF8">
-            {active.stream} · {staleFeed ? 'STALE' : telemetryStatus}
+        ))}
+        {[100, 200, 300, 400, 500].map((x) => (
+          <line
+            key={x}
+            x1={x}
+            y1="15"
+            x2={x}
+            y2="245"
+            stroke="#38BDF8"
+            strokeOpacity="0.16"
+            strokeDasharray="4 4"
+          />
+        ))}
+
+        <path d={active.contour} fill="none" stroke="#38BDF8" strokeWidth="2.5" />
+        {navProfile.fourColourDepth && (
+          <path
+            d={active.shoal}
+            fill="none"
+            stroke="#22C55E"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+          />
+        )}
+
+        <circle cx="290" cy="150" r="24" fill="none" stroke="#F59E0B" strokeDasharray="3 3" />
+        {navProfile.showHeading && (
+          <line x1="290" y1="150" x2="225" y2="132" stroke="#F59E0B" strokeWidth="2" />
+        )}
+        {navProfile.showCog && (
+          <line
+            x1="290"
+            y1="150"
+            x2="215"
+            y2="172"
+            stroke="#22C55E"
+            strokeWidth="2"
+            strokeDasharray="4 3"
+          />
+        )}
+        <path d="M290 138l6 18-6-4-6 4Z" fill="#F59E0B" />
+
+        {navProfile.textLabelsT && (
+          <text x="304" y="154" fontSize="11" fontWeight="700" fill="#F8FAFC">
+            SOLSTICE · {Math.round(telemetry.hdgDeg)}°
           </text>
-        </svg>
-      </div>
+        )}
+
+        {navProfile.soundingsS && (
+          <text x="48" y="196" fontSize="10" fontWeight="700" fill="#38BDF8">
+            SAFE {safetyDepth}m · DEPTH {telemetry.depthM.toFixed(1)}m
+          </text>
+        )}
+
+        <text x="28" y="30" fontSize="10" fontWeight="700" fill="#38BDF8">
+          SOLENT N50°44.4&apos; W1°22.8&apos; · {staleFeed ? 'STALE' : telemetryStatus}
+        </text>
+      </svg>
     </div>
   );
 }
@@ -693,25 +770,19 @@ function Chart({
 
   return (
     <div className="flex h-full flex-col bg-[#090A0D] text-[#F59E0B] tabular-nums">
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-b border-[#F59E0B]/40 px-2.5">
-        <div className="flex items-center gap-2 text-xs">
+      <div className="flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-b border-[#F59E0B]/35 px-2 text-[10px]">
+        <div className="flex min-w-0 items-center gap-1.5 truncate">
           <span className="font-bold text-[#38BDF8]">OpenCPN / OpenSeaMap · Solent</span>
-          <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-1.5 py-0.5 text-[10px] font-bold text-[#38BDF8]">
-            {navProfile.orientation.toUpperCase()} · SAFE {safetyDepth}M
-          </span>
-          <span className="hidden rounded border border-[#22C55E]/60 bg-[#09150E] px-1.5 py-0.5 text-[10px] font-bold text-[#22C55E] sm:inline">
-            {navProfile.openGl ? 'OGL' : 'CPU'} · {navProfile.quiltingQ ? 'QUILT [Q]' : 'SINGLE'}
-          </span>
-          <span className="hidden rounded border border-[#F59E0B]/40 bg-[#16120B] px-1.5 py-0.5 text-[10px] font-semibold text-[#F59E0B] md:inline">
-            15:10 · Temporary map
+          <span className="font-semibold text-[#F59E0B]">
+            {navProfile.orientation.toUpperCase()} · SAFE {safetyDepth}M · 15:10
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           {night && (
             <button
               type="button"
               aria-pressed={nightBoost}
-              className={`min-h-7 cursor-pointer rounded border px-2 text-[11px] font-bold ${
+              className={`cursor-pointer rounded border px-1.5 py-0.5 text-[9px] font-bold ${
                 nightBoost
                   ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                   : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
@@ -724,18 +795,18 @@ function Chart({
           <button
             type="button"
             aria-pressed={useFallbackChart}
-            className={`min-h-7 cursor-pointer rounded border px-2 text-[11px] font-bold ${
+            className={`cursor-pointer rounded border px-1.5 py-0.5 text-[9px] font-bold ${
               useFallbackChart
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
             }`}
             onClick={() => setUseFallbackChart(!useFallbackChart)}
           >
-            {useFallbackChart ? 'Iframe view' : 'Fallback chart'}
+            {useFallbackChart ? 'Map' : 'Grid'}
           </button>
           <button
             type="button"
-            className="min-h-7 cursor-pointer rounded border border-[#F59E0B]/60 bg-[#090A0D] px-2 text-[11px] font-medium text-[#F59E0B] hover:bg-[#16120B]"
+            className="cursor-pointer rounded border border-[#F59E0B]/50 px-1.5 py-0.5 text-[9px] font-semibold text-[#F59E0B]"
             onClick={() => {
               setAttempt(attempt + 1);
               setHidden(false);
@@ -745,26 +816,23 @@ function Chart({
             Reload
           </button>
           <a
-            className="inline-flex min-h-7 items-center rounded border border-[#38BDF8]/60 bg-[#090A0D] px-2 text-[11px] font-medium text-[#38BDF8] underline hover:bg-[#0B1926]"
+            className="text-[9px] font-semibold text-[#38BDF8] underline"
             href={seaMapUrl}
             target="_blank"
             rel="noopener noreferrer"
           >
-            Full map ↗
+            Full ↗
           </a>
         </div>
       </div>
 
       <div className="relative min-h-0 flex-1 bg-[#090A0D]">
         {hidden ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
-            <Icon name="screen" className="h-8 w-8 text-[#38BDF8]" />
-            <p className="text-xs font-medium text-[#F59E0B]">
-              External map hidden to preserve low-glare watch view.
-            </p>
+          <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center">
+            <span className="text-[11px] font-medium text-[#F59E0B]">Map hidden</span>
             <button
               type="button"
-              className={`${button} border border-[#F59E0B] bg-[#090A0D] px-4 text-xs font-bold text-[#F59E0B]`}
+              className="cursor-pointer rounded border border-[#F59E0B] px-2.5 py-1 text-[10px] font-bold text-[#F59E0B]"
               onClick={() => setHidden(false)}
             >
               Show map
@@ -776,10 +844,6 @@ function Chart({
             telemetry={telemetry}
             staleFeed={staleFeed}
             telemetryStatus={telemetryStatus}
-            onOpenExternal={() => {
-              setUseFallbackChart(false);
-              setAttempt(attempt + 1);
-            }}
           />
         ) : (
           <iframe
@@ -794,211 +858,154 @@ function Chart({
         )}
       </div>
 
-      <div className="flex h-8 shrink-0 items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-t border-[#F59E0B]/40 bg-[#090A0D] px-2.5 text-[11px]">
-        <span
-          className={`truncate font-semibold ${
-            staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
-          }`}
-        >
-          Draft {navProfile.draftM.toFixed(1)}m+{navProfile.bufferM.toFixed(1)}m (Safe {safetyDepth}m) ·{' '}
-          {useFallbackChart
-            ? 'Fallback chart active'
-            : night
-            ? 'Night Dim filter active'
-            : 'Low-glare dark frame'}{' '}
-          · {telemetryStatus}
+      <div className="flex h-5 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/35 bg-[#090A0D] px-2 text-[9px] font-semibold">
+        <span className={`truncate ${staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'}`}>
+          Draft {navProfile.draftM.toFixed(1)}+{navProfile.bufferM.toFixed(1)}m (Safe {safetyDepth}m) · oeSENC pending · {telemetryStatus}
         </span>
         <button
           type="button"
           aria-pressed={hidden}
-          className="min-h-6 shrink-0 cursor-pointer rounded border border-[#F59E0B]/60 bg-[#090A0D] px-2 text-[10px] font-bold text-[#F59E0B]"
+          className="shrink-0 cursor-pointer text-[9px] font-bold text-[#F59E0B] underline"
           onClick={() => setHidden(!hidden)}
         >
-          {hidden ? 'Show map' : 'Hide map'}
+          {hidden ? 'Show' : 'Hide'}
         </button>
       </div>
-
-      <p
-        className={`shrink-0 truncate border-t border-[#F59E0B]/30 px-2.5 py-1 text-[10px] font-semibold ${
-          staleFeed ? 'text-[#EF4444]' : 'text-[#F59E0B]'
-        }`}
-      >
-        OpenSeaMap / OSM · Not for navigation · {telemetryStatus} · Production: OpenCPN + licensed oeSENC.
-      </p>
     </div>
   );
 }
 
 function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
   const [rangeNm, setRangeNm] = useState<5 | 10 | 15>(5);
-  const sorted = [...targets].sort((a, b) => a.cpa - b.cpa);
-  const radius = 110;
-  const tightCount = targets.filter((t) => t.cpa < 1.0).length;
+  const sixTargets = targets.slice(0, 6);
+  const tightCount = sixTargets.filter((t) => t.cpa < 1.0).length;
+  const radius = 98;
 
   return (
-    <div className="flex h-full flex-col justify-between overflow-hidden bg-[#090A0D] p-3 text-[#F59E0B] tabular-nums">
-      <div className="grid min-h-0 flex-1 grid-cols-[1fr_1.15fr] items-center gap-3 overflow-auto">
-        <svg
-          viewBox="0 0 290 290"
-          className="max-h-full w-full"
-          role="img"
-          aria-label={`Simulated relative target plot, ${rangeNm} nautical mile range; ${tightCount} targets with CPA under 1.0 nm highlighted in red.`}
-        >
-          {[1, 2, 3].map((n) => (
-            <g key={n}>
-              <circle
-                cx="145"
-                cy="145"
-                r={(radius * n) / 3}
-                fill="none"
-                stroke="#38BDF8"
-                strokeOpacity="0.4"
-                strokeDasharray="3 4"
-              />
-              <text
-                x="150"
-                y={145 - (radius * n) / 3 + 14}
-                fill="#38BDF8"
-                fontSize="12"
-                fontWeight="600"
-              >
-                {((rangeNm * n) / 3).toFixed(1)} nm
-              </text>
-            </g>
-          ))}
-          <path d="M145 25v240 M25 145h240" stroke="#38BDF8" strokeOpacity="0.4" />
-          <text x="141" y="18" fontSize="12" fontWeight="700" fill="#38BDF8">
-            N
-          </text>
-          {targets.map((t, i) => {
-            const angle = ((i * 88 + 32) * Math.PI) / 180;
-            const x = 145 + ((Math.sin(angle) * t.range) / rangeNm) * radius;
-            const y = 145 - ((Math.cos(angle) * t.range) / rangeNm) * radius;
-            const cpaX = 145 + ((x - 145) * t.cpa) / t.range;
-            const cpaY = 145 + ((y - 145) * t.cpa) / t.range;
-            const tightCpa = t.cpa < 1.0;
-            const strokeColor = tightCpa ? '#EF4444' : '#22C55E';
-
-            return (
-              <g key={t.name}>
-                <path
-                  d={`M${x} ${y}L${cpaX} ${cpaY}`}
-                  stroke={strokeColor}
-                  strokeWidth={tightCpa ? '2.5' : '1.5'}
-                  strokeDasharray={tightCpa ? undefined : '4 3'}
-                />
-                {tightCpa && (
-                  <circle
-                    cx={cpaX}
-                    cy={cpaY}
-                    r="4.5"
-                    fill="none"
-                    stroke="#EF4444"
-                    strokeWidth="2"
-                  />
-                )}
-                <path
-                  d={`M${x} ${y - (tightCpa ? 8 : 6)}l${tightCpa ? 7 : 6} ${
-                    tightCpa ? 14 : 11
-                  }h-${tightCpa ? 14 : 12}Z`}
-                  fill={strokeColor}
-                />
-                <text
-                  x={x + 8}
-                  y={y + 4}
-                  fontSize="12"
-                  fontWeight={tightCpa ? '800' : '600'}
-                  fill={strokeColor}
-                >
-                  {i + 1}
-                  {tightCpa ? '!' : ''}
-                </text>
-              </g>
-            );
-          })}
-          <path d="M145 136l6 17-6-4-6 4Z" fill="#F59E0B" />
-          <text x="58" y="282" fontSize="11" fontWeight="700" fill="#F59E0B">
-            ! = CPA &lt; 1.0 nm (RED) · CLEAR (GREEN)
-          </text>
-        </svg>
-
-        <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-            <div className="flex items-center gap-1">
-              {([5, 10, 15] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  aria-pressed={rangeNm === r}
-                  onClick={() => setRangeNm(r)}
-                  className={`min-h-7 cursor-pointer rounded border px-2 text-[11px] font-bold ${
-                    rangeNm === r
-                      ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                      : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
-                  }`}
-                >
-                  {r}nm
-                </button>
-              ))}
-            </div>
-            <span className="rounded border border-[#EF4444] bg-[#240B0E] px-1.5 py-0.5 text-[10px] font-bold text-[#EF4444]">
-              {tightCount} CPA &lt; 1.0 NM
-            </span>
-          </div>
-
-          {sorted.map((t) => {
-            const tightCpa = t.cpa < 1.0;
-            const idx = targets.indexOf(t) + 1;
-            return (
-              <div
-                key={t.name}
-                className={`border-b py-1.5 ${
-                  tightCpa ? 'border-[#EF4444]' : 'border-[#22C55E]/35'
+    <div className="flex h-full flex-col overflow-hidden bg-[#090A0D] px-2.5 py-1.5 text-[#F59E0B] tabular-nums">
+      <div className="relative flex min-h-0 flex-[4] flex-col">
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            {([5, 10, 15] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={rangeNm === r}
+                onClick={() => setRangeNm(r)}
+                className={`cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                  rangeNm === r
+                    ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                    : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`truncate text-xs ${
-                      tightCpa ? 'font-extrabold text-[#EF4444]' : 'font-semibold text-[#22C55E]'
-                    }`}
-                  >
-                    {idx} · {t.name}
-                  </span>
-                  {tightCpa ? (
-                    <span className="shrink-0 rounded bg-[#EF4444] px-1.5 py-0.5 text-[10px] font-bold text-[#090A0D]">
-                      CPA {t.cpa.toFixed(1)} nm
-                    </span>
-                  ) : (
-                    <span className="shrink-0 rounded border border-[#22C55E]/60 px-1.5 py-0.5 text-[10px] font-bold text-[#22C55E]">
-                      CLEAR · {t.type}
-                    </span>
-                  )}
-                </div>
-                <div
-                  className={`mt-0.5 text-[11px] ${
-                    tightCpa ? 'font-bold text-[#EF4444]' : 'font-medium text-[#F59E0B]'
-                  }`}
-                >
-                  RNG {t.range.toFixed(1)} nm · CPA {t.cpa.toFixed(1)} nm · SOG {t.speed.toFixed(1)} kn
-                </div>
-              </div>
-            );
-          })}
+                {r}nm
+              </button>
+            ))}
+          </div>
+          <span className="rounded border border-[#EF4444] bg-[#240B0E] px-1.5 py-0.5 text-[9px] font-bold text-[#EF4444]">
+            {tightCount} CPA &lt; 1.0 NM · {rangeNm}NM
+          </span>
+        </div>
 
-          <p
-            className={`mt-1.5 text-xs font-semibold ${
-              staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
-            }`}
+        <div className="min-h-0 flex-1">
+          <svg
+            viewBox="0 0 260 220"
+            className="h-full w-full"
+            role="img"
+            aria-label={`AIS radar plot, ${rangeNm} nautical mile range`}
           >
-            AIS-catcher -x · {staleFeed ? 'STALE WATCHDOG · NO LIVE FEED' : `UDP NMEA · ${rangeNm}.0 NM`}
-          </p>
+            {[1, 2, 3].map((n) => (
+              <g key={n}>
+                <circle
+                  cx="130"
+                  cy="110"
+                  r={(radius * n) / 3}
+                  fill="none"
+                  stroke="#38BDF8"
+                  strokeOpacity="0.4"
+                  strokeDasharray="3 4"
+                />
+                <text
+                  x="134"
+                  y={110 - (radius * n) / 3 + 10}
+                  fill="#38BDF8"
+                  fontSize="9"
+                  fontWeight="600"
+                >
+                  {((rangeNm * n) / 3).toFixed(1)}nm
+                </text>
+              </g>
+            ))}
+            <path d="M130 10v200 M30 110h200" stroke="#38BDF8" strokeOpacity="0.35" />
+            <text x="127" y="8" fontSize="9" fontWeight="700" fill="#38BDF8">
+              N
+            </text>
+            {sixTargets.map((t, i) => {
+              const angle = ((i * 58 + 28) * Math.PI) / 180;
+              const clampedRange = Math.min(t.range, rangeNm);
+              const x = 130 + ((Math.sin(angle) * clampedRange) / rangeNm) * radius;
+              const y = 110 - ((Math.cos(angle) * clampedRange) / rangeNm) * radius;
+              const cpaRatio = Math.min(1, t.cpa / rangeNm);
+              const cpaX = 130 + ((Math.sin(angle) * cpaRatio) * radius);
+              const cpaY = 110 - ((Math.cos(angle) * cpaRatio) * radius);
+              const tightCpa = t.cpa < 1.0;
+              const strokeColor = tightCpa ? '#EF4444' : '#22C55E';
+
+              return (
+                <g key={t.name}>
+                  <path
+                    d={`M${x} ${y}L${cpaX} ${cpaY}`}
+                    stroke={strokeColor}
+                    strokeWidth={tightCpa ? '2' : '1.2'}
+                    strokeDasharray={tightCpa ? undefined : '3 3'}
+                  />
+                  {tightCpa && (
+                    <circle cx={cpaX} cy={cpaY} r="3.5" fill="none" stroke="#EF4444" strokeWidth="1.6" />
+                  )}
+                  <path d={`M${x} ${y - 5}l5 9h-10Z`} fill={strokeColor} />
+                  <text
+                    x={x + 6}
+                    y={y + 3}
+                    fontSize="9"
+                    fontWeight={tightCpa ? '800' : '600'}
+                    fill={strokeColor}
+                  >
+                    {i + 1}
+                    {tightCpa ? '!' : ''}
+                  </text>
+                </g>
+              );
+            })}
+            <path d="M130 102l5 14-5-3-5 3Z" fill="#F59E0B" />
+          </svg>
         </div>
       </div>
 
-      <div className="mt-1.5 shrink-0 border-t border-[#F59E0B]/40 pt-1 text-[11px] leading-4">
-        <div className={`truncate font-semibold ${staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'}`}>
-          VIEW {rangeNm}.0 NM · {staleFeed ? 'STALE WATCHDOG' : 'UDP NMEA SIM'}
-        </div>
+      <div className="mt-1 grid min-h-0 flex-1 grid-cols-3 grid-rows-2 gap-1 border-t border-[#F59E0B]/35 pt-1 text-[9px] leading-tight">
+        {sixTargets.map((t, idx) => {
+          const tightCpa = t.cpa < 1.0;
+          return (
+            <div
+              key={t.name}
+              className={`truncate rounded border px-1.5 py-0.5 ${
+                tightCpa
+                  ? 'border-[#EF4444]/70 bg-[#240B0E]/60 text-[#EF4444]'
+                  : 'border-[#F59E0B]/25 bg-[#0D0E12] text-[#F59E0B]'
+              }`}
+            >
+              <div className="truncate font-bold">
+                {idx + 1}·{t.name}
+              </div>
+              <div className="truncate text-[8px] font-semibold text-[#38BDF8]">
+                R{t.range.toFixed(1)} · CPA{t.cpa.toFixed(1)} · {t.speed.toFixed(1)}kn
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className={`mt-0.5 truncate text-[8px] font-semibold ${staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'}`}>
+        AIS-catcher -x · {staleFeed ? 'STALE WATCHDOG' : `UDP NMEA · ${rangeNm}NM`}
       </div>
     </div>
   );
@@ -1235,7 +1242,9 @@ function WeatherForecastPanel({
 
   const slots = slotsBySource[source];
   const activeSlot = slots[selectedSlotIdx] ?? slots[0];
+  const activeSlotMeta = MET_OFFICE_WEATHER[activeSlot.weatherLabel];
   const activeSat = satFrames[satIdx] ?? satFrames[0];
+  const activeSatMeta = MET_OFFICE_WEATHER[activeSat.weatherLabel];
 
   const handleWeatherPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
@@ -1250,6 +1259,28 @@ function WeatherForecastPanel({
     if (Math.abs(dx) >= 45) {
       setPaneMode(dx < 0 ? 'satellite' : 'forecast');
     }
+  };
+
+  const mapWeatherStringToLabel = (raw?: string): MetOfficeWeatherLabel => {
+    const s = (raw || '').toLowerCase();
+    if (s.includes('snow')) return 'Light snow / Heavy snow';
+    if (s.includes('sleet') || s.includes('hail')) return 'Sleet / Hail';
+    if (s.includes('thunder') && s.includes('shower')) return 'Thunder shower';
+    if (s.includes('thunder')) return 'Thunder';
+    if (s.includes('heavy rain') && s.includes('shower')) return 'Heavy rain shower (day)';
+    if (s.includes('heavy rain')) return 'Heavy rain';
+    if (s.includes('shower') && s.includes('night')) return 'Light rain shower (night)';
+    if (s.includes('shower')) return 'Light rain shower (day)';
+    if (s.includes('drizzle') || s.includes('light rain') || s.includes('rain')) {
+      return 'Drizzle / Light rain';
+    }
+    if (s.includes('fog') || s.includes('mist')) return 'Mist / Fog';
+    if (s.includes('overcast')) return 'Overcast';
+    if (s.includes('clear night')) return 'Clear night';
+    if (s.includes('partly cloudy') && s.includes('night')) return 'Partly cloudy (night)';
+    if (s.includes('sunny') && s.includes('interval')) return 'Sunny intervals';
+    if (s.includes('sunny')) return 'Sunny day';
+    return 'Cloudy';
   };
 
   const syncProxyWeather = async (lane: 'routine' | 'hazard' | 'ai' = 'routine') => {
@@ -1280,9 +1311,10 @@ function WeatherForecastPanel({
         const hpa = typeof row.mslpHpa === 'number' ? Math.round(row.mslpHpa) : telemetry.baroHpa;
         const rainMm = typeof row.precipMm === 'number' ? row.precipMm : 0;
         const waveM = typeof waves[idx] === 'number' ? +waves[idx].toFixed(1) : +(Math.max(0.4, kn * 0.065)).toFixed(1);
+        const wLabel = mapWeatherStringToLabel(row.weather);
         return {
           label: labels[i],
-          emoji: row.emoji || '⛅',
+          weatherLabel: wLabel,
           windKn: kn,
           gustKn: gKn,
           windDir: typeof row.windDirDeg === 'number' ? `${Math.round(row.windDirDeg)}°` : 'SW 225°',
@@ -1290,7 +1322,7 @@ function WeatherForecastPanel({
           rainMm,
           waveM,
           solarWm2: Math.max(40, 320 - Math.round(rainMm * 55)),
-          note: `${row.emoji || '⛅'} ${row.weather || 'BPF'} · ${kn} kn`,
+          note: `${wLabel} · ${kn} kn`,
         };
       });
 
@@ -1367,7 +1399,7 @@ function WeatherForecastPanel({
             </button>
           ) : (
             <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[11px] font-bold text-[#22C55E]">
-              {activeSat.emoji} {activeSat.satSource}
+              {activeSatMeta.emoji} {activeSat.weatherLabel} · {activeSat.satSource}
             </span>
           )}
           <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
@@ -1380,21 +1412,25 @@ function WeatherForecastPanel({
         <div className="my-1.5 flex flex-1 flex-col justify-between gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              {satFrames.map((fr, idx) => (
-                <button
-                  key={fr.step}
-                  type="button"
-                  aria-pressed={satIdx === idx}
-                  onClick={() => setSatIdx(idx)}
-                  className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
-                    satIdx === idx
-                      ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                      : 'border-[#F59E0B]/40 bg-[#0D0E12] text-[#F59E0B]'
-                  }`}
-                >
-                  {fr.emoji} {fr.step}
-                </button>
-              ))}
+              {satFrames.map((fr, idx) => {
+                const meta = MET_OFFICE_WEATHER[fr.weatherLabel];
+                return (
+                  <button
+                    key={fr.step}
+                    type="button"
+                    aria-pressed={satIdx === idx}
+                    title={`${fr.weatherLabel}: ${meta.note}`}
+                    onClick={() => setSatIdx(idx)}
+                    className={`${button} min-h-8 border px-2.5 text-[11px] font-bold ${
+                      satIdx === idx
+                        ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                        : 'border-[#F59E0B]/40 bg-[#0D0E12] text-[#F59E0B]'
+                    }`}
+                  >
+                    {meta.emoji} {fr.step} · {fr.weatherLabel}
+                  </button>
+                );
+              })}
             </div>
             <span className="text-[11px] font-semibold text-[#38BDF8]">
               Rain <strong className="text-[#22C55E]">{activeSat.rainMm}mm</strong> · IR{' '}
@@ -1407,7 +1443,7 @@ function WeatherForecastPanel({
               viewBox="0 0 520 190"
               className="h-full w-full"
               role="img"
-              aria-label={`Satellite weather forecast ${activeSat.step}: ${activeSat.summary}`}
+              aria-label={`Satellite weather forecast ${activeSat.step} (${activeSat.weatherLabel}): ${activeSat.summary}`}
             >
               <rect x="0" y="0" width="520" height="190" fill="#05080D" />
               {[38, 76, 114, 152].map((y) => (
@@ -1460,7 +1496,11 @@ function WeatherForecastPanel({
           </div>
 
           <div className="rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/75 px-2.5 py-1.5 text-xs text-[#F8FAFC]">
-            {activeSat.summary}
+            <div className="font-bold text-[#38BDF8]">
+              {activeSatMeta.emoji} {activeSat.weatherLabel} ({activeSatMeta.group})
+            </div>
+            <div className="mt-0.5">{activeSat.summary}</div>
+            <div className="mt-0.5 text-[11px] text-[#F59E0B]">{activeSatMeta.note}</div>
           </div>
         </div>
       ) : (
@@ -1495,14 +1535,17 @@ function WeatherForecastPanel({
 
             <div className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 text-xs">
               <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
-                <span>⛅ ☁️ 🌧️ BBC RADIO SHIPPING SUMMARY</span>
+                <span>
+                  {activeSlotMeta.emoji} {activeSlot.weatherLabel} · SHIPPING BRIEF
+                </span>
                 <span className="text-[10px] text-[#22C55E]">WIGHT · PORTLAND · PLYMOUTH</span>
               </div>
               <p className="mt-1 leading-4 text-[#F8FAFC]">
-                <strong>Wight:</strong> ⛅ SW 4–5 (occ 6), becoming cyclonic 2–4. 🌧️ Rain then drizzle; vis good, occ poor.
+                <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Drizzle / Light rain; vis good, occ Mist / Fog.
                 <br />
-                <strong>Portland / Plymouth:</strong> ☁️ Cyclonic becoming SE 3–5 (occ 6 Portland). 🌧️ Rain/drizzle; vis mod/good.
+                <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 Portland). Light rain shower (day); vis mod/good.
               </p>
+              <p className="mt-1 text-[10px] leading-3.5 text-[#F59E0B]">{activeSlotMeta.note}</p>
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#38BDF8]/25 pt-1 text-[10px] text-[#38BDF8]">
                 <span>{fetchNote}</span>
                 <span className="font-bold text-[#22C55E]">{activeSlot.note}</span>
@@ -1514,20 +1557,22 @@ function WeatherForecastPanel({
             <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
               <span className="text-[#38BDF8]">FORECAST HORIZON (SCROLL L/R OR SELECT)</span>
               <span className="text-[#22C55E]">
-                {activeSlot.emoji} {activeSlot.label}: {activeSlot.windKn} kn ({activeSlot.windDir}) · Rain {activeSlot.rainMm}mm · {activeSlot.baroHpa} hPa
+                {activeSlotMeta.emoji} {activeSlot.label} · {activeSlot.weatherLabel}: {activeSlot.windKn} kn ({activeSlot.windDir}) · Rain {activeSlot.rainMm}mm · {activeSlot.baroHpa} hPa
               </span>
             </div>
 
             <div className="flex gap-2 overflow-x-auto pb-1">
               {slots.map((slot, idx) => {
+                const meta = MET_OFFICE_WEATHER[slot.weatherLabel];
                 const active = selectedSlotIdx === idx;
                 return (
                   <button
                     key={slot.label}
                     type="button"
                     aria-pressed={active}
+                    title={`${slot.weatherLabel}: ${meta.note}`}
                     onClick={() => setSelectedSlotIdx(idx)}
-                    className={`${button} min-h-0 min-w-[116px] shrink-0 border p-2 text-left ${
+                    className={`${button} min-h-0 min-w-[144px] shrink-0 border p-2 text-left ${
                       active
                         ? 'border-[#38BDF8] bg-[#0B1926] text-[#F8FAFC]'
                         : 'border-[#F59E0B]/35 bg-[#0D0E12] text-[#F59E0B]'
@@ -1535,9 +1580,12 @@ function WeatherForecastPanel({
                   >
                     <div className="flex items-center justify-between text-[11px] font-extrabold">
                       <span className="text-[#38BDF8]">
-                        {slot.emoji} {slot.label}
+                        {meta.emoji} {slot.label}
                       </span>
                       <span className="text-[#22C55E]">{slot.baroHpa}</span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[10px] font-bold text-[#F8FAFC]">
+                      {slot.weatherLabel}
                     </div>
                     <div className="mt-0.5 text-sm font-bold text-[#F8FAFC]">
                       {slot.windKn} <span className="text-[10px] text-[#38BDF8]">kn</span>
@@ -2078,39 +2126,39 @@ function App() {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between border-b border-[#F59E0B]/30 px-4 py-2.5">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]">
-                          <Icon name="screen" className="h-4 w-4" />
+                    <div className="flex items-center justify-between border-b border-[#F59E0B]/30 px-3 py-1.5">
+                      <div className="flex min-w-0 items-center gap-2 truncate">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]">
+                          <Icon name="screen" className="h-3.5 w-3.5" />
                         </span>
-                        <div className="text-sm font-bold text-[#F8FAFC]">
+                        <div className="truncate text-xs font-bold text-[#F8FAFC]">
                           Monitor {second ? '02' : '01'}
-                          <span className="ml-2 text-xs font-medium text-[#38BDF8]">
+                          <span className="ml-1.5 text-[10px] font-medium text-[#38BDF8]">
                             {second
-                              ? 'Secondary · Single-focus switcher (15:10 · Swipe L/R)'
+                              ? 'Secondary · Single-focus switcher (15:10)'
                               : 'Primary · Chartplotter (15:10)'}
                           </span>
                         </div>
                       </div>
-                      <span className="rounded-full border border-[#22C55E] bg-[#09150E] px-2.5 py-0.5 text-xs font-bold text-[#22C55E]">
+                      <span className="shrink-0 rounded-full border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
                         ● Online
                       </span>
                     </div>
 
                     {second && (
-                      <div className="flex h-11 items-center gap-2 overflow-x-auto border-b border-[#F59E0B]/30 px-4">
+                      <div className="flex h-9 items-center gap-2 overflow-x-auto border-b border-[#F59E0B]/30 px-3">
                         <div
                           role="tablist"
                           aria-label="Secondary display view"
-                          className="flex h-full gap-4"
+                          className="flex h-full gap-3"
                         >
                           {tabs.map((t) => (
                             <button
                               role="tab"
                               aria-selected={secondary === t}
-                              className={`${button} min-h-9 shrink-0 rounded-none border-b-2 text-xs ${
+                              className={`${button} min-h-7 shrink-0 rounded-none border-b-2 text-[11px] ${
                                 secondary === t
-                                  ? 'border-b-[3px] border-[#38BDF8] font-bold text-[#38BDF8]'
+                                  ? 'border-b-2 border-[#38BDF8] font-bold text-[#38BDF8]'
                                   : 'border-transparent font-medium text-[#F59E0B]'
                               }`}
                               key={t}
@@ -2123,7 +2171,7 @@ function App() {
                       </div>
                     )}
 
-                    <div className="aspect-[15/10] w-full">
+                    <div className={`${!second ? 'aspect-[15/11]' : 'aspect-[15/10]'} w-full`}>
                       {second && secondary === 'AIS traffic' ? (
                         <CpaPlot staleFeed={staleFeed} />
                       ) : second && secondary === 'Charts (Swipe)' && !docked ? (
@@ -2487,7 +2535,7 @@ function App() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 divide-x divide-[#F59E0B]/30 border-t border-[#F59E0B]/40 py-2">
+                    <div className="grid grid-cols-3 divide-x divide-[#F59E0B]/30 border-t border-[#F59E0B]/40 py-1">
                       {(second
                         ? [
                             ['TARGETS', String(targets.length), 'tracked', 'text-[#22C55E]'],
@@ -2525,22 +2573,22 @@ function App() {
                             ],
                           ]
                       ).map(([k, v, u, uTone]) => (
-                        <div key={k} className="px-4">
-                          <div className="text-xs font-bold tracking-wide text-[#38BDF8]">{k}</div>
-                          <div className="mt-0.5 text-lg font-bold text-[#F8FAFC]">
-                            {v} <span className={`text-xs font-bold ${uTone}`}>{u}</span>
+                        <div key={k} className="px-2.5">
+                          <div className="text-[9px] font-bold tracking-wide text-[#38BDF8]">{k}</div>
+                          <div className="text-xs font-bold text-[#F8FAFC]">
+                            {v} <span className={`text-[9px] font-bold ${uTone}`}>{u}</span>
                           </div>
                         </div>
                       ))}
                     </div>
 
-                    <div className="flex h-8 items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-t border-[#F59E0B]/30 px-3 text-xs font-semibold">
+                    <div className="flex h-6 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 px-2.5 text-[9px] font-semibold">
                       <span
-                        className={`flex items-center gap-1.5 truncate ${
+                        className={`flex items-center gap-1 truncate ${
                           staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
                         }`}
                       >
-                        <Icon name={second ? 'check' : 'anchor'} className="h-3.5 w-3.5" />
+                        <Icon name={second ? 'check' : 'anchor'} className="h-3 w-3" />
                         {second
                           ? `${telemetryStatus} · Swipe L/R views · ${
                               docked ? 'Docked 3A/3B/3C' : 'Games/desktop locked'
@@ -2549,7 +2597,7 @@ function App() {
                       </span>
                       <button
                         aria-label={`Focus monitor ${second ? '2' : '1'}`}
-                        className="min-h-6 shrink-0 cursor-pointer rounded px-1.5 text-[#F59E0B]"
+                        className="shrink-0 cursor-pointer rounded px-1 text-[#F59E0B]"
                         onClick={() => {
                           setNav('Displays');
                           notify(
@@ -2559,7 +2607,7 @@ function App() {
                           );
                         }}
                       >
-                        <Icon name="expand" className="h-3.5 w-3.5" />
+                        <Icon name="expand" className="h-3 w-3" />
                       </button>
                     </div>
                   </article>
