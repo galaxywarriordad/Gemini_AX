@@ -225,7 +225,7 @@ export function ExteriorEpaperSection({
                           {isUrgent ? ' ##' : isWatch ? ' ]' : ''}
                         </span>
                         <span className="shrink-0">
-                          {t.cpa < 1.Ø ? 'ALERT-HIGH' : isWatch ? 'IN-RADIUS' : 'CLEAR'}
+                          {t.cpa < 1.0 ? 'ALERT-HIGH' : isWatch ? 'IN-RADIUS' : 'CLEAR'}
                         </span>
                       </div>
                     );
@@ -279,7 +279,7 @@ export function ExteriorEpaperSection({
                     <div>CABIN: 2× ZSUS 1Ø.5&quot; 15:1Ø</div>
                     <div>UDP STREAM: {staleFeed ? 'STALE WATCHDØG' : '1-WAY ATOMIC ØK'}</div>
                     <div>
-                      REFRESH: {partialCount &gt; 0 ? `PARTIAL (${partialCount}/15)` : 'FULL CLEAR'}
+                      REFRESH: {partialCount > 0 ? `PARTIAL (${partialCount}/15)` : 'FULL CLEAR'}
                     </div>
                   </div>
                 </div>
