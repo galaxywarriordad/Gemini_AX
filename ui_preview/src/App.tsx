@@ -554,63 +554,62 @@ function Chart({
 
   return (
     <div className="flex h-full flex-col bg-[#090A0D] text-[#F59E0B] tabular-nums">
-      <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#F59E0B]/40 px-3 py-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-[#38BDF8]">OpenCPN / OpenSeaMap · Solent</span>
-          <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold tracking-wide text-[#38BDF8]">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-b border-[#F59E0B]/40 px-2.5">
+        <div className="flex items-center gap-2 text-xs">
+          <span className="font-bold text-[#38BDF8]">OpenCPN / OpenSeaMap · Solent</span>
+          <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-1.5 py-0.5 text-[10px] font-bold text-[#38BDF8]">
             {navProfile.orientation.toUpperCase()} · SAFE {safetyDepth}M
           </span>
-          <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[11px] font-bold text-[#22C55E]">
-            {navProfile.openGl ? 'OGL' : 'CPU'} · {navProfile.quiltingQ ? 'QUILT [Q]' : 'SINGLE'} ·{' '}
-            {navProfile.fourColourDepth ? '4-COL' : '2-COL'}
+          <span className="hidden rounded border border-[#22C55E]/60 bg-[#09150E] px-1.5 py-0.5 text-[10px] font-bold text-[#22C55E] sm:inline">
+            {navProfile.openGl ? 'OGL' : 'CPU'} · {navProfile.quiltingQ ? 'QUILT [Q]' : 'SINGLE'}
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-1.5">
           {night && (
             <button
               type="button"
               aria-pressed={nightBoost}
-              className={`${button} border px-3 text-xs font-bold ${
+              className={`min-h-7 cursor-pointer rounded border px-2 text-[11px] font-bold ${
                 nightBoost
                   ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                   : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
               }`}
               onClick={() => setNightBoost(!nightBoost)}
             >
-              {nightBoost ? 'Crisp night: ON' : 'Crisp night: OFF'}
+              Night {nightBoost ? 'ON' : 'OFF'}
             </button>
           )}
           <button
             type="button"
-            className={`${button} border border-[#F59E0B]/60 bg-[#090A0D] px-3 text-sm font-medium text-[#F59E0B] hover:bg-[#16120B]`}
+            className="min-h-7 cursor-pointer rounded border border-[#F59E0B]/60 bg-[#090A0D] px-2 text-[11px] font-medium text-[#F59E0B] hover:bg-[#16120B]"
             onClick={() => {
               setAttempt(attempt + 1);
               setHidden(false);
             }}
           >
-            Reload map
+            Reload
           </button>
           <a
-            className={`${button} inline-flex items-center border border-[#38BDF8]/60 bg-[#090A0D] px-3 text-sm font-medium text-[#38BDF8] underline hover:bg-[#0B1926]`}
+            className="inline-flex min-h-7 items-center rounded border border-[#38BDF8]/60 bg-[#090A0D] px-2 text-[11px] font-medium text-[#38BDF8] underline hover:bg-[#0B1926]"
             href={seaMapUrl}
             target="_blank"
             rel="noopener noreferrer"
           >
-            Open full map ↗
+            Full map ↗
           </a>
         </div>
       </div>
 
       <div className="relative min-h-0 flex-1 bg-[#090A0D]">
         {hidden ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center">
-            <Icon name="screen" className="h-9 w-9 text-[#38BDF8]" />
-            <p className="text-sm font-medium text-[#F59E0B]">
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
+            <Icon name="screen" className="h-8 w-8 text-[#38BDF8]" />
+            <p className="text-xs font-medium text-[#F59E0B]">
               External map hidden to preserve low-glare watch view.
             </p>
             <button
               type="button"
-              className={`${button} border border-[#F59E0B] bg-[#090A0D] px-4 text-sm font-bold text-[#F59E0B]`}
+              className={`${button} border border-[#F59E0B] bg-[#090A0D] px-4 text-xs font-bold text-[#F59E0B]`}
               onClick={() => setHidden(false)}
             >
               Show map
@@ -628,36 +627,23 @@ function Chart({
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/40 bg-[#090A0D] px-3 py-1">
-        <p className="text-xs font-medium text-[#38BDF8]">
-          Draft {navProfile.draftM.toFixed(1)}m + {navProfile.bufferM.toFixed(1)}m buffer ={' '}
-          <span className="font-bold text-[#22C55E]">{safetyDepth}m</span> · Layers:{' '}
-          {[
-            navProfile.soundingsS ? 'S:Soundings' : null,
-            navProfile.textLabelsT ? 'T:Labels' : null,
-            navProfile.anchoringA ? 'A:Anchor' : null,
-          ]
-            .filter(Boolean)
-            .join(' · ') || 'None'}
-          .
-        </p>
+      <div className="flex h-8 shrink-0 items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-t border-[#F59E0B]/40 bg-[#090A0D] px-2.5 text-[11px]">
+        <span
+          className={`truncate font-semibold ${
+            staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
+          }`}
+        >
+          Draft {navProfile.draftM.toFixed(1)}m+{navProfile.bufferM.toFixed(1)}m (Safe {safetyDepth}m) · Not for nav · {telemetryStatus}
+        </span>
         <button
           type="button"
           aria-pressed={hidden}
-          className={`${button} border border-[#F59E0B]/60 bg-[#090A0D] px-3 text-xs font-bold text-[#F59E0B]`}
+          className="min-h-6 shrink-0 cursor-pointer rounded border border-[#F59E0B]/60 bg-[#090A0D] px-2 text-[10px] font-bold text-[#F59E0B]"
           onClick={() => setHidden(!hidden)}
         >
-          {hidden ? 'Show map' : 'Hide bright map'}
+          {hidden ? 'Show map' : 'Hide map'}
         </button>
       </div>
-
-      <p
-        className={`shrink-0 border-t border-[#F59E0B]/40 px-3 py-2 text-xs font-semibold leading-5 ${
-          staleFeed ? 'text-[#EF4444]' : 'text-[#F59E0B]'
-        }`}
-      >
-        OpenCPN / OpenSeaMap · Not for navigation · {telemetryStatus} · Production: OpenCPN + licensed oeSENC.
-      </p>
     </div>
   );
 }
@@ -1220,7 +1206,6 @@ function WeatherForecastPanel({
                 <line key={x} x1={x} y1="0" x2={x} y2="190" stroke="#38BDF8" strokeOpacity="0.14" strokeDasharray="3 4" />
               ))}
 
-              {/* Simplified UK / Channel / Solent reference outline */}
               <path
                 d="M 110 22 L 155 18 L 190 48 L 235 66 L 265 92 L 220 112 L 165 104 L 118 82 Z"
                 fill="#0D1824"
@@ -1236,7 +1221,6 @@ function WeatherForecastPanel({
                 strokeWidth="1.2"
               />
 
-              {/* Moving satellite cloud/frontal forecast band */}
               <ellipse
                 cx={210 + activeSat.frontOffsetX}
                 cy={activeSat.cloudBandY}
@@ -1257,7 +1241,6 @@ function WeatherForecastPanel({
                 fillOpacity="0.18"
               />
 
-              {/* Solent marker */}
               <circle cx="215" cy="108" r="5" fill="#F59E0B" />
               <text x="224" y="112" fontSize="11" fontWeight="700" fill="#F59E0B">
                 SOLENT ({activeSat.step})
@@ -1883,27 +1866,27 @@ function App() {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between border-b border-[#F59E0B]/30 p-4">
+                    <div className="flex items-center justify-between border-b border-[#F59E0B]/30 px-4 py-2.5">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]">
                           <Icon name="screen" className="h-4 w-4" />
                         </span>
                         <div className="text-sm font-bold text-[#F8FAFC]">
                           Monitor {second ? '02' : '01'}
-                          <div className="mt-0.5 text-xs font-medium text-[#38BDF8]">
+                          <span className="ml-2 text-xs font-medium text-[#38BDF8]">
                             {second
-                              ? 'Secondary · Single-focus switcher (15:10 · Swipe view L/R)'
-                              : 'Primary · Dedicated chartplotter (15:10)'}
-                          </div>
+                              ? 'Secondary · Single-focus switcher (15:10 · Swipe L/R)'
+                              : 'Primary · Chartplotter (15:10)'}
+                          </span>
                         </div>
                       </div>
-                      <span className="rounded-full border border-[#22C55E] bg-[#09150E] px-2.5 py-1 text-xs font-bold text-[#22C55E]">
+                      <span className="rounded-full border border-[#22C55E] bg-[#09150E] px-2.5 py-0.5 text-xs font-bold text-[#22C55E]">
                         ● Online
                       </span>
                     </div>
 
-                    <div className="flex h-12 items-center gap-2 overflow-x-auto border-b border-[#F59E0B]/30 px-4">
-                      {second ? (
+                    {second && (
+                      <div className="flex h-11 items-center gap-2 overflow-x-auto border-b border-[#F59E0B]/30 px-4">
                         <div
                           role="tablist"
                           aria-label="Secondary display view"
@@ -1913,7 +1896,7 @@ function App() {
                             <button
                               role="tab"
                               aria-selected={secondary === t}
-                              className={`${button} shrink-0 rounded-none border-b-2 text-xs ${
+                              className={`${button} min-h-9 shrink-0 rounded-none border-b-2 text-xs ${
                                 secondary === t
                                   ? 'border-b-[3px] border-[#38BDF8] font-bold text-[#38BDF8]'
                                   : 'border-transparent font-medium text-[#F59E0B]'
@@ -1925,24 +1908,8 @@ function App() {
                             </button>
                           ))}
                         </div>
-                      ) : (
-                        <>
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              staleFeed ? 'bg-[#EF4444]' : 'bg-[#22C55E]'
-                            }`}
-                          />
-                          <span className="text-xs font-bold text-[#F8FAFC]">
-                            {docked
-                              ? 'Docked · clean boot required'
-                              : `${navProfile.orientation} · Safe ${safetyDepthNum.toFixed(1)}m`}
-                          </span>
-                          <span className="ml-auto rounded border border-[#38BDF8]/50 bg-[#0B1926] px-2 py-1 text-xs font-semibold text-[#38BDF8]">
-                            15:10 · OpenCPN baseline
-                          </span>
-                        </>
-                      )}
-                    </div>
+                      </div>
+                    )}
 
                     <div className="aspect-[15/10] w-full">
                       {second && secondary === 'AIS traffic' ? (
@@ -2307,7 +2274,7 @@ function App() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 divide-x divide-[#F59E0B]/30 border-t border-[#F59E0B]/40 py-3">
+                    <div className="grid grid-cols-3 divide-x divide-[#F59E0B]/30 border-t border-[#F59E0B]/40 py-2">
                       {(second
                         ? [
                             ['TARGETS', String(targets.length), 'tracked', 'text-[#22C55E]'],
@@ -2347,16 +2314,16 @@ function App() {
                       ).map(([k, v, u, uTone]) => (
                         <div key={k} className="px-4">
                           <div className="text-xs font-bold tracking-wide text-[#38BDF8]">{k}</div>
-                          <div className="mt-1 text-xl font-bold text-[#F8FAFC]">
+                          <div className="mt-0.5 text-lg font-bold text-[#F8FAFC]">
                             {v} <span className={`text-xs font-bold ${uTone}`}>{u}</span>
                           </div>
                         </div>
                       ))}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-[#F59E0B]/30 px-4 py-2 text-xs font-semibold">
+                    <div className="flex h-8 items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-t border-[#F59E0B]/30 px-3 text-xs font-semibold">
                       <span
-                        className={`flex items-center gap-2 ${
+                        className={`flex items-center gap-1.5 truncate ${
                           staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
                         }`}
                       >
@@ -2369,7 +2336,7 @@ function App() {
                       </span>
                       <button
                         aria-label={`Focus monitor ${second ? '2' : '1'}`}
-                        className={`${button} px-2 text-[#F59E0B]`}
+                        className="min-h-6 shrink-0 cursor-pointer rounded px-1.5 text-[#F59E0B]"
                         onClick={() => {
                           setNav('Displays');
                           notify(
@@ -2379,7 +2346,7 @@ function App() {
                           );
                         }}
                       >
-                        <Icon name="expand" className="h-4 w-4" />
+                        <Icon name="expand" className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </article>
