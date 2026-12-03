@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type PointerEvent } from 'react';
 
 type IconName =
   | 'grid'
@@ -59,6 +59,39 @@ const rails = [
   { name: 'Display host', node: 'Zero · Rail 2', watts: 6.4 },
   { name: 'Displays & audio', node: 'ZSUS × 2 · Rail 3', watts: 14.8 },
 ];
+
+const chartDeck = [
+  {
+    id: 'coastal',
+    title: 'Coastal / Sailing Chart',
+    subtitle: 'Central Solent & Needles Channel · Passage & Tidal Atlas',
+    scale: '1:75,000 · SCALE 18 NM',
+    stream: 'SPRING FLOOD · 1.8 kn WSW (245°)',
+    contour: 'M 40 120 Q 170 95, 290 125 T 550 115',
+    shoal: 'M 55 245 Q 210 215, 360 250 T 565 235',
+    note: 'Coastal passage planning, leading marks, fairway buoys & hourly tidal stream vectors.',
+  },
+  {
+    id: 'harbour',
+    title: 'Harbour / Approach Chart',
+    subtitle: 'Cowes & Portsmouth Approach · Pilotage & Berthing',
+    scale: '1:12,500 · SCALE 3.0 NM',
+    stream: 'SLACK -> EBB · 0.9 kn ENE (068°)',
+    contour: 'M 45 105 L 185 105 L 235 148 L 555 148',
+    shoal: 'M 65 230 C 175 255, 315 190, 550 225',
+    note: 'Harbour entrance soundings, channel markers, ferry lanes & close-quarters approach detail.',
+  },
+  {
+    id: 'routeing',
+    title: 'Weather / Routeing & Tidal',
+    subtitle: 'English Channel Surface Flow · Wind, Pressure & Tidal Atlas',
+    scale: 'ROUTEING · 60 NM WINDOW',
+    stream: 'SW 14 kn (225°) · BARO 1016 hPa',
+    contour: 'M 35 135 C 150 75, 320 185, 560 110',
+    shoal: 'M 40 225 C 185 180, 350 265, 565 205',
+    note: 'Wind vectors, sea-state bands, tidal stream atlas overlay & passage leg timing.',
+  },
+] as const;
 
 const button =
   'min-h-11 cursor-pointer rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]';
@@ -198,11 +231,7 @@ function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
             </text>
           </g>
         ))}
-        <path
-          d="M145 25v240 M25 145h240"
-          stroke="#38BDF8"
-          strokeOpacity="0.4"
-        />
+        <path d="M145 25v240 M25 145h240" stroke="#38BDF8" strokeOpacity="0.4" />
         <text x="141" y="18" fontSize="12" fontWeight="700" fill="#38BDF8">
           N
         </text>
@@ -317,9 +346,186 @@ function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
   );
 }
 
+function SwipeChartDeck({
+  chartIndex,
+  onChangeChart,
+  staleFeed,
+  telemetryStatus,
+}: {
+  chartIndex: number;
+  onChangeChart: (nextIndex: number) => void;
+  staleFeed: boolean;
+  telemetryStatus: string;
+}) {
+  const [dragStartX, setDragStartX] = useState<number | null>(null);
+  const active = chartDeck[chartIndex];
+
+  const prevChart = () =>
+    onChangeChart((chartIndex + chartDeck.length - 1) % chartDeck.length);
+  const nextChart = () => onChangeChart((chartIndex + 1) % chartDeck.length);
+
+  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    setDragStartX(e.clientX);
+  };
+
+  const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (dragStartX === null) return;
+    const deltaX = e.clientX - dragStartX;
+    setDragStartX(null);
+    if (Math.abs(deltaX) >= 50) {
+      if (deltaX < 0) nextChart();
+      else prevChart();
+    }
+  };
+
+  return (
+    <div
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      className="flex h-full select-none flex-col justify-between bg-[#090A0D] p-4 text-[#F59E0B] tabular-nums"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Monitor 02 chart switcher: Coastal, Harbour Approach, and Weather Routeing"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[11px] font-bold text-[#38BDF8]">
+              CHART {chartIndex + 1}/{chartDeck.length} · SWIPE L/R
+            </span>
+            <span className="text-xs font-semibold text-[#22C55E]">{active.scale}</span>
+          </div>
+          <h3 className="mt-1.5 text-lg font-bold text-[#F8FAFC]">{active.title}</h3>
+          <p className="text-xs font-medium text-[#38BDF8]">{active.subtitle}</p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Previous chart"
+            onClick={prevChart}
+            className={`${button} border border-[#38BDF8]/60 bg-[#0B1926] px-3 text-xs font-bold text-[#38BDF8] hover:bg-[#112538]`}
+          >
+            ← Prev
+          </button>
+          <button
+            type="button"
+            aria-label="Next chart"
+            onClick={nextChart}
+            className={`${button} border border-[#38BDF8]/60 bg-[#0B1926] px-3 text-xs font-bold text-[#38BDF8] hover:bg-[#112538]`}
+          >
+            Next →
+          </button>
+        </div>
+      </div>
+
+      <div className="my-2 flex-1 rounded-xl border border-[#38BDF8]/35 bg-[#070B10] p-3">
+        <svg
+          viewBox="0 0 600 280"
+          className="h-full w-full"
+          role="img"
+          aria-label={`${active.title}: ${active.stream}`}
+        >
+          {[50, 100, 150, 200, 250].map((y) => (
+            <line
+              key={y}
+              x1="25"
+              y1={y}
+              x2="575"
+              y2={y}
+              stroke="#38BDF8"
+              strokeOpacity="0.16"
+              strokeDasharray="4 4"
+            />
+          ))}
+          {[100, 200, 300, 400, 500].map((x) => (
+            <line
+              key={x}
+              x1={x}
+              y1="20"
+              x2={x}
+              y2="260"
+              stroke="#38BDF8"
+              strokeOpacity="0.16"
+              strokeDasharray="4 4"
+            />
+          ))}
+
+          <path
+            d={active.contour}
+            fill="none"
+            stroke="#38BDF8"
+            strokeWidth="2.5"
+          />
+          <path
+            d={active.shoal}
+            fill="none"
+            stroke="#22C55E"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+          />
+
+          <circle cx="300" cy="165" r="24" fill="none" stroke="#F59E0B" strokeDasharray="3 3" />
+          <path d="M300 153l6 18-6-4-6 4Z" fill="#F59E0B" />
+          <text x="312" y="169" fontSize="12" fontWeight="700" fill="#F8FAFC">
+            S/Y SOLSTICE
+          </text>
+
+          <circle cx="430" cy="112" r="6" fill="none" stroke="#EF4444" strokeWidth="2" />
+          <text x="442" y="116" fontSize="11" fontWeight="700" fill="#EF4444">
+            CPA 0.6 NM FLAG
+          </text>
+
+          <rect
+            x="28"
+            y="24"
+            width="285"
+            height="24"
+            rx="4"
+            fill="#0B1926"
+            stroke="#38BDF8"
+            strokeOpacity="0.5"
+          />
+          <text x="38" y="40" fontSize="11" fontWeight="700" fill="#38BDF8">
+            {active.stream}
+          </text>
+        </svg>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F59E0B]/30 pt-2.5 text-xs">
+        <span className="font-medium text-[#F59E0B]">{active.note}</span>
+        <div className="flex items-center gap-2">
+          {chartDeck.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-label={`Select ${item.title}`}
+              aria-pressed={chartIndex === idx}
+              onClick={() => onChangeChart(idx)}
+              className={`${button} min-h-8 px-2.5 text-[11px] font-bold ${
+                chartIndex === idx
+                  ? 'border border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                  : 'border border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+              }`}
+            >
+              {idx === 0 ? 'Coastal' : idx === 1 ? 'Harbour' : 'Routeing'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-1.5 text-[11px] font-semibold text-[#38BDF8]">
+        Illustrative preview · {telemetryStatus}
+        {staleFeed ? ' · CHECK WATCHDOG' : ''}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [nav, setNav] = useState('Overview');
   const [secondary, setSecondary] = useState('AIS traffic');
+  const [chartIndex, setChartIndex] = useState(0);
   const [docked, setDocked] = useState(false);
   const [theme, setTheme] = useState<'Day' | 'Night Dim' | 'Alert Wake'>('Night Dim');
   const [staleFeed, setStaleFeed] = useState(false);
@@ -343,7 +549,7 @@ function App() {
   const nearestCpa = Math.min(...targets.map((t) => t.cpa));
   const tabs = docked
     ? ['3A · Games', '3B · Media', '3C · Desktop']
-    : ['AIS traffic', '2A · Instruments', '2B · Weather / MSI', 'Media'];
+    : ['AIS traffic', 'Charts (Swipe)', '2A · Instruments', '2B · Weather / MSI', 'Media'];
 
   const notify = (message: string) => setNotice(message);
 
@@ -755,6 +961,13 @@ function App() {
                     <div className="aspect-[15/10] w-full">
                       {second && secondary === 'AIS traffic' ? (
                         <CpaPlot staleFeed={staleFeed} />
+                      ) : second && secondary === 'Charts (Swipe)' && !docked ? (
+                        <SwipeChartDeck
+                          chartIndex={chartIndex}
+                          onChangeChart={setChartIndex}
+                          staleFeed={staleFeed}
+                          telemetryStatus={telemetryStatus}
+                        />
                       ) : !second && !docked ? (
                         <Chart
                           night={night}
@@ -930,7 +1143,7 @@ function App() {
                           setNav('Displays');
                           notify(
                             `Monitor ${
-                              second ? '02 · simulated AIS' : '01 · external OpenSeaMap'
+                              second ? '02 · simulated AIS / charts' : '01 · external OpenSeaMap'
                             } selected. ${telemetryStatus}.`
                           );
                         }}
