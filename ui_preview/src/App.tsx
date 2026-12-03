@@ -32,23 +32,23 @@ const seaMapUrl = 'https://map.openseamap.org/?googsrc=ai-uk&zoom=12&lat=50.74&l
 function Chart({ night, telemetryStatus }: { night: boolean; telemetryStatus: string }) {
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
-  return <div className="flex h-full flex-col tabular-nums">
-    <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1">
+  return <div className={`flex h-full flex-col tabular-nums ${night ? 'bg-[#090A0D] text-[#F59E0B]' : 'bg-[#F8FAFC] text-[#0F172A]'}`}>
+    <div className={`flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1 ${night ? 'border-[#EF4444]' : 'border-[#0F172A]/25'}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-bold">OpenSeaMap · Solent</span>
-        <span className="rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide">{night ? 'NIGHT WATCH · DAYLIGHT TILE' : 'DAYLIGHT COHESION · #F8FAFC'}</span>
+        <span className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide ${night ? 'border-[#F59E0B]/60 bg-[#160B0E] text-[#F59E0B]' : 'border-[#0F172A]/35 bg-[#F8FAFC] text-[#0F172A]'}`}>{night ? 'NIGHT WATCH · FILTERED' : 'DAYLIGHT COHESION · #F8FAFC'}</span>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className={`${button} border px-3 text-sm font-medium`} onClick={() => { setAttempt(attempt + 1); setHidden(false); }}>Reload map</button>
-        <a className={`${button} inline-flex items-center border px-3 text-sm font-medium underline`} href={seaMapUrl} target="_blank" rel="noopener noreferrer">Open full map ↗</a>
+        <button className={`${button} border px-3 text-sm font-medium ${night ? 'border-[#F59E0B]/60 bg-[#090A0D] text-[#F59E0B]' : 'border-[#0F172A]/35 bg-[#F8FAFC] text-[#0F172A]'}`} onClick={() => { setAttempt(attempt + 1); setHidden(false); }}>Reload map</button>
+        <a className={`${button} inline-flex items-center border px-3 text-sm font-medium underline ${night ? 'border-[#F59E0B]/60 bg-[#090A0D] text-[#F59E0B]' : 'border-[#0F172A]/35 bg-[#F8FAFC] text-[#0F172A]'}`} href={seaMapUrl} target="_blank" rel="noopener noreferrer">Open full map ↗</a>
       </div>
     </div>
-    <div className="relative min-h-0 flex-1">
-      {hidden ? <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center"><Icon name="screen" className="h-9 w-9"/><p className="text-sm font-medium">External daylight map hidden for night watch.</p><button className={`${button} border px-4 text-sm font-bold`} onClick={() => setHidden(false)}>Show original map</button></div> :
-        <iframe key={attempt} src={seaMapUrl} title="OpenSeaMap interactive nautical map — Solent, UK" className="h-full w-full border-0 bg-[#F8FAFC]" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
+    <div className={`relative min-h-0 flex-1 ${night ? 'bg-[#090A0D]' : 'bg-[#F8FAFC]'}`}>
+      {hidden ? <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center"><Icon name="screen" className="h-9 w-9"/><p className="text-sm font-medium">External daylight map hidden for night watch.</p><button className={`${button} border px-4 text-sm font-bold ${night ? 'border-[#F59E0B] bg-[#090A0D] text-[#F59E0B]' : 'border-[#0F172A] bg-[#F8FAFC] text-[#0F172A]'}`} onClick={() => setHidden(false)}>Show original map</button></div> :
+        <iframe key={attempt} src={seaMapUrl} title="OpenSeaMap interactive nautical map — Solent, UK" className={`h-full w-full border-0 transition-[filter,opacity] duration-200 ${night ? 'bg-[#090A0D] opacity-85 brightness-50 contrast-125 sepia hue-rotate-[-18deg] saturate-150' : 'bg-[#F8FAFC]'}`} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
     </div>
-    {night && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-3 py-1"><p className="text-sm font-medium">External map retains its own daylight palette.</p><button aria-pressed={hidden} className={`${button} border px-3 text-sm font-bold`} onClick={() => setHidden(!hidden)}>{hidden ? 'Show map' : 'Hide bright map'}</button></div>}
-    <p className="shrink-0 border-t px-3 py-2 text-sm font-medium leading-5">Online OpenSeaMap / OpenStreetMap contributors · Not for navigation · {telemetryStatus}. Production: OpenCPN + licensed oeSENC.</p>
+    {night && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#EF4444] bg-[#090A0D] px-3 py-1"><p className="text-sm font-medium text-[#F59E0B]">External map night-filtered; toggle to hide or view raw tiles.</p><button aria-pressed={hidden} className={`${button} border border-[#F59E0B] bg-[#090A0D] px-3 text-sm font-bold text-[#F59E0B]`} onClick={() => setHidden(!hidden)}>{hidden ? 'Show map' : 'Hide bright map'}</button></div>}
+    <p className={`shrink-0 border-t px-3 py-2 text-sm font-medium leading-5 ${night ? 'border-[#EF4444] bg-[#090A0D] text-[#F59E0B]' : 'border-[#0F172A]/25 bg-[#F8FAFC] text-[#0F172A]'}`}>Online OpenSeaMap / OpenStreetMap contributors · Not for navigation · {telemetryStatus}. Production: OpenCPN + licensed oeSENC.</p>
   </div>;
 }
 
@@ -183,7 +183,7 @@ function App() {
             <div className="rounded-xl bg-[#000000] p-2.5"><div style={{ filter: 'url(#epaper-1bit)' }} className="rounded-md bg-[#F5F5F0] px-4 py-3 font-mono text-[#000000] antialiased [color-scheme:light] [&_*]:!border-[#000000] [&_*]:!divide-[#000000]">
               <div className="flex flex-wrap justify-between gap-2 border-b-2 pb-2 text-xs font-bold"><span>SOLSTICE / {page}: {paperPages[page]}</span><span>{docked ? 'DOCKED' : 'TRANSIT'} · 14:32 UTC</span></div>
               <div role="status" className={`mt-2 border px-2 py-2 text-sm font-bold ${alert === 'High-Urgency' ? 'bg-[#000000] text-[#F5F5F0]' : ''}`}>{alert === 'High-Urgency' ? '## COLLISION CPA · CHECK TRAFFIC ##' : alert === 'Watch-Zone' ? '[o ◎ WATCH-ZONE · TARGET NEARBY]' : 'NORMAL · NO ACTIVE ALERT'}</div>
-              {menuOpen ? <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-2">{paperPages.map((p,i) => <button key={p} aria-pressed={dialPage === i} className={`${button} px-3 text-left text-sm font-bold ${dialPage === i ? 'bg-[#000000] text-[#F5F5F0]' : ''}`} onClick={() => setDialPage(i)}>{i}: {p}{dialPage === i ? ' ←' : ''}</button>)}</div> : page === 0 ?
+              {menuOpen ? <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-2">{paperPages.map((p,i) => <button key={p} aria-pressed={dialPage === i} className={`${button} px-3 text-left text-sm font-bold ${dialPage === i ? 'bg-[#000000] text-[#F59E0B]' : ''}`} onClick={() => setDialPage(i)}>{i}: {p}{dialPage === i ? ' ←' : ''}</button>)}</div> : page === 0 ?
                 <div className="grid grid-cols-1 divide-y py-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">{[
                   ['TRAFFIC / ALERT', `${targets.length} TARGETS`, alert === 'Normal' ? 'NO ALERT' : alert === 'Watch-Zone' ? '[o ◎ WATCH]' : '## URGENT ##'],
                   ['POWER & WATER', '13.3V 84%', 'RO 78%'],
