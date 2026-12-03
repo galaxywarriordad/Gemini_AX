@@ -22,7 +22,7 @@ export function FallbackSolentChart({
   const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
 
   return (
-    <div className="h-full w-full bg-[#070B10] p-1">
+    <div className="h-full w-full bg-[#070B10]">
       <svg
         viewBox="0 0 600 260"
         className="h-full w-full"
@@ -159,22 +159,20 @@ export function Chart({
 
   return (
     <div className="flex h-full flex-col bg-[#090A0D] text-[#F59E0B] tabular-nums">
-      <div className="flex h-5 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-b border-[#F59E0B]/30 px-2 text-[9px]">
+      {/* Slim ~16px top bar so ~90%+ of height stays dedicated to chart/satellite */}
+      <div className="flex h-4 shrink-0 items-center justify-between gap-1.5 overflow-hidden whitespace-nowrap border-b border-[#F59E0B]/25 px-1.5 text-[8px]">
         <div className="flex min-w-0 items-center gap-1.5 truncate">
           <span className="font-bold text-[#38BDF8]">
             {viewKind === 'satellite'
               ? `SAT ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
-              : 'OpenCPN / OpenSeaMap · Solent'}
-          </span>
-          <span className="font-semibold text-[#F59E0B]">
-            {navProfile.orientation.toUpperCase()} · SAFE {safetyDepth}M · 15:10
+              : `OpenSeaMap · ${navProfile.orientation.toUpperCase()} · SAFE ${safetyDepth}M`}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             aria-pressed={viewKind === 'satellite'}
-            className={`cursor-pointer rounded border px-1 py-0.5 text-[8px] font-bold ${
+            className={`cursor-pointer rounded border px-1 leading-none py-0.5 text-[7px] font-bold ${
               viewKind === 'satellite'
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
@@ -188,7 +186,7 @@ export function Chart({
               <button
                 type="button"
                 aria-label="Previous satellite image"
-                className="cursor-pointer rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1 py-0.5 text-[8px] font-bold text-[#38BDF8]"
+                className="cursor-pointer rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1 py-0.5 text-[7px] font-bold leading-none text-[#38BDF8]"
                 onClick={() => rotateSat(-1)}
               >
                 ←
@@ -196,7 +194,7 @@ export function Chart({
               <button
                 type="button"
                 aria-label="Next satellite image"
-                className="cursor-pointer rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1 py-0.5 text-[8px] font-bold text-[#38BDF8]"
+                className="cursor-pointer rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1 py-0.5 text-[7px] font-bold leading-none text-[#38BDF8]"
                 onClick={() => rotateSat(1)}
               >
                 →
@@ -207,14 +205,14 @@ export function Chart({
             <button
               type="button"
               aria-pressed={nightBoost}
-              className={`cursor-pointer rounded border px-1 py-0.5 text-[8px] font-bold ${
+              className={`cursor-pointer rounded border px-1 py-0.5 text-[7px] font-bold leading-none ${
                 nightBoost
                   ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                   : 'border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
               }`}
               onClick={() => setNightBoost(!nightBoost)}
             >
-              Night {nightBoost ? 'ON' : 'OFF'}
+              Nite {nightBoost ? 'ON' : 'OFF'}
             </button>
           )}
           {viewKind === 'chart' && (
@@ -222,7 +220,7 @@ export function Chart({
               <button
                 type="button"
                 aria-pressed={useFallbackChart}
-                className={`cursor-pointer rounded border px-1 py-0.5 text-[8px] font-bold ${
+                className={`cursor-pointer rounded border px-1 py-0.5 text-[7px] font-bold leading-none ${
                   useFallbackChart
                     ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                     : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
@@ -233,7 +231,7 @@ export function Chart({
               </button>
               <button
                 type="button"
-                className="cursor-pointer rounded border border-[#F59E0B]/50 px-1 py-0.5 text-[8px] font-semibold text-[#F59E0B]"
+                className="cursor-pointer rounded border border-[#F59E0B]/50 px-1 py-0.5 text-[7px] font-semibold leading-none text-[#F59E0B]"
                 onClick={() => {
                   setAttempt(attempt + 1);
                   setHidden(false);
@@ -243,7 +241,7 @@ export function Chart({
                 Reload
               </button>
               <a
-                className="text-[8px] font-semibold text-[#38BDF8] underline"
+                className="text-[7px] font-semibold leading-none text-[#38BDF8] underline"
                 href={seaMapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -255,6 +253,7 @@ export function Chart({
         </div>
       </div>
 
+      {/* Main Chart / Satellite Viewport (~90%+ of Monitor 01 height) */}
       <div
         onPointerDown={handleViewportPointerDown}
         onPointerUp={handleViewportPointerUp}
@@ -267,12 +266,12 @@ export function Chart({
               alt={`UK & Channel WMS satellite image — ${activeSat.label}`}
               className={`h-full w-full object-cover transition-[filter,opacity] duration-200 ${satFilterClass}`}
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-1 flex items-center justify-between px-2 text-[8px] font-bold text-[#F8FAFC]">
+            <div className="pointer-events-none absolute inset-x-1.5 bottom-1 flex items-center justify-between text-[8px] font-bold text-[#F8FAFC]">
               <span className="rounded bg-[#090A0D]/80 px-1.5 py-0.5 text-[#38BDF8]">
                 {activeSat.label} ({satIndex + 1}/{monitor1SatelliteImages.length})
               </span>
               <span className="rounded bg-[#090A0D]/80 px-1.5 py-0.5 text-[#22C55E]">
-                Sat Controls ←/→
+                {staleFeed ? 'STALE' : telemetryStatus}
               </span>
             </div>
           </div>
@@ -304,32 +303,6 @@ export function Chart({
             referrerPolicy="strict-origin-when-cross-origin"
             allowFullScreen
           />
-        )}
-      </div>
-
-      <div className="flex h-4 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/30 bg-[#090A0D] px-2 text-[8px] font-semibold">
-        <span className={`truncate ${staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'}`}>
-          {viewKind === 'satellite'
-            ? `Satellite ${activeSat.label} (${satIndex + 1}/${monitor1SatelliteImages.length}) · ${telemetryStatus}`
-            : `Draft ${navProfile.draftM.toFixed(1)}+${navProfile.bufferM.toFixed(1)}m (Safe ${safetyDepth}m) · oeSENC pending · ${telemetryStatus}`}
-        </span>
-        {viewKind === 'chart' ? (
-          <button
-            type="button"
-            aria-pressed={hidden}
-            className="shrink-0 cursor-pointer text-[8px] font-bold text-[#F59E0B] underline"
-            onClick={() => setHidden(!hidden)}
-          >
-            {hidden ? 'Show' : 'Hide'}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="shrink-0 cursor-pointer text-[8px] font-bold text-[#22C55E] underline"
-            onClick={() => setViewKind('chart')}
-          >
-            Chart
-          </button>
         )}
       </div>
     </div>
