@@ -41,9 +41,13 @@ jobs:
           version: '10'
 
       - name: Install dependencies
+        env:
+          NODE_OPTIONS: --no-deprecation
         run: pnpm install --frozen-lockfile
 
       - name: Build preview
+        env:
+          NODE_OPTIONS: --no-deprecation
         run: pnpm build
 
       - name: Upload Pages artifact
