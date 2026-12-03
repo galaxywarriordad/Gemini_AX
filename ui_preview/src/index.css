@@ -5,3 +5,9 @@
   --font-sans: 'DM Sans', sans-serif;
   --breakpoint-md: 800px;
 }
+
+@layer base {
+  body {
+    font-variant-numeric: tabular-nums;
+  }
+}
