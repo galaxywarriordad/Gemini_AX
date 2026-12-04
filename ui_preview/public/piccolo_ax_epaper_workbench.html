@@ -21,6 +21,11 @@
       --paper-fg: #000000;
       --paper-muted: #333333;
       --paper-shade: #f2f3f5;
+      --paper-font-serif: Georgia, "Times New Roman", serif;
+      --paper-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --paper-size-body: 15px;
+      --paper-line-body: 1.42;
+      --paper-size-mono: 10.5px;
     }
     * { box-sizing: border-box; }
     body {
@@ -76,7 +81,7 @@
     }
     .main-grid {
       display: grid;
-      grid-template-columns: 330px minmax(0, 1fr);
+      grid-template-columns: 336px minmax(0, 1fr);
       gap: 16px;
       padding: 16px 18px 28px;
       max-width: 1480px;
@@ -212,12 +217,16 @@
     /* Kindle PW3 6-inch frame */
     .kindle-bezel {
       width: 100%;
-      max-width: 440px;
+      max-width: 452px;
       background: #1b1e24;
       border: 3px solid #2f3542;
       border-radius: 22px;
       padding: 18px 14px 22px;
       box-shadow: 0 18px 42px rgba(0,0,0,0.55);
+      transition: max-width 0.15s ease;
+    }
+    .kindle-bezel.wide {
+      max-width: 530px;
     }
     .kindle-top-meta {
       display: flex;
@@ -232,51 +241,59 @@
       background: var(--paper-bg);
       color: var(--paper-fg);
       border: 2px solid #000000;
-      padding: 10px;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 14.5px;
-      line-height: 1.35;
+      padding: 12px;
+      font-family: var(--paper-font-serif);
+      font-size: var(--paper-size-body);
+      line-height: var(--paper-line-body);
+      letter-spacing: 0.005em;
+    }
+    .pw-screen.sans-mode {
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .pw-screen.compact-mode {
+      padding: 9px;
     }
     .pw-banner {
       border: 2.5px solid #000000;
-      padding: 7px 9px;
-      margin-bottom: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
     }
     .pw-banner h2 {
-      margin: 0 0 2px 0;
-      font-size: 17px;
-      line-height: 1.2;
+      margin: 0 0 3px 0;
+      font-size: calc(var(--paper-size-body) + 2px);
+      line-height: 1.22;
       text-transform: uppercase;
+      letter-spacing: 0.02em;
     }
     .pw-tagline {
       margin-top: 4px;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 12.5px;
+      font-size: calc(var(--paper-size-body) - 2px);
       font-weight: 700;
-      line-height: 1.3;
+      line-height: 1.32;
     }
     .pw-subline {
-      margin-top: 2px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 9.8px;
+      margin-top: 3px;
+      font-family: var(--paper-font-mono);
+      font-size: calc(var(--paper-size-mono) - 0.5px);
       font-weight: 700;
-      line-height: 1.3;
+      line-height: 1.35;
     }
     .pw-mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10.5px;
-      line-height: 1.3;
+      font-family: var(--paper-font-mono);
+      font-size: var(--paper-size-mono);
+      line-height: 1.38;
       font-weight: 700;
     }
     .pw-sec-title {
-      margin: 10px 0 6px 0;
-      padding: 3px 6px;
+      margin: 12px 0 6px 0;
+      padding: 4px 7px;
       background: #000000;
       color: #ffffff;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11px;
+      font-family: var(--paper-font-mono);
+      font-size: calc(var(--paper-size-mono) + 0.5px);
       font-weight: 800;
       text-transform: uppercase;
+      letter-spacing: 0.04em;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -286,8 +303,8 @@
       background: #ffffff;
       color: #000000;
       padding: 5px 8px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10.5px;
+      font-family: var(--paper-font-mono);
+      font-size: var(--paper-size-mono);
       font-weight: 800;
       cursor: pointer;
     }
@@ -298,33 +315,36 @@
     .pw-chk-item {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
+      gap: 9px;
       width: 100%;
       text-align: left;
       border: 0;
       border-bottom: 1px solid #000000;
-      padding: 6px 2px;
+      padding: 7px 2px;
       background: #ffffff;
       color: #000000;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 14px;
-      line-height: 1.32;
+      font-size: var(--paper-size-body);
+      line-height: var(--paper-line-body);
       cursor: pointer;
+    }
+    .pw-screen.compact-mode .pw-chk-item {
+      padding: 5px 2px;
+      gap: 7px;
     }
     .pw-chk-item:last-child { border-bottom: 0; }
     .pw-chk-item.done { background: var(--paper-shade); }
     .pw-box {
       flex: 0 0 auto;
-      width: 19px;
-      height: 19px;
+      width: 20px;
+      height: 20px;
       border: 2px solid #000000;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: var(--paper-font-mono);
       font-size: 12px;
       font-weight: 900;
-      margin-top: 1px;
+      margin-top: 2px;
     }
     .pw-chk-item.done .pw-box {
       background: #000000;
@@ -333,15 +353,19 @@
     .pw-table {
       width: 100%;
       border-collapse: collapse;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10px;
+      font-family: var(--paper-font-mono);
+      font-size: var(--paper-size-mono);
       margin-top: 4px;
     }
     .pw-table th, .pw-table td {
       border: 1.5px solid #000000;
-      padding: 4px 5px;
+      padding: 5px 6px;
       text-align: left;
       vertical-align: top;
+    }
+    .pw-screen.compact-mode .pw-table th,
+    .pw-screen.compact-mode .pw-table td {
+      padding: 3.5px 4.5px;
     }
     .pw-table th {
       background: #000000;
@@ -359,17 +383,17 @@
     .doc-shelf {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 5px;
+      gap: 6px;
       margin-bottom: 8px;
     }
     .doc-pill {
       border: 1.5px solid #000000;
       background: #ffffff;
       color: #000000;
-      padding: 5px 6px;
+      padding: 6px 7px;
       text-align: left;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10px;
+      font-family: var(--paper-font-mono);
+      font-size: var(--paper-size-mono);
       font-weight: 700;
       cursor: pointer;
     }
@@ -379,39 +403,39 @@
     }
     .doc-card {
       border: 2px solid #000000;
-      margin-bottom: 8px;
+      margin-bottom: 9px;
       background: #ffffff;
     }
     .doc-card-head {
       background: var(--paper-shade);
       border-bottom: 1.5px solid #000000;
-      padding: 5px 7px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10.5px;
+      padding: 6px 8px;
+      font-family: var(--paper-font-mono);
+      font-size: var(--paper-size-mono);
       font-weight: 800;
       display: flex;
       justify-content: space-between;
       gap: 6px;
     }
     .doc-card-body {
-      padding: 6px 7px;
-      font-size: 13px;
-      line-height: 1.35;
+      padding: 7px 8px;
+      font-size: calc(var(--paper-size-body) - 1px);
+      line-height: var(--paper-line-body);
     }
     .doc-fix-box {
-      margin-top: 5px;
-      padding: 5px 6px;
+      margin-top: 6px;
+      padding: 6px 7px;
       border-left: 3px solid #000000;
       background: var(--paper-shade);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10px;
-      line-height: 1.32;
+      font-family: var(--paper-font-mono);
+      font-size: calc(var(--paper-size-mono) - 0.5px);
+      line-height: 1.38;
     }
 
     /* Route Map Canvas */
     .map-canvas {
       width: 100%;
-      height: 215px;
+      height: 220px;
       display: block;
       border: 2px solid #000000;
       background: var(--paper-sea);
@@ -433,7 +457,7 @@
       color: #000000;
       border: 3px solid #000000;
       padding: 10px 14px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: var(--paper-font-mono);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -485,6 +509,40 @@
   <div class="main-grid">
     <!-- Left Controls -->
     <aside class="ctrl-panel">
+      <div class="ctrl-group">
+        <div class="ctrl-label">Layout &amp; Typography Tuning</div>
+        <div class="field-row">
+          <label class="small">Prose Font
+            <select id="selFontStyle">
+              <option value="serif" selected>Serif (Bookerly/GA)</option>
+              <option value="sans">Sans (Clean UI)</option>
+            </select>
+          </label>
+          <label class="small">Type Scale
+            <select id="selTypeScale">
+              <option value="compact">Compact (-1pt)</option>
+              <option value="standard" selected>Standard (0pt)</option>
+              <option value="large">Large (+2pt)</option>
+            </select>
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="small">Line Leading
+            <select id="selLeading">
+              <option value="tight">Tight (1.30)</option>
+              <option value="normal" selected>Balanced (1.42)</option>
+              <option value="airy">Airy (1.56)</option>
+            </select>
+          </label>
+          <label class="small">Frame Density
+            <select id="selDensity">
+              <option value="spacious" selected>Spacious Padding</option>
+              <option value="dense">Dense Table/List</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
       <div class="ctrl-group">
         <div class="ctrl-label">Passage &amp; Water Math (Worst-Case 0L Crew)</div>
         <div class="field-row">
@@ -562,7 +620,7 @@
           <button type="button" class="sub-tab" data-kview="docs">Doc Hub</button>
         </div>
 
-        <div class="kindle-bezel">
+        <div id="kindleBezel" class="kindle-bezel">
           <div class="kindle-top-meta">
             <span>KINDLE PW3 · 6" (1448×1072)</span>
             <span id="kViewBadge">CHECKLIST &amp; WATER</span>
@@ -623,7 +681,7 @@
                 <button id="btnRouteSnap" type="button" class="pw-btn">Static Snap</button>
               </div>
 
-              <canvas id="routeCanvas" class="map-canvas" width="396" height="215"></canvas>
+              <canvas id="routeCanvas" class="map-canvas" width="420" height="220"></canvas>
 
               <div class="pw-sec-title">Route Legs · ~10.0 NM @ 5.5 kn (~1.8h)</div>
               <table class="pw-table">
@@ -839,6 +897,10 @@
       roBatchL: 60,
       draftM: 1.5,
       ukcBufM: 0.5,
+      fontStyle: "serif",
+      typeScale: "standard",
+      leading: "normal",
+      density: "spacious",
       kView: "checklist",
       rView: "v2",
       checkMode: "pre",
@@ -853,6 +915,25 @@
     function $(id) { return document.getElementById(id); }
     function onClick(id, fn) { const el = $(id); if (el) el.addEventListener("click", fn); }
     function toast(msg) { const el = $("statusToast"); if (el) el.textContent = msg; }
+
+    function applyTypography() {
+      const root = document.documentElement;
+      const screen = $("pwScreen");
+      const bezel = $("kindleBezel");
+      if (!screen || !bezel) return;
+
+      const bodyPx = state.typeScale === "compact" ? 13.5 : state.typeScale === "large" ? 16.5 : 15;
+      const monoPx = state.typeScale === "compact" ? 9.8 : state.typeScale === "large" ? 11.5 : 10.5;
+      const lineVal = state.leading === "tight" ? 1.30 : state.leading === "airy" ? 1.56 : 1.42;
+
+      root.style.setProperty("--paper-size-body", `${bodyPx}px`);
+      root.style.setProperty("--paper-size-mono", `${monoPx}px`);
+      root.style.setProperty("--paper-line-body", `${lineVal}`);
+
+      screen.classList.toggle("sans-mode", state.fontStyle === "sans");
+      screen.classList.toggle("compact-mode", state.density === "dense");
+      bezel.classList.toggle("wide", state.typeScale === "large");
+    }
 
     function computeWaterSeries() {
       const bufferedCrewDays = Math.ceil(state.crew * state.days * (1 + state.bufferPct / 100));
@@ -932,43 +1013,43 @@
       if (isZ10) {
         ctx.beginPath();
         ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 42);
-        ctx.lineTo(295, 52); ctx.lineTo(210, 44); ctx.lineTo(110, 36); ctx.lineTo(0, 56);
+        ctx.lineTo(310, 52); ctx.lineTo(220, 44); ctx.lineTo(115, 36); ctx.lineTo(0, 56);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(0, 145); ctx.lineTo(95, 134); ctx.lineTo(148, 152);
-        ctx.lineTo(255, 178); ctx.lineTo(w, 192); ctx.lineTo(w, h); ctx.lineTo(0, h);
+        ctx.moveTo(0, 148); ctx.lineTo(100, 136); ctx.lineTo(158, 155);
+        ctx.lineTo(270, 182); ctx.lineTo(w, 196); ctx.lineTo(w, h); ctx.lineTo(0, h);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
       } else {
         ctx.beginPath();
-        ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 68);
-        ctx.lineTo(275, 76); ctx.lineTo(165, 66); ctx.lineTo(0, 88);
+        ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 70);
+        ctx.lineTo(290, 78); ctx.lineTo(175, 68); ctx.lineTo(0, 90);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(0, 128); ctx.lineTo(118, 122); ctx.lineTo(195, 146);
-        ctx.lineTo(310, 162); ctx.lineTo(w, 168); ctx.lineTo(w, h); ctx.lineTo(0, h);
+        ctx.moveTo(0, 130); ctx.lineTo(125, 124); ctx.lineTo(208, 148);
+        ctx.lineTo(328, 165); ctx.lineTo(w, 172); ctx.lineTo(w, h); ctx.lineTo(0, h);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
       }
 
       const pts = isZ10
         ? [
-            { x: 342, y: 58, lbl: "DEP" },
-            { x: 242, y: 106, lbl: "WP01" },
-            { x: 162, y: 132, lbl: "WP02" },
-            { x: 112, y: 98, lbl: "WP03" },
-            { x: 124, y: 138, lbl: "ARR" }
+            { x: 362, y: 58, lbl: "DEP" },
+            { x: 256, y: 108, lbl: "WP01" },
+            { x: 172, y: 135, lbl: "WP02" },
+            { x: 118, y: 100, lbl: "WP03" },
+            { x: 132, y: 141, lbl: "ARR" }
           ]
         : [
-            { x: 288, y: 82, lbl: "DEP" },
-            { x: 222, y: 112, lbl: "WP01" },
-            { x: 174, y: 128, lbl: "WP02" },
-            { x: 142, y: 108, lbl: "WP03" },
-            { x: 150, y: 132, lbl: "ARR" }
+            { x: 304, y: 84, lbl: "DEP" },
+            { x: 234, y: 114, lbl: "WP01" },
+            { x: 184, y: 130, lbl: "WP02" },
+            { x: 150, y: 110, lbl: "WP03" },
+            { x: 160, y: 135, lbl: "ARR" }
           ];
 
       ctx.save();
@@ -1004,8 +1085,8 @@
       ctx.fillStyle = "#ffffff";
       ctx.strokeStyle = "#000000";
       ctx.lineWidth = 1.5;
-      ctx.fillRect(8, h - 26, 126, 18);
-      ctx.strokeRect(8, h - 26, 126, 18);
+      ctx.fillRect(8, h - 26, 130, 18);
+      ctx.strokeRect(8, h - 26, 130, 18);
       ctx.fillStyle = "#000000";
       ctx.font = "bold 9.5px monospace";
       ctx.fillText(isZ10 ? "SCALE ~0.8 NM (Z10)" : "SCALE ~3.2 NM (Z8)", 13, h - 14);
@@ -1109,6 +1190,7 @@
     }
 
     function renderAll() {
+      applyTypography();
       $("kPaneChecklist").classList.toggle("hidden", state.kView !== "checklist");
       $("kPaneRoute").classList.toggle("hidden", state.kView !== "route");
       $("kPaneMeals").classList.toggle("hidden", state.kView !== "meals");
@@ -1160,10 +1242,18 @@
       state.roBatchL = Math.max(1, parseFloat($("inpRoBatchL").value) || 60);
       state.draftM = parseFloat($("inpDraftM").value) || 1.5;
       state.ukcBufM = parseFloat($("inpUkcBufM").value) || 0.5;
+      if ($("selFontStyle")) state.fontStyle = $("selFontStyle").value;
+      if ($("selTypeScale")) state.typeScale = $("selTypeScale").value;
+      if ($("selLeading")) state.leading = $("selLeading").value;
+      if ($("selDensity")) state.density = $("selDensity").value;
       renderAll();
     }
 
-    ["inpCrew", "inpDays", "selBufferPct", "selClimate", "inpStartWaterL", "inpRoBatchL", "inpDraftM", "inpUkcBufM"].forEach((id) => {
+    [
+      "inpCrew", "inpDays", "selBufferPct", "selClimate",
+      "inpStartWaterL", "inpRoBatchL", "inpDraftM", "inpUkcBufM",
+      "selFontStyle", "selTypeScale", "selLeading", "selDensity"
+    ].forEach((id) => {
       const el = $(id);
       if (el) el.addEventListener("change", syncInputsToState);
     });
