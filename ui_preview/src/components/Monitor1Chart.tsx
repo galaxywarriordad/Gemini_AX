@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type PointerEvent, type WheelEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type WheelEvent,
+} from 'react';
 import type { NavProfile, TelemetryState } from '@/types/marineUi';
 import {
   DEFAULT_KAP_DEMO_MANIFEST,
@@ -62,6 +69,9 @@ const SOLENT_DEFAULT_CENTER = {
   lon: -1.135,
 };
 
+const GRID_COLS = 4;
+const GRID_ROWS = 4;
+
 function latLonToTileFloat(lat: number, lon: number, zoom: number) {
   const latRad = (lat * Math.PI) / 180;
   const n = Math.pow(2, zoom);
@@ -83,8 +93,8 @@ function computeTileGrid(
   lat: number,
   lon: number,
   zoom: number,
-  cols = 4,
-  rows = 4
+  cols = GRID_COLS,
+  rows = GRID_ROWS
 ): TileCoord[] {
   const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
   const { xFloat, yFloat, n } = latLonToTileFloat(clampedLat, lon, zoom);
@@ -110,8 +120,8 @@ function computeTileGrid(
         z: zoom,
         leftPct: c * tileW - offsetX,
         topPct: r * tileH - offsetY,
-        widthPct: tileW + 0.25,
-        heightPct: tileH + 0.25,
+        widthPct: tileW + 0.5,
+        heightPct: tileH + 0.5,
       });
     }
   }
@@ -126,7 +136,7 @@ function scaleToZoom(chartScaleK: number): number {
   if (denom <= 50000) return 12;
   if (denom <= 100000) return 11;
   if (denom <= 250000) return 10;
-  return 9;
+  return 8;
 }
 
 function resolveAvailableZoom(desiredZoom: number, availableZooms: number[]): number {
@@ -164,12 +174,15 @@ function buildMetOfficeTileUrl(
   const west = (t.x / n) * 360 - 180;
   const east = ((t.x + 1) / n) * 360 - 180;
   const north = (Math.atan(Math.sinh(Math.PI * (1 - (2 * t.y) / n))) * 180) / Math.PI;
-  const south = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + 1)) / n))) * 180) / Math.PI;
+  const south =
+    (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + 1)) / n))) * 180) / Math.PI;
   const bbox3857 = [
     (west * 20037508.34) / 180,
-    (Math.log(Math.tan(((90 + south) * Math.PI) / 360)) / (Math.PI / 180)) * 111319.49079327358,
+    (Math.log(Math.tan(((90 + south) * Math.PI) / 360)) / (Math.PI / 180)) *
+      111319.49079327358,
     (east * 20037508.34) / 180,
-    (Math.log(Math.tan(((90 + north) * Math.PI) / 360)) / (Math.PI / 180)) * 111319.49079327358,
+    (Math.log(Math.tan(((90 + north) * Math.PI) / 360)) / (Math.PI / 180)) *
+      111319.49079327358,
   ].join(',');
 
   return template
@@ -180,25 +193,38 @@ function buildMetOfficeTileUrl(
     .replaceAll('{lat}', lat.toFixed(5))
     .replaceAll('{lon}', lon.toFixed(5))
     .replaceAll('{bbox3857}', bbox3857)
-    .replaceAll('{bbox4326}', `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`);
+    .replaceAll(
+      '{bbox4326}',
+      `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`
+    );
 }
 
 function findNearestAvailableKey(
   t: TileCoord,
-  availableTiles: string[]
+  availableTiles: string[],
+  blockedKeys?: Record<string, boolean>
 ): string | null {
+  if (!availableTiles.length) return null;
   const prefix = `${t.z}/`;
-  const sameZoom = availableTiles.filter((k) => k.startsWith(prefix));
-  if (!sameZoom.length) return null;
+  const sameZoom = availableTiles.filter(
+    (k) => k.startsWith(prefix) && !blockedKeys?.[k]
+  );
+  const candidates = sameZoom.length
+    ? sameZoom
+    : availableTiles.filter((k) => !blockedKeys?.[k]);
+  if (!candidates.length) return null;
+
   let bestKey: string | null = null;
   let bestDist = Number.POSITIVE_INFINITY;
-  for (const k of sameZoom) {
+  for (const k of candidates) {
     const parts = k.split('/');
     if (parts.length !== 3) continue;
+    const kz = Number(parts[0]);
     const kx = Number(parts[1]);
     const ky = Number(parts[2]);
-    if (!Number.isFinite(kx) || !Number.isFinite(ky)) continue;
-    const dist = Math.hypot(kx - t.x, ky - t.y);
+    if (!Number.isFinite(kz) || !Number.isFinite(kx) || !Number.isFinite(ky)) continue;
+    const scale = kz === t.z ? 1 : Math.pow(2, t.z - kz);
+    const dist = Math.hypot(kx * scale - t.x, ky * scale - t.y);
     if (dist < bestDist) {
       bestDist = dist;
       bestKey = k;
@@ -212,18 +238,6 @@ function safeNum(val: unknown, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function isTileInZoomIndex(
-  t: TileCoord,
-  zoomIndex?: Record<string, KapZoomIndexEntry>
-): boolean {
-  if (!zoomIndex) return false;
-  const entry = zoomIndex[String(t.z)];
-  if (!entry) return false;
-  const xOk = !entry.xRange || (t.x >= entry.xRange[0] && t.x <= entry.xRange[1]);
-  const yOk = !entry.yRange || (t.y >= entry.yRange[0] && t.y <= entry.yRange[1]);
-  return xOk && yOk;
-}
-
 const SATELLITE_TILE_TEMPLATE =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const OPENSEAMAP_TILE_TEMPLATE =
@@ -231,7 +245,6 @@ const OPENSEAMAP_TILE_TEMPLATE =
 
 export function DemoChartTilesContainer({
   night,
-  telemetryStatus,
   staleFeed,
   navProfile,
   telemetry,
@@ -241,6 +254,11 @@ export function DemoChartTilesContainer({
   onUpdateNavProfile?: (patch: Partial<NavProfile>) => void;
   onOpenOpenCpn?: () => void;
 }) {
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
+    width: 640,
+    height: 420,
+  });
   const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
   const [manifestLoaded, setManifestLoaded] = useState(false);
   const [showKapDemo, setShowKapDemo] = useState(true);
@@ -260,12 +278,33 @@ export function DemoChartTilesContainer({
   const [moErrors, setMoErrors] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setCanvasSize({ width: rect.width, height: rect.height });
+      }
+    };
+    updateSize();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateSize);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
-    loadKapDemoManifest(KAP_DEMO_MANIFEST_URL, controller.signal).then(({ manifest: loaded, loaded: ok }) => {
-      if (controller.signal.aborted) return;
-      setManifest(loaded);
-      setManifestLoaded(ok);
-    });
+    loadKapDemoManifest(KAP_DEMO_MANIFEST_URL, controller.signal).then(
+      ({ manifest: loaded, loaded: ok }) => {
+        if (controller.signal.aborted) return;
+        setManifest(loaded);
+        setManifestLoaded(ok);
+      }
+    );
     return () => {
       controller.abort();
     };
@@ -286,12 +325,12 @@ export function DemoChartTilesContainer({
 
   const desiredZoom = Math.max(
     8,
-    Math.min(16, scaleToZoom(safeNum(telemetry?.chartScaleK, 50000)) + mapOffset.zoomOffset)
+    Math.min(16, scaleToZoom(safeNum(telemetry?.chartScaleK, 100000)) + mapOffset.zoomOffset)
   );
   const zoom = showKapDemo ? resolveAvailableZoom(desiredZoom, manifest.zooms) : desiredZoom;
 
   const tiles = useMemo(
-    () => computeTileGrid(activeLat, activeLon, zoom, 4, 4),
+    () => computeTileGrid(activeLat, activeLon, zoom, GRID_COLS, GRID_ROWS),
     [activeLat, activeLon, zoom]
   );
 
@@ -300,16 +339,10 @@ export function DemoChartTilesContainer({
     [manifest.availableTiles]
   );
 
-  const inKapBounds =
-    activeLat <= manifest.bounds.north &&
-    activeLat >= manifest.bounds.south &&
-    activeLon >= manifest.bounds.west &&
-    activeLon <= manifest.bounds.east;
-
   const viewBounds = useMemo(() => {
     const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
-    const nw = tileToLatLon(xFloat - 2, yFloat - 2, zoom);
-    const se = tileToLatLon(xFloat + 2, yFloat + 2, zoom);
+    const nw = tileToLatLon(xFloat - GRID_COLS / 2, yFloat - GRID_ROWS / 2, zoom);
+    const se = tileToLatLon(xFloat + GRID_COLS / 2, yFloat + GRID_ROWS / 2, zoom);
     return {
       north: nw.lat,
       south: se.lat,
@@ -325,15 +358,16 @@ export function DemoChartTilesContainer({
       const hasExact = availableTileSet.has(exactKey) && !kapErrors[exactKey];
       const fallbackKey = hasExact
         ? exactKey
-        : findNearestAvailableKey(t, manifest.availableTiles || []);
+        : findNearestAvailableKey(t, manifest.availableTiles || [], kapErrors);
       const resolvedKey = hasExact ? exactKey : fallbackKey;
-      const src =
-        resolvedKey && !kapErrors[resolvedKey]
-          ? manifest.tileUrlTemplate
-              .replaceAll('{z}', String(t.z))
-              .replaceAll('{x}', resolvedKey.split('/')[1] || String(t.x))
-              .replaceAll('{y}', resolvedKey.split('/')[2] || String(t.y))
-          : null;
+      let src: string | null = null;
+      if (resolvedKey && !kapErrors[resolvedKey]) {
+        const [rz, rx, ry] = resolvedKey.split('/');
+        src = manifest.tileUrlTemplate
+          .replaceAll('{z}', rz || String(t.z))
+          .replaceAll('{x}', rx || String(t.x))
+          .replaceAll('{y}', ry || String(t.y));
+      }
       return {
         tile: t,
         exactKey,
@@ -342,7 +376,14 @@ export function DemoChartTilesContainer({
         src,
       };
     });
-  }, [showKapDemo, tiles, availableTileSet, kapErrors, manifest.availableTiles, manifest.tileUrlTemplate]);
+  }, [
+    showKapDemo,
+    tiles,
+    availableTileSet,
+    kapErrors,
+    manifest.availableTiles,
+    manifest.tileUrlTemplate,
+  ]);
 
   const kapCandidateTiles = useMemo(
     () => kapGridEntries.filter((e) => e.isExact).map((e) => e.tile),
@@ -358,8 +399,10 @@ export function DemoChartTilesContainer({
     [tiles, osmErrors]
   );
 
-  const satAllFailed = showSatellite && tiles.length > 0 && satFailedCount >= tiles.length;
-  const osmAllFailed = showOpenSeaMap && tiles.length > 0 && osmFailedCount >= tiles.length;
+  const satAllFailed =
+    showSatellite && tiles.length > 0 && satFailedCount >= tiles.length;
+  const osmAllFailed =
+    showOpenSeaMap && tiles.length > 0 && osmFailedCount >= tiles.length;
 
   const safetyDepth = (
     safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8)
@@ -412,17 +455,20 @@ export function DemoChartTilesContainer({
     if (!dragStart) return;
     const dx = e.clientX - dragStart.x;
     const dy = e.clientY - dragStart.y;
-    if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     setDragStart({ x: e.clientX, y: e.clientY });
 
-    const degPerTile = 360 / Math.pow(2, zoom);
-    const dLon = -(dx / 180) * degPerTile;
-    const dLat = (dy / 180) * degPerTile * Math.cos((activeLat * Math.PI) / 180);
+    const tilePxW = Math.max(1, canvasSize.width / GRID_COLS);
+    const tilePxH = Math.max(1, canvasSize.height / GRID_ROWS);
+    const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
+    const nextXFloat = xFloat - dx / tilePxW;
+    const nextYFloat = yFloat - dy / tilePxH;
+    const nextPos = tileToLatLon(nextXFloat, nextYFloat, zoom);
 
     setMapOffset((prev) => ({
       ...prev,
-      dLat: Math.max(-15, Math.min(15, prev.dLat + dLat)),
-      dLon: Math.max(-25, Math.min(25, prev.dLon + dLon)),
+      dLat: Math.max(-15, Math.min(15, prev.dLat + (nextPos.lat - activeLat))),
+      dLon: Math.max(-25, Math.min(25, prev.dLon + (nextPos.lon - activeLon))),
     }));
   };
 
@@ -456,12 +502,15 @@ export function DemoChartTilesContainer({
     >
       <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-[#F59E0B]/30 bg-[#090A0D]/95 px-2 py-1 font-mono text-[9.5px]">
         <div className="flex flex-wrap items-center gap-1">
-          <span className="rounded bg-[#1E293B] px-1.5 py-0.5 font-bold text-[#38BDF8]">4x4 MAP</span>
+          <span className="rounded bg-[#1E293B] px-1.5 py-0.5 font-bold text-[#38BDF8]">
+            4x4 MAP
+          </span>
           <button
             type="button"
             onClick={() =>
               onUpdateNavProfile?.({
-                orientation: navProfile.orientation === 'North-Up' ? 'Course-Up' : 'North-Up',
+                orientation:
+                  navProfile.orientation === 'North-Up' ? 'Course-Up' : 'North-Up',
               })
             }
             className="rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1.5 py-0.5 font-bold text-[#38BDF8]"
@@ -533,10 +582,18 @@ export function DemoChartTilesContainer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[9px] text-[#F8FAFC]">
-          <span>COG <b className="text-[#22C55E]">{cogPad}</b></span>
-          <span>SOG <b className="text-[#38BDF8]">{safeNum(telemetry?.sogKn, 5.2).toFixed(1)}k</b></span>
-          <span>HDG <b>{hdgPad}</b></span>
-          <span>UKC <b className="text-[#22C55E]">{ukcLabel}</b></span>
+          <span>
+            COG <b className="text-[#22C55E]">{cogPad}</b>
+          </span>
+          <span>
+            SOG <b className="text-[#38BDF8]">{safeNum(telemetry?.sogKn, 5.2).toFixed(1)}k</b>
+          </span>
+          <span>
+            HDG <b>{hdgPad}</b>
+          </span>
+          <span>
+            UKC <b className="text-[#22C55E]">{ukcLabel}</b>
+          </span>
           <span>HURST N (4.3nm)</span>
           {onOpenOpenCpn && (
             <button
@@ -551,6 +608,7 @@ export function DemoChartTilesContainer({
       </div>
 
       <div
+        ref={canvasRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -650,7 +708,12 @@ export function DemoChartTilesContainer({
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
             if (moErrors[k]) return null;
-            const url = buildMetOfficeTileUrl(moData.tileUrlTemplate, t, activeLat, activeLon);
+            const url = buildMetOfficeTileUrl(
+              moData.tileUrlTemplate,
+              t,
+              activeLat,
+              activeLon
+            );
             if (!url) return null;
             return (
               <img
@@ -676,12 +739,60 @@ export function DemoChartTilesContainer({
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
-          <line x1="120" y1="0" x2="120" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
-          <line x1="240" y1="0" x2="240" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
-          <line x1="360" y1="0" x2="360" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
-          <line x1="0" y1="64" x2="480" y2="64" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
-          <line x1="0" y1="128" x2="480" y2="128" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
-          <line x1="0" y1="192" x2="480" y2="192" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line
+            x1="120"
+            y1="0"
+            x2="120"
+            y2="256"
+            stroke={gridStroke}
+            strokeWidth="0.7"
+            opacity="0.55"
+          />
+          <line
+            x1="240"
+            y1="0"
+            x2="240"
+            y2="256"
+            stroke={gridStroke}
+            strokeWidth="0.7"
+            opacity="0.55"
+          />
+          <line
+            x1="360"
+            y1="0"
+            x2="360"
+            y2="256"
+            stroke={gridStroke}
+            strokeWidth="0.7"
+            opacity="0.55"
+          />
+          <line
+            x1="0"
+            y1="64"
+            x2="480"
+            y2="64"
+            stroke={gridStroke}
+            strokeWidth="0.7"
+            opacity="0.55"
+          />
+          <line
+            x1="0"
+            y1="128"
+            x2="480"
+            y2="128"
+            stroke={gridStroke}
+            strokeWidth="0.7"
+            opacity="0.55"
+          />
+          <line
+            x1="0"
+            y1="192"
+            x2="480"
+            y2="192"
+            stroke={gridStroke}
+            strokeWidth="0.7"
+            opacity="0.55"
+          />
 
           <path
             d="M 48 196 Q 160 174, 270 186 T 448 180"
@@ -692,29 +803,114 @@ export function DemoChartTilesContainer({
             opacity="0.85"
           />
 
-          <circle cx="240" cy="128" r="44" fill="none" stroke={ringStroke} strokeWidth="0.9" strokeDasharray="3 3" opacity="0.65" />
-          <circle cx="240" cy="128" r="84" fill="none" stroke={ringStroke} strokeWidth="0.9" strokeDasharray="3 3" opacity="0.45" />
+          <circle
+            cx="240"
+            cy="128"
+            r="44"
+            fill="none"
+            stroke={ringStroke}
+            strokeWidth="0.9"
+            strokeDasharray="3 3"
+            opacity="0.65"
+          />
+          <circle
+            cx="240"
+            cy="128"
+            r="84"
+            fill="none"
+            stroke={ringStroke}
+            strokeWidth="0.9"
+            strokeDasharray="3 3"
+            opacity="0.45"
+          />
 
-          <polyline fill="none" stroke="#22C55E" strokeWidth="2.4" points="92,190 175,156 240,128 335,88 395,74" />
+          <polyline
+            fill="none"
+            stroke="#22C55E"
+            strokeWidth="2.4"
+            points="92,190 175,156 240,128 335,88 395,74"
+          />
 
-          <circle cx="175" cy="156" r="3.5" fill="#F59E0B" stroke="#090A0D" strokeWidth="1" />
-          <circle cx="335" cy="88" r="3.5" fill="#22C55E" stroke="#090A0D" strokeWidth="1" />
+          <circle
+            cx="175"
+            cy="156"
+            r="3.5"
+            fill="#F59E0B"
+            stroke="#090A0D"
+            strokeWidth="1"
+          />
+          <circle
+            cx="335"
+            cy="88"
+            r="3.5"
+            fill="#22C55E"
+            stroke="#090A0D"
+            strokeWidth="1"
+          />
 
-          <line x1="240" y1="128" x2={cogX} y2={cogY} stroke="#22C55E" strokeWidth="1.8" />
-          <line x1="240" y1="128" x2={hdgX} y2={hdgY} stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="3 2" />
-          <line x1="240" y1="128" x2={wpX} y2={wpY} stroke="#F59E0B" strokeWidth="1.2" strokeDasharray="2 2" />
+          <line
+            x1="240"
+            y1="128"
+            x2={cogX}
+            y2={cogY}
+            stroke="#22C55E"
+            strokeWidth="1.8"
+          />
+          <line
+            x1="240"
+            y1="128"
+            x2={hdgX}
+            y2={hdgY}
+            stroke="#38BDF8"
+            strokeWidth="1.5"
+            strokeDasharray="3 2"
+          />
+          <line
+            x1="240"
+            y1="128"
+            x2={wpX}
+            y2={wpY}
+            stroke="#F59E0B"
+            strokeWidth="1.2"
+            strokeDasharray="2 2"
+          />
 
-          <circle cx="398" cy="58" r="16" fill="#090A0D" fillOpacity="0.7" stroke="#38BDF8" strokeWidth="1" />
-          <line x1="398" y1="58" x2={windEndX} y2={windEndY} stroke="#FBBF24" strokeWidth="2" />
+          <circle
+            cx="398"
+            cy="58"
+            r="16"
+            fill="#090A0D"
+            fillOpacity="0.7"
+            stroke="#38BDF8"
+            strokeWidth="1"
+          />
+          <line
+            x1="398"
+            y1="58"
+            x2={windEndX}
+            y2={windEndY}
+            stroke="#FBBF24"
+            strokeWidth="2"
+          />
 
-          <circle cx="240" cy="128" r="5" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.5" />
+          <circle
+            cx="240"
+            cy="128"
+            r="5"
+            fill="#38BDF8"
+            stroke="#FFFFFF"
+            strokeWidth="1.5"
+          />
         </svg>
 
         {showMetOffice && (
           <div className="pointer-events-none absolute right-2.5 top-2.5 rounded border border-[#38BDF8]/50 bg-[#090A0D]/90 px-2.5 py-1.5 font-mono text-[9px] text-[#F8FAFC]">
-            <div className="font-bold text-[#38BDF8]">{moData?.sourceLabel || 'MET OFFICE - SOLENT / WIGHT'}</div>
+            <div className="font-bold text-[#38BDF8]">
+              {moData?.sourceLabel || 'MET OFFICE - SOLENT / WIGHT'}
+            </div>
             <div className="text-[#CBD5E1]">
-              WND {Math.round(effWindKn)}G{Math.round(effGustKn)}k - {effBaroHpa.toFixed(1)}hPa ({String(effBaro3h)})
+              WND {Math.round(effWindKn)}G{Math.round(effGustKn)}k - {effBaroHpa.toFixed(1)}hPa (
+              {String(effBaro3h)})
               {effPrecip > 0 ? ` - ${effPrecip.toFixed(1)}mm/h` : ''}
             </div>
           </div>
@@ -738,8 +934,10 @@ export function DemoChartTilesContainer({
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 bg-[#090A0D]/95 px-2.5 py-1 font-mono text-[8.5px]">
           <span className="text-[#38BDF8]">
-            4x4 TILES - {latDeg}{latHem} {lonDeg}{lonHem} - {viewBounds.north.toFixed(2)}..
-            {viewBounds.south.toFixed(2)} - SAF {safetyDepth}m - UKC {ukcLabel} - {scaleLabel}
+            4x4 TILES - {latDeg}
+            {latHem} {lonDeg}
+            {lonHem} - {viewBounds.north.toFixed(2)}..{viewBounds.south.toFixed(2)} - SAF{' '}
+            {safetyDepth}m - UKC {ukcLabel} - {scaleLabel}
           </span>
           <span className="text-[#CBD5E1]">
             4x4 - KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) - OSM:
