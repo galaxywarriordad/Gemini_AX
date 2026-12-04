@@ -17,6 +17,7 @@ import {
   CpaPlot,
   FlacNowPlayingPanel,
   SwipeChartDeck,
+  WatchMainView,
 } from '@/components/Monitor2Views';
 import { OpenCpnProfileView } from '@/components/OpenCpnProfileView';
 import { PumpsAndWaterView } from '@/components/PumpsAndWaterView';
@@ -33,7 +34,7 @@ import {
 
 function App() {
   const [nav, setNav] = useState('Overview');
-  const [secondary, setSecondary] = useState('AIS traffic');
+  const [secondary, setSecondary] = useState('Watch Main');
   const [chartIndex, setChartIndex] = useState(0);
   const [monitor2DragStartX, setMonitor2DragStartX] = useState<number | null>(null);
   const [docked, setDocked] = useState(false);
@@ -162,11 +163,12 @@ function App() {
   const tabs = docked
     ? ['3A · Games', '3B · Now playing', '3C · Desktop']
     : [
-        'AIS traffic',
+        'Watch Main',
+        'AIS / CPA',
         'Charts',
-        '2A · Instruments',
-        '2B · Weather / MSI',
-        '2C · Pumps & Water',
+        '2A · Helm',
+        '2B · Weather',
+        '2C · Water/Pumps',
         'OpenCPN Profile',
         'Vessel & Subsystems',
         'Now playing',
@@ -202,7 +204,7 @@ function App() {
   const changeMode = () => {
     const nextDocked = !docked;
     setDocked(nextDocked);
-    setSecondary(nextDocked ? '3A · Games' : 'AIS traffic');
+    setSecondary(nextDocked ? '3A · Games' : 'Watch Main');
     notify(
       nextDocked
         ? 'Docked preview selected. Real hardware requires a clean Piccolo-2go reboot; no boot commands were sent.'
@@ -668,7 +670,14 @@ function App() {
                       )}
 
                       <div className="h-[410px] w-full overflow-hidden sm:h-[450px]">
-                        {second && secondary === 'AIS traffic' ? (
+                        {second && secondary === 'Watch Main' && !docked ? (
+                          <WatchMainView
+                            telemetry={telemetry}
+                            staleFeed={staleFeed}
+                            navProfile={navProfile}
+                            onNavigateTab={setSecondary}
+                          />
+                        ) : second && secondary === 'AIS / CPA' ? (
                           <CpaPlot staleFeed={staleFeed} telemetry={telemetry} />
                         ) : second && secondary === 'Charts' && !docked ? (
                           <SwipeChartDeck
@@ -679,7 +688,7 @@ function App() {
                             navProfile={navProfile}
                             telemetry={telemetry}
                           />
-                        ) : second && secondary === '2C · Pumps & Water' && !docked ? (
+                        ) : second && secondary === '2C · Water/Pumps' && !docked ? (
                           <PumpsAndWaterView
                             telemetry={telemetry}
                             staleFeed={staleFeed}
@@ -720,7 +729,7 @@ function App() {
                                   duty.
                                 </p>
                               </div>
-                            ) : secondary === '2A · Instruments' ? (
+                            ) : secondary === '2A · Helm' ? (
                               <>
                                 <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1">
                                   <span className="text-[11px] font-bold text-[#F8FAFC]">
@@ -783,7 +792,7 @@ function App() {
                                   {telemetryStatus}
                                 </div>
                               </>
-                            ) : secondary === '2B · Weather / MSI' ? (
+                            ) : secondary === '2B · Weather' ? (
                               <WeatherForecastPanel
                                 telemetry={telemetry}
                                 onUpdateBaro={handleUpdateBaro}
@@ -999,7 +1008,7 @@ function App() {
                       setStaleFeed(false);
                       setAlert('Normal');
                       setDocked(false);
-                      setSecondary('AIS traffic');
+                      setSecondary('Watch Main');
                       setNavProfile({
                         orientation: 'North-Up',
                         draftM: 2.0,
