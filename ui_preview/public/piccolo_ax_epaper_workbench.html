@@ -308,6 +308,48 @@
       font-size: calc(var(--paper-size-mono) - 0.5px);
       line-height: 1.38;
     }
+    .file-link-btn {
+      border: 0;
+      background: transparent;
+      color: #000000;
+      text-decoration: underline;
+      font-family: inherit;
+      font-size: inherit;
+      text-align: left;
+      padding: 0;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .md-viewer {
+      margin-top: 8px;
+      border: 2px solid #000000;
+      background: var(--paper-shade);
+      padding: 8px;
+    }
+    .md-viewer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--paper-font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      margin-bottom: 5px;
+    }
+    pre.md-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--paper-font-mono);
+      font-size: 9.8px;
+      line-height: 1.38;
+      color: #000000;
+      background: #ffffff;
+      border: 1.5px solid #000000;
+      padding: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
     .manifest-box {
       width: 100%;
       margin-top: 6px;
@@ -592,7 +634,7 @@
                 <button id="btnRouteSnap" type="button" class="pw-btn">Static Snap</button>
               </div>
 
-              <canvas id="routeCanvas" class="map-canvas" width="420" height="220"></canvas>
+              <canvas id="routeCanvas" class="map-canvas" width="440" height="220"></canvas>
 
               <div class="pw-sec-title">Route Legs · ~10.0 NM @ 5.5 kn (~1.8h)</div>
               <table class="pw-table">
@@ -645,6 +687,14 @@
               </div>
 
               <div id="kDocCards"></div>
+
+              <div id="mdViewer" class="md-viewer">
+                <div class="md-viewer-top">
+                  <span id="mdViewerTitle">MD PREVIEW</span>
+                  <button id="btnCloseMd" type="button" class="pw-btn">Close</button>
+                </div>
+                <pre id="mdViewerBody" class="md-pre"></pre>
+              </div>
             </div>
 
             <div class="pw-mono" style="border-top:2px solid #000; margin-top:8px; padding-top:4px; display:flex; justify-content:space-between;">
@@ -716,6 +766,17 @@
       "Rinse salt off deck/hardware & align boom clear of solar panels"
     ];
 
+    const MD_SAMPLES = {
+      "Piccolo_AX_Marine_Canonical_Master_Spec_v5_68 (8).md": "# Piccolo-AX Marine (v5.68) — Canonical Master Spec\n- Target: 26–40 ft yachts (8+ yr hulls)\n- Cubie A5E: headless watchkeeping (~9–11.5W), IP65/IP67, 100–150mm drip loops, empty microSD, Wi-Fi 6 rfkill offshore\n- GPU: RTX 3050 6GB (70W) marine default; GTX 980 Ti & GTX 1660-series preserved\n- Power: Fogstar 12V 280Ah (~2,867Wh @ 80% DoD) + 250–300W solar + SmartSolar MPPT 100/30\n- Cold & Water: 65L freezer (-18.0°C, Eco 45W, >=10–15cm vent, RO hold) + 0W coolbox; 0W foot-pump -> Chubby 1 -> 12V RO -> Chubby 2",
+      "MANUAL_Piccolo-AX_Marine-Lite.md": "# Piccolo-AX Marine-Lite Manual\n- A clear view. A quieter passage.\n- Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.\n- 3x synchronous 12.8V -> 5.0V 5A buck rails (16 AWG, 3–5A fuses); Zero acts as downstream display/media consumer.",
+      "README (6).md": "# Marine_AX (v5.68 Child Layer of Gemini_AX)\n- 15.6\" touch & IP20 boards strictly in-cabin\n- StandbyAtBoot; Pypilot mutually exclusive with 0W 316L Hebridean windvane (+2 spares)",
+      "navigation-cold-water-steering-reference-v5_68.md": "# Navigation, Cold Chain, Water & Steering (v5.68)\n- 0W 316L Hebridean windvane (+2 spares) vs Pypilot (StandbyAtBoot)\n- Freshness: GNSS <=5000ms, nav/depth/wind/IMU <=2000ms, AIS >600000ms stale, MSI 14400s (4h), WGS84 check",
+      "Piccolo_AX_Marine_Watermaker_Purifier_Spec_v1_4 (17).md": "# 12V Direct RO Watermaker Spec (v1.4)\n- Pumptec 107SS + SEAFLO 51 + Dow FilmTec SW30-2521\n- 2x Chubby Apollo 30L (60L) recommended; 3.0 L/p/d (3.5 L tropical) + 25–30% buffer; RO kicks in <50%",
+      "cubie_a5e_watchkeeping.md": "# Radxa Cubie A5E Watchkeeping Rules\n- A5E 2GB-A527, Piccolo-2go <140MB SquashFS zstd, 1024MB LZ4 ZRAM, /dev/watchdog\n- Screwed-down 256GB SK hynix BC711 NVMe in IP65/IP67 box; microSD empty; 3.3V GPIO (3.63V max)",
+      "pre-sail-commissioning-checklist-v5_68.md": "# Pre-Sail Commissioning Checklist (v5.68)\n- [ ] Indoor-only 15.6\" monitors & IP20 boards verified\n- [ ] Cubie IP65/IP67 box, drip loops, empty microSD & >0°C LiFePO4 charge guard verified\n- [ ] 0W foot-pump -> Chubby 1 -> 12V RO -> Chubby 2 & freezer_inhibit_during_ro verified",
+      "WIFI_NO_NET_PROBE & ~ds": "# Kindle E-Ink Practical Boat Tweaks\n- Add empty file WIFI_NO_NET_PROBE (no extension) to Kindle USB root for offline boat LAN Wi-Fi\n- Search ~ds on Kindle home screen to prevent screensaver sleep"
+    };
+
     const DOC_CARDS = [
       {
         cat: "partA",
@@ -724,11 +785,11 @@
         ref: "PARTA-01",
         summary: "Load on Day One for overall system rules, 26–40 ft hull layout (8+ yr old hulls), 12.8V->5.0V buck rails, and bounded display/compute roles.",
         files: [
-          "Piccolo_AX_Marine_Canonical_Master_Spec_v5_68 (8).md — Canonical v5.68 spec: 4-mode topology, power/solar/GPU rules, electrical/fuse schedule, cold chain, 12V RO/Chubby hydraulics, provisioning, windvane/steering, UK costs.",
-          "MANUAL_Piccolo-AX_Marine-Lite.md — Marine-Lite manual: bounded watchkeeping vs. 1920×1280 (15:10) cabin monitors, 792×272 repeater, Zero reference consumer, 3× 12.8V->5.0V buck rails, on-demand Starlink.",
-          "README (6).md — Marine_AX (v5.68 child layer of Gemini_AX) overview across Cubie A5E, Z370/H370, indoor-only rules, Fogstar 280Ah + 250–300W solar, cooling, and watermaker."
+          "Piccolo_AX_Marine_Canonical_Master_Spec_v5_68 (8).md",
+          "MANUAL_Piccolo-AX_Marine-Lite.md",
+          "README (6).md"
         ],
-        fix: "USB TARGET: /documents/PartA_Master/ · Check fuses, cable gauges, and indoor-only boundaries before mounting hardware."
+        fix: "USB TARGET: /documents/PartA_Master/ · Click a filename above to preview its Markdown notes."
       },
       {
         cat: "partA",
@@ -737,12 +798,12 @@
         ref: "PARTA-02",
         summary: "Mechanical fabrication & plumbing guides for the 0W 316L Hebridean windvane (+2 spares), 12V RO / Chubby Apollo tanks, and 65L freezer + 0W coolbox.",
         files: [
-          "navigation-cold-water-steering-reference-v5_68.md — 0W 316L Hebridean windvane (Qty 2 spares) vs. Pypilot (StandbyAtBoot), 65L freezer + 0W coolbox, and Chubby 1 -> 12V RO -> Chubby 2 hydraulics.",
-          "Piccolo_AX_Marine_Watermaker_Purifier_Spec_v1_4 (17).md — Direct 12V RO (Pumptec 107SS + SEAFLO 51 + SW30-2521), 2× Chubby Apollo 30L (60L) vs. 1× 30L, taste filter, 3.0/3.5 L/p/d + 25–30% buffer.",
-          "manual-foot-pump-chubby1-v5_62.md — 0W manual foot-pump seawater fill to Chubby 1 (>300–450 mm anti-syphon loop, check valve, overflow/vent bottle).",
-          "chubby1-warm-feed-chubby2-fresh-v5_60.md — Two-Chubby thermal-prewarmed desalination workflow (Chubby 1 -> RO -> Chubby 2).",
-          "freezer-65l-unpowered-coolbox-and-250-300w-solar-v5_67.md — 65L portable freezer (-18.0°C, Eco 45W, >=10–15 cm vent clearance, freezer_inhibit_during_ro) + 0W coolbox + 250–300W solar.",
-          "Bungee_Cord_fishing.md — 0W supplementary bungee-cord fishing handline rigging, telltale, and engine/windvane safety."
+          "navigation-cold-water-steering-reference-v5_68.md",
+          "Piccolo_AX_Marine_Watermaker_Purifier_Spec_v1_4 (17).md",
+          "manual-foot-pump-chubby1-v5_62.md",
+          "chubby1-warm-feed-chubby2-fresh-v5_60.md",
+          "freezer-65l-unpowered-coolbox-and-250-300w-solar-v5_67.md",
+          "Bungee_Cord_fishing.md"
         ],
         fix: "USB TARGET: /documents/PartA_Hydraulics_Windvane/ · Verify >300–450mm anti-syphon loop and >=10–15cm freezer vent clearance."
       },
@@ -753,14 +814,14 @@
         ref: "PARTA-03",
         summary: "Enclosure assembly, NVMe/OS buildroot specs, 3.3V logic limits, GPU profile rules, GNSS hardware, and Zero downstream display setup.",
         files: [
-          "cubie_a5e_watchkeeping.md — Radxa Cubie A5E (A5E 2GB-A527, Piccolo-2go <140MB SquashFS zstd, 1024MB ZRAM, /dev/watchdog, 256GB BC711 NVMe, IP65/IP67 box, 100–150mm drip loops, empty microSD, 3.3V GPIO, eth0/eth1, Wi-Fi 6 rfkill).",
-          "Piccolo2go_Marine_Supporting_Files (13).md — Piccolo-2go Marine buildroot defconfig, S01piccolo-cubie-isolate, and ax-marine-wake-prep.cpp.",
-          "piccolo2go-and-cpp20-schemas.md — Piccolo-2go Marine buildroot and C++20 reference summary.",
-          "cpp20-marine-schema-v5_68.md — include/capsule_marine_final_spec.hpp (512-byte MarineModeConfig) and GPU profile definitions.",
-          "power-and-watchkeeping-reference-v5_68.md — 70W RTX 3050 6GB default marine GPU (GTX 980 Ti & 1660-series supported), indoor-only rule for 15.6\" monitors & IP20 boards, wiring/fuses, 250–300W solar + MPPT 100/30, Fogstar 280Ah.",
-          "rtx3050-70w-and-v5_66-spec.md — 70W RTX 3050 6GB marine GPU profile policy and preserved stack compatibility.",
-          "Capsule_Gemini_AX_Marine_GNSS_Spec_v3_9 (1).md — TOPGNSS GN-803G primary GNSS puck vs. VK-172 testing-only dongle, persistent udev aliases, and Mode 4 rules.",
-          "Capsule_Gemini_AX_Unified_4Mode_Design_v2_2_PeripheralProfiles (12).md — BASIC / BASIC_PLUS_ZIGBEE / BASIC_PLUS_SDR / BASIC_PLUS_ZIGBEE_SDR profiles & Tier 0–3 storage."
+          "cubie_a5e_watchkeeping.md",
+          "Piccolo2go_Marine_Supporting_Files (13).md",
+          "piccolo2go-and-cpp20-schemas.md",
+          "cpp20-marine-schema-v5_68.md",
+          "power-and-watchkeeping-reference-v5_68.md",
+          "rtx3050-70w-and-v5_66-spec.md",
+          "Capsule_Gemini_AX_Marine_GNSS_Spec_v3_9 (1).md",
+          "Capsule_Gemini_AX_Unified_4Mode_Design_v2_2_PeripheralProfiles (12).md"
         ],
         fix: "USB TARGET: /documents/PartA_Compute_Nodes/ · Keep microSD empty in active Cubie duty and 15.6\" monitors strictly in-cabin."
       },
@@ -771,8 +832,8 @@
         ref: "PARTB-04",
         summary: "Step-by-step dockside and sea-trial sign-off checks plus quick cross-reference map across all v5.68 documents.",
         files: [
-          "pre-sail-commissioning-checklist-v5_68.md — Full sign-off checklist across enclosures, busbar fusing, LiFePO4 >0°C charge guard, RO/freezer interlocks, GNSS/AIS/MSI/WGS84, windvane vs. Pypilot, and alert audio.",
-          "README (9).md — Piccolo-AX Marine Documentation Index (v5.68) quick cross-reference map."
+          "pre-sail-commissioning-checklist-v5_68.md",
+          "README (9).md"
         ],
         fix: "USB TARGET: /documents/PartB_Commissioning/ · Run every check item before sea trials and offshore departure."
       },
@@ -783,14 +844,14 @@
         ref: "PARTB-05",
         summary: "Operational watchkeeping rules, Cubie 102B WoL, broadcast wake schedules, MSI/NAVTEX/DSC handling, OpenPlotter v4 audit, and 4-mode memory rules.",
         files: [
-          "cubie-audio-gate-and-crew-alerts-v5_64.md — Strict headless off-dock rule and Docked-only audio offload gate with crew alert preemption.",
-          "Piccolo_AX_Marine_Docked_Sleep_Cubie_WoL_v1_3 (1).md — Docked S3 sleep and Radxa Cubie A5E 102B Wake-on-LAN workflow.",
-          "Piccolo_AX_Marine_Broadcast_Wake_Spec (14).md — Schedule-aligned broadcast wake (next_broadcast_epoch - 90 s) and RTC fallback (CoastalUk vs. Offshore >25 nm).",
-          "Piccolo_AX_Marine_Node_Adaptive_GPU_Design_v4_3 (1).md — Adaptive chartplotting GPU states (P0 interactive vs. P8 automated watchkeeping) and steering/storage guardrails.",
-          "Capsule_Gemini_AX_Marine_Mode4_Detailed_Design_v4_2 (1).md — Mode 4 (ax.mode=marine) detailed design, default-off outbound flags until SteeringState::Armed, per-feed staleness tracking.",
-          "Capsule_Gemini_AX_Marine_MSI_Spec_v3_8 (1).md — Marine MSI, forecasts, navigational warnings, distress/urgency/safety traffic, and bearer channels.",
-          "Capsule_Gemini_AX_Marine_OpenPlotter_Audit_v3_6 (1).md — OpenPlotter v4 audit (stub chapters, avoiding discontinued CAN sticks, blocking unencrypted MQTT port 1883, Pypilot switch pitfalls).",
-          "gemini-ax-core-reference-v5_68 (10).md, 4-mode-topology-and-memory (11).md, Capsule_Gemini_AX_State_IO_And_Apps_Guide_v3_4_OpenOptions (1).md — Core 4-mode topology, Tier 0–3 memory/vault rules, and pre-session/telemetry states."
+          "cubie-audio-gate-and-crew-alerts-v5_64.md",
+          "Piccolo_AX_Marine_Docked_Sleep_Cubie_WoL_v1_3 (1).md",
+          "Piccolo_AX_Marine_Broadcast_Wake_Spec (14).md",
+          "Piccolo_AX_Marine_Node_Adaptive_GPU_Design_v4_3 (1).md",
+          "Capsule_Gemini_AX_Marine_Mode4_Detailed_Design_v4_2 (1).md",
+          "Capsule_Gemini_AX_Marine_MSI_Spec_v3_8 (1).md",
+          "Capsule_Gemini_AX_Marine_OpenPlotter_Audit_v3_6 (1).md",
+          "gemini-ax-core-reference-v5_68 (10).md, 4-mode-topology-and-memory (11).md, Capsule_Gemini_AX_State_IO_And_Apps_Guide_v3_4_OpenOptions (1).md"
         ],
         fix: "USB TARGET: /documents/PartB_Watchkeeping/ · Enforce StandbyAtBoot and per-feed staleness limits underway."
       },
@@ -801,8 +862,7 @@
         ref: "KND-TWEAK-00",
         summary: "Native Navionics/iNavX/Aqua Map are unsupported on Kindle (use cabin/tablet). Kindle browser has tight RAM, slow e-ink refresh, and firmware quirks—keep pages static/lightweight without live chart panning.",
         files: [
-          "TWEAK 1: Add empty file WIFI_NO_NET_PROBE (no extension) to Kindle USB root so no-internet boat Wi-Fi doesn't disconnect.",
-          "TWEAK 2: Search ~ds on the Kindle home screen to disable screensaver sleep while viewing a display."
+          "WIFI_NO_NET_PROBE & ~ds"
         ],
         fix: "REPO INDEX: docs/marine/kindle-offline-pack-index-v5_68.md · Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE · StandbyAtBoot"
       }
@@ -813,7 +873,6 @@
       { nav: "222°T · 5.8kn · +1.9m", wx: "21G29kt · 1006.4hPa", pwr: "64% · 250-300W MPPT", cold: "65L -18.0°C · RO_INH: ON", stamp: "14:40:00Z" }
     ];
 
-    /* Separated Kindle Namespace */
     const KindleApp = (() => {
       function applyTypography(state) {
         const root = document.documentElement;
@@ -855,6 +914,7 @@
         const h = canvas.height;
         const isZ10 = state.routeZoom === 10;
 
+        // Light grey sea (#e6e9ee) across canvas
         ctx.fillStyle = "#e6e9ee";
         ctx.fillRect(0, 0, w, h);
 
@@ -874,55 +934,52 @@
         }
         ctx.restore();
 
-        ctx.fillStyle = "#1f242d";
+        // Slate-charcoal shore polygons (#2c3545) so route line stays clearly visible
+        ctx.fillStyle = "#2c3545";
         ctx.strokeStyle = "#000000";
         ctx.lineWidth = 1.5;
 
         if (isZ10) {
           ctx.beginPath();
-          ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 42);
-          ctx.lineTo(310, 52); ctx.lineTo(220, 44); ctx.lineTo(115, 36); ctx.lineTo(0, 56);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
+          ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 34);
+          ctx.lineTo(290, 42); ctx.lineTo(140, 28); ctx.lineTo(0, 46);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
 
           ctx.beginPath();
-          ctx.moveTo(0, 148); ctx.lineTo(100, 136); ctx.lineTo(158, 155);
-          ctx.lineTo(270, 182); ctx.lineTo(w, 196); ctx.lineTo(w, h); ctx.lineTo(0, h);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
+          ctx.moveTo(0, 168); ctx.lineTo(110, 158); ctx.lineTo(195, 174);
+          ctx.lineTo(w, 192); ctx.lineTo(w, h); ctx.lineTo(0, h);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
         } else {
           ctx.beginPath();
-          ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 70);
-          ctx.lineTo(290, 78); ctx.lineTo(175, 68); ctx.lineTo(0, 90);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
+          ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 56);
+          ctx.lineTo(270, 64); ctx.lineTo(135, 52); ctx.lineTo(0, 72);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
 
           ctx.beginPath();
-          ctx.moveTo(0, 130); ctx.lineTo(125, 124); ctx.lineTo(208, 148);
-          ctx.lineTo(328, 165); ctx.lineTo(w, 172); ctx.lineTo(w, h); ctx.lineTo(0, h);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
+          ctx.moveTo(0, 148); ctx.lineTo(125, 138); ctx.lineTo(225, 158);
+          ctx.lineTo(w, 174); ctx.lineTo(w, h); ctx.lineTo(0, h);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
         }
 
         const pts = isZ10
           ? [
-              { x: 362, y: 58, lbl: "DEP" },
-              { x: 256, y: 108, lbl: "WP01" },
-              { x: 172, y: 135, lbl: "WP02" },
-              { x: 118, y: 100, lbl: "WP03" },
-              { x: 132, y: 141, lbl: "ARR" }
+              { x: 382, y: 58, lbl: "DEP" },
+              { x: 272, y: 96, lbl: "WP01" },
+              { x: 184, y: 116, lbl: "WP02" },
+              { x: 132, y: 88, lbl: "WP03" },
+              { x: 144, y: 126, lbl: "ARR" }
             ]
           : [
-              { x: 304, y: 84, lbl: "DEP" },
-              { x: 234, y: 114, lbl: "WP01" },
-              { x: 184, y: 130, lbl: "WP02" },
-              { x: 150, y: 110, lbl: "WP03" },
-              { x: 160, y: 135, lbl: "ARR" }
+              { x: 324, y: 78, lbl: "DEP" },
+              { x: 248, y: 102, lbl: "WP01" },
+              { x: 194, y: 118, lbl: "WP02" },
+              { x: 162, y: 98, lbl: "WP03" },
+              { x: 172, y: 124, lbl: "ARR" }
             ];
 
         ctx.save();
         ctx.strokeStyle = "#000000";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
         pts.forEach((p, idx) => {
           if (idx === 0) ctx.moveTo(p.x, p.y);
@@ -940,7 +997,7 @@
           ctx.fill();
           ctx.stroke();
 
-          const tx = p.x + (i % 2 === 0 ? 8 : -38);
+          const tx = p.x + (i % 2 === 0 ? 8 : -40);
           const ty = p.y - 8;
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(tx - 2, ty - 10, 34, 13);
@@ -953,8 +1010,8 @@
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = "#000000";
         ctx.lineWidth = 1.5;
-        ctx.fillRect(8, h - 26, 130, 18);
-        ctx.strokeRect(8, h - 26, 130, 18);
+        ctx.fillRect(8, h - 26, 134, 18);
+        ctx.strokeRect(8, h - 26, 134, 18);
         ctx.fillStyle = "#000000";
         ctx.font = "bold 9.5px monospace";
         ctx.fillText(isZ10 ? "SCALE ~0.8 NM (Z10)" : "SCALE ~3.2 NM (Z8)", 13, h - 14);
@@ -1018,7 +1075,7 @@
         });
       }
 
-      function renderDocs(state) {
+      function renderDocs(state, onSelectMd) {
         const wrap = document.getElementById("kDocCards");
         if (!wrap) return;
         wrap.innerHTML = "";
@@ -1037,7 +1094,12 @@
           const el = document.createElement("div");
           el.className = "doc-card";
           const filesHtml = c.files
-            ? `<ul class="doc-file-list">${c.files.map((f) => `<li>${f}</li>`).join("")}</ul>`
+            ? `<ul class="doc-file-list">${c.files.map((f) => {
+                if (MD_SAMPLES[f]) {
+                  return `<li><button type="button" class="file-link-btn" data-md="${f.replace(/"/g, '&quot;')}">${f}</button></li>`;
+                }
+                return `<li>${f}</li>`;
+              }).join("")}</ul>`
             : "";
           el.innerHTML = `
             <div class="doc-card-head">
@@ -1052,12 +1114,26 @@
           `;
           wrap.appendChild(el);
         });
+
+        wrap.querySelectorAll("[data-md]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (onSelectMd) onSelectMd(btn.dataset.md);
+          });
+        });
+
+        const viewer = document.getElementById("mdViewer");
+        const vTitle = document.getElementById("mdViewerTitle");
+        const vBody = document.getElementById("mdViewerBody");
+        if (viewer) viewer.classList.toggle("hidden", !state.mdOpen);
+        if (vTitle) vTitle.textContent = `MD: ${state.selectedMd}`;
+        if (vBody) {
+          vBody.textContent = MD_SAMPLES[state.selectedMd] || `# ${state.selectedMd}\nStaged in /documents/ for offline Kindle reference.`;
+        }
       }
 
       return { applyTypography, applyHardening, drawRouteCanvas, renderChecklist, renderWater, renderDocs };
     })();
 
-    /* Separated 792x272 ePaper Repeater Namespace */
     const RepeaterApp = (() => {
       function render(state, waterSeries) {
         const snap = SNAPSHOTS[state.snapIdx % SNAPSHOTS.length];
@@ -1102,6 +1178,8 @@
       postDone: new Array(POST_ITEMS.length).fill(false),
       routeZoom: 10,
       docFilter: "all",
+      selectedMd: "Piccolo_AX_Marine_Canonical_Master_Spec_v5_68 (8).md",
+      mdOpen: true,
       snapIdx: 0,
       lastPull: "INITIAL SAMPLE"
     };
@@ -1195,7 +1273,11 @@
 
       KindleApp.renderChecklist(state, () => KindleApp.renderChecklist(state, renderAll));
       KindleApp.renderWater(state, w);
-      KindleApp.renderDocs(state);
+      KindleApp.renderDocs(state, (mdName) => {
+        state.selectedMd = mdName;
+        state.mdOpen = true;
+        KindleApp.renderDocs(state, arguments.callee);
+      });
       KindleApp.drawRouteCanvas(state);
       RepeaterApp.render(state, w);
     }
@@ -1295,7 +1377,7 @@
         state.docFilter = btn.dataset.doc;
         document.querySelectorAll(".doc-pill").forEach((b) => b.classList.remove("selected"));
         btn.classList.add("selected");
-        KindleApp.renderDocs(state);
+        renderAll();
       });
     });
 
@@ -1305,6 +1387,11 @@
       document.querySelectorAll("[data-kview]").forEach((b) => b.classList.toggle("active", b.dataset.kview === "docs"));
       renderAll();
       toast("Kindle Doc Hub (Part A & B) active");
+    });
+
+    onClick("btnCloseMd", () => {
+      state.mdOpen = false;
+      renderAll();
     });
 
     onClick("btnCopyUsbManifest", () => {
