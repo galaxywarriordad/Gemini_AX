@@ -1,0 +1,32 @@
+{
+  "name": "OSM-OpenCPN2-KAP-Channel Demo BBox",
+  "schemaVersion": 1,
+  "bounds": {
+    "north": 50.9,
+    "south": 43.1,
+    "west": -1.65,
+    "east": 5.6
+  },
+  "zooms": [
+    8,
+    10
+  ],
+  "tileUrlTemplate": "./charts/kap-demo/{z}/{x}/{y}.png",
+  "kapSheetsDetected": 1426,
+  "zoomIndex": {
+    "8": {
+      "xRange": [126, 131],
+      "yRange": [85, 93],
+      "count": 54
+    },
+    "10": {
+      "xRange": [507, 527],
+      "yRange": [343, 375],
+      "count": 693
+    }
+  },
+  "availableTiles": [
+    "8/126/85",
+    "10/507/343"
+  ]
+}
