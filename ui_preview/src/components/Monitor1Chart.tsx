@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -73,6 +74,16 @@ const SOLENT_DEFAULT_CENTER = {
 
 const GRID_COLS = 4;
 const GRID_ROWS = 4;
+
+const SATELLITE_TILE_TEMPLATE =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const OPENSEAMAP_TILE_TEMPLATE =
+  'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png';
+
+function safeNum(val: unknown, fallback: number): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
 
 function latLonToTileFloat(lat: number, lon: number, zoom: number) {
   const latRad = (lat * Math.PI) / 180;
@@ -237,13 +248,13 @@ function buildMetOfficeTileUrl(
 function findNearestParsedTile(
   t: TileCoord,
   entries: ParsedKapTileEntry[],
-  blockedKeys?: Record<string, boolean>
+  blockedKeys: Set<string>
 ): ParsedKapTileEntry | null {
   if (!entries.length) return null;
-  const sameZoom = entries.filter((e) => e.z === t.z && !blockedKeys?.[e.key]);
+  const sameZoom = entries.filter((e) => e.z === t.z && !blockedKeys.has(e.key));
   const candidates = sameZoom.length
     ? sameZoom
-    : entries.filter((e) => !blockedKeys?.[e.key]);
+    : entries.filter((e) => !blockedKeys.has(e.key));
   if (!candidates.length) return null;
 
   let best: ParsedKapTileEntry | null = null;
@@ -259,16 +270,6 @@ function findNearestParsedTile(
   return best;
 }
 
-function safeNum(val: unknown, fallback: number): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-const SATELLITE_TILE_TEMPLATE =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const OPENSEAMAP_TILE_TEMPLATE =
-  'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png';
-
 export function DemoChartTilesContainer({
   night,
   staleFeed,
@@ -283,6 +284,7 @@ export function DemoChartTilesContainer({
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const pendingPanRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  const failedUrlsRef = useRef<Set<string>>(new Set());
 
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
     width: 640,
@@ -301,10 +303,13 @@ export function DemoChartTilesContainer({
     zoomOffset: 0,
   });
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
-  const [kapErrors, setKapErrors] = useState<Record<string, boolean>>({});
-  const [satErrors, setSatErrors] = useState<Record<string, boolean>>({});
-  const [osmErrors, setOsmErrors] = useState<Record<string, boolean>>({});
-  const [moErrors, setMoErrors] = useState<Record<string, boolean>>({});
+  const [errorTick, setErrorTick] = useState(0);
+
+  const markUrlFailed = useCallback((url: string | null | undefined) => {
+    if (!url || failedUrlsRef.current.has(url)) return;
+    failedUrlsRef.current.add(url);
+    setErrorTick((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -350,18 +355,33 @@ export function DemoChartTilesContainer({
     telemetry as TelemetryState & { metOffice?: MetOfficeOverlayData }
   ).metOffice;
 
-  const baseLat = useSolentCorridor
-    ? SOLENT_DEFAULT_CENTER.lat
-    : safeNum(telemetry?.latDeg, SOLENT_DEFAULT_CENTER.lat);
-  const baseLon = useSolentCorridor
-    ? SOLENT_DEFAULT_CENTER.lon
-    : safeNum(telemetry?.lonDeg, SOLENT_DEFAULT_CENTER.lon);
+  const telLat = safeNum(telemetry?.latDeg, SOLENT_DEFAULT_CENTER.lat);
+  const telLon = safeNum(telemetry?.lonDeg, SOLENT_DEFAULT_CENTER.lon);
+  const telScaleK = safeNum(telemetry?.chartScaleK, 100000);
+  const telCog = safeNum(telemetry?.cogDeg, 242);
+  const telHdg = safeNum(telemetry?.hdgDeg, 252);
+  const telSog = safeNum(telemetry?.sogKn, 5.2);
+  const telDepth = safeNum(telemetry?.depthM, 12.8);
+  const telWpBearing = safeNum(telemetry?.wpBearingDeg, 195);
+  const telWpNm = safeNum(telemetry?.wpNm, 3.4);
+
+  const effWindKn = safeNum(moData?.windKn ?? telemetry?.windKn, 16.0);
+  const effGustKn = safeNum(moData?.gustKn ?? telemetry?.gustKn, 21.0);
+  const effWindDir = safeNum(moData?.windDirDeg ?? telemetry?.windAngleDeg, 225);
+  const effBaroHpa = safeNum(moData?.pressureHpa ?? telemetry?.baroHpa, 1016);
+  const effBaro3h = String(moData?.pressureDelta3h ?? telemetry?.baroTrend ?? '0.0');
+  const effPrecip = safeNum(moData?.precipMmHr, 0);
+  const moSourceLabel = moData?.sourceLabel || 'MET OFFICE - SOLENT / WIGHT';
+  const moTemplate = moData?.tileUrlTemplate ?? null;
+
+  const baseLat = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lat : telLat;
+  const baseLon = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lon : telLon;
   const activeLat = Math.max(-85, Math.min(85, baseLat + mapOffset.dLat));
   const activeLon = Math.max(-180, Math.min(180, baseLon + mapOffset.dLon));
 
   const desiredZoom = Math.max(
     8,
-    Math.min(16, scaleToZoom(safeNum(telemetry?.chartScaleK, 100000)) + mapOffset.zoomOffset)
+    Math.min(16, scaleToZoom(telScaleK) + mapOffset.zoomOffset)
   );
   const zoom = showKapDemo ? resolveAvailableZoom(desiredZoom, manifest.zooms) : desiredZoom;
 
@@ -411,18 +431,33 @@ export function DemoChartTilesContainer({
   }, [activeLat, activeLon, zoom]);
 
   const kapGridEntries = useMemo(() => {
+    void errorTick;
     if (!showKapDemo || !parsedKapEntries.length) return [];
+    const blockedKeys = new Set<string>();
+    for (const entry of parsedKapEntries) {
+      const url = buildKapEntryUrl(manifest.tileUrlTemplate, entry);
+      if (failedUrlsRef.current.has(url)) {
+        blockedKeys.add(entry.key);
+      }
+    }
+
     return tiles.map((t) => {
       const exactKey = `${t.z}/${t.x}/${t.y}`;
       const exactEntry = exactKapByKey.get(exactKey);
-      const hasExact = Boolean(exactEntry && !kapErrors[exactEntry.key]);
+      const exactUrl = exactEntry
+        ? buildKapEntryUrl(manifest.tileUrlTemplate, exactEntry)
+        : null;
+      const hasExact = Boolean(
+        exactEntry && exactUrl && !failedUrlsRef.current.has(exactUrl)
+      );
       const chosen = hasExact
         ? exactEntry!
-        : findNearestParsedTile(t, parsedKapEntries, kapErrors);
+        : findNearestParsedTile(t, parsedKapEntries, blockedKeys);
+      const chosenUrl = chosen
+        ? buildKapEntryUrl(manifest.tileUrlTemplate, chosen)
+        : null;
       const src =
-        chosen && !kapErrors[chosen.key]
-          ? buildKapEntryUrl(manifest.tileUrlTemplate, chosen)
-          : null;
+        chosenUrl && !failedUrlsRef.current.has(chosenUrl) ? chosenUrl : null;
 
       return {
         tile: t,
@@ -433,11 +468,11 @@ export function DemoChartTilesContainer({
       };
     });
   }, [
+    errorTick,
     showKapDemo,
     parsedKapEntries,
     tiles,
     exactKapByKey,
-    kapErrors,
     manifest.tileUrlTemplate,
   ]);
 
@@ -446,47 +481,40 @@ export function DemoChartTilesContainer({
     [kapGridEntries]
   );
 
-  const satFailedCount = useMemo(
-    () => tiles.filter((t) => satErrors[`${t.z}-${t.x}-${t.y}`]).length,
-    [tiles, satErrors]
-  );
-  const osmFailedCount = useMemo(
-    () => tiles.filter((t) => osmErrors[`${t.z}-${t.x}-${t.y}`]).length,
-    [tiles, osmErrors]
-  );
+  const satAllFailed = useMemo(() => {
+    void errorTick;
+    if (!showSatellite || !tiles.length) return false;
+    return tiles.every((t) =>
+      failedUrlsRef.current.has(buildTileUrl(SATELLITE_TILE_TEMPLATE, t))
+    );
+  }, [errorTick, showSatellite, tiles]);
 
-  const satAllFailed =
-    showSatellite && tiles.length > 0 && satFailedCount >= tiles.length;
-  const osmAllFailed =
-    showOpenSeaMap && tiles.length > 0 && osmFailedCount >= tiles.length;
+  const osmAllFailed = useMemo(() => {
+    void errorTick;
+    if (!showOpenSeaMap || !tiles.length) return false;
+    return tiles.every((t) =>
+      failedUrlsRef.current.has(buildTileUrl(OPENSEAMAP_TILE_TEMPLATE, t))
+    );
+  }, [errorTick, showOpenSeaMap, tiles]);
 
-  const safetyDepth = (
-    safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8)
-  ).toFixed(1);
-  const ukcNum =
-    safeNum(telemetry?.depthM, 12.8) -
-    (safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8));
+  const draftM = safeNum(navProfile?.draftM, 2.0);
+  const bufferM = safeNum(navProfile?.bufferM, 0.8);
+  const safetyDepth = (draftM + bufferM).toFixed(1);
+  const ukcNum = telDepth - (draftM + bufferM);
   const ukcLabel = `${ukcNum >= 0 ? '+' : ''}${ukcNum.toFixed(1)}m`;
-  const cogPad = String(Math.round(safeNum(telemetry?.cogDeg, 242))).padStart(3, '0');
-  const hdgPad = String(Math.round(safeNum(telemetry?.hdgDeg, 252))).padStart(3, '0');
-  const scaleLabel = `1:${Math.max(1, Math.round(safeNum(telemetry?.chartScaleK, 50000) / 1000))},000`;
+  const cogPad = String(Math.round(telCog)).padStart(3, '0');
+  const hdgPad = String(Math.round(telHdg)).padStart(3, '0');
+  const scaleLabel = `1:${Math.max(1, Math.round(telScaleK / 1000))},000`;
 
   const latDeg = Math.abs(activeLat).toFixed(4);
   const latHem = activeLat >= 0 ? 'N' : 'S';
   const lonDeg = Math.abs(activeLon).toFixed(4);
   const lonHem = activeLon >= 0 ? 'E' : 'W';
 
-  const effWindKn = safeNum(moData?.windKn ?? telemetry?.windKn, 16.0);
-  const effGustKn = safeNum(moData?.gustKn ?? telemetry?.gustKn, 21.0);
-  const effWindDir = safeNum(moData?.windDirDeg ?? telemetry?.windAngleDeg, 225);
-  const effBaroHpa = safeNum(moData?.pressureHpa ?? telemetry?.baroHpa, 1016);
-  const effBaro3h = moData?.pressureDelta3h ?? telemetry?.baroTrend ?? '0.0';
-  const effPrecip = safeNum(moData?.precipMmHr, 0);
-
-  const cogRad = ((safeNum(telemetry?.cogDeg, 242) - 90) * Math.PI) / 180;
-  const hdgRad = ((safeNum(telemetry?.hdgDeg, 252) - 90) * Math.PI) / 180;
-  const wpRad = ((safeNum(telemetry?.wpBearingDeg, 195) - 90) * Math.PI) / 180;
-  const wpDistNorm = Math.min(1.15, Math.max(0.2, safeNum(telemetry?.wpNm, 3.4) / 8));
+  const cogRad = ((telCog - 90) * Math.PI) / 180;
+  const hdgRad = ((telHdg - 90) * Math.PI) / 180;
+  const wpRad = ((telWpBearing - 90) * Math.PI) / 180;
+  const wpDistNorm = Math.min(1.15, Math.max(0.2, telWpNm / 8));
 
   const cogX = 240 + Math.cos(cogRad) * 92;
   const cogY = 128 + Math.sin(cogRad) * 92;
@@ -495,7 +523,7 @@ export function DemoChartTilesContainer({
   const wpX = 240 + Math.cos(wpRad) * wpDistNorm * 76;
   const wpY = 128 + Math.sin(wpRad) * wpDistNorm * 76;
 
-  const windRad = (((effWindDir ?? 225) + 90) * Math.PI) / 180;
+  const windRad = ((effWindDir + 90) * Math.PI) / 180;
   const windEndX = 398 + Math.cos(windRad) * 26;
   const windEndY = 58 + Math.sin(windRad) * 26;
 
@@ -555,12 +583,10 @@ export function DemoChartTilesContainer({
   };
 
   const handleReset = () => {
+    failedUrlsRef.current.clear();
+    setErrorTick((n) => n + 1);
     setMapOffset({ dLat: 0, dLon: 0, zoomOffset: 0 });
     setUseSolentCorridor(true);
-    setKapErrors({});
-    setSatErrors({});
-    setOsmErrors({});
-    setMoErrors({});
   };
 
   const activeKapCount = kapCandidateTiles.length;
@@ -655,7 +681,7 @@ export function DemoChartTilesContainer({
             COG <b className="text-[#22C55E]">{cogPad}</b>
           </span>
           <span>
-            SOG <b className="text-[#38BDF8]">{safeNum(telemetry?.sogKn, 5.2).toFixed(1)}k</b>
+            SOG <b className="text-[#38BDF8]">{telSog.toFixed(1)}k</b>
           </span>
           <span>
             HDG <b>{hdgPad}</b>
@@ -697,17 +723,16 @@ export function DemoChartTilesContainer({
           !satAllFailed &&
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
-            const failed = Boolean(satErrors[k]);
+            const url = buildTileUrl(SATELLITE_TILE_TEMPLATE, t);
+            const failed = failedUrlsRef.current.has(url);
             return (
               <img
                 key={`sat-${k}`}
-                src={buildTileUrl(SATELLITE_TILE_TEMPLATE, t)}
+                src={url}
                 alt=""
                 draggable={false}
                 decoding="async"
-                onError={() =>
-                  setSatErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))
-                }
+                onError={() => markUrlFailed(url)}
                 style={{
                   position: 'absolute',
                   left: `${t.leftPx}px`,
@@ -723,10 +748,9 @@ export function DemoChartTilesContainer({
           })}
 
         {showKapDemo &&
-          kapGridEntries.map(({ tile: t, exactKey, resolvedKey, src }) => {
+          kapGridEntries.map(({ tile: t, exactKey, src }) => {
             const cellKey = `kap-${t.z}-${t.x}-${t.y}-${exactKey}`;
-            const errKey = resolvedKey || exactKey;
-            const failed = Boolean(errKey && kapErrors[errKey]);
+            const failed = Boolean(src && failedUrlsRef.current.has(src));
             return (
               <div
                 key={cellKey}
@@ -746,12 +770,7 @@ export function DemoChartTilesContainer({
                     alt=""
                     draggable={false}
                     decoding="async"
-                    onError={() => {
-                      if (!errKey) return;
-                      setKapErrors((prev) =>
-                        prev[errKey] ? prev : { ...prev, [errKey]: true }
-                      );
-                    }}
+                    onError={() => markUrlFailed(src)}
                     className="h-full w-full object-cover opacity-90"
                   />
                 )}
@@ -763,17 +782,16 @@ export function DemoChartTilesContainer({
           !osmAllFailed &&
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
-            const failed = Boolean(osmErrors[k]);
+            const url = buildTileUrl(OPENSEAMAP_TILE_TEMPLATE, t);
+            const failed = failedUrlsRef.current.has(url);
             return (
               <img
                 key={`osm-${k}`}
-                src={buildTileUrl(OPENSEAMAP_TILE_TEMPLATE, t)}
+                src={url}
                 alt=""
                 draggable={false}
                 decoding="async"
-                onError={() =>
-                  setOsmErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))
-                }
+                onError={() => markUrlFailed(url)}
                 style={{
                   position: 'absolute',
                   left: `${t.leftPx}px`,
@@ -789,17 +807,12 @@ export function DemoChartTilesContainer({
           })}
 
         {showMetOffice &&
-          moData?.tileUrlTemplate &&
+          moTemplate &&
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
-            const failed = Boolean(moErrors[k]);
-            const url = buildMetOfficeTileUrl(
-              moData.tileUrlTemplate,
-              t,
-              activeLat,
-              activeLon
-            );
+            const url = buildMetOfficeTileUrl(moTemplate, t, activeLat, activeLon);
             if (!url) return null;
+            const failed = failedUrlsRef.current.has(url);
             return (
               <img
                 key={`mo-${k}`}
@@ -807,9 +820,7 @@ export function DemoChartTilesContainer({
                 alt=""
                 draggable={false}
                 decoding="async"
-                onError={() =>
-                  setMoErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))
-                }
+                onError={() => markUrlFailed(url)}
                 style={{
                   position: 'absolute',
                   left: `${t.leftPx}px`,
@@ -995,12 +1006,10 @@ export function DemoChartTilesContainer({
 
         {showMetOffice && (
           <div className="pointer-events-none absolute right-2.5 top-2.5 rounded border border-[#38BDF8]/50 bg-[#090A0D]/90 px-2.5 py-1.5 font-mono text-[9px] text-[#F8FAFC]">
-            <div className="font-bold text-[#38BDF8]">
-              {moData?.sourceLabel || 'MET OFFICE - SOLENT / WIGHT'}
-            </div>
+            <div className="font-bold text-[#38BDF8]">{moSourceLabel}</div>
             <div className="text-[#CBD5E1]">
               WND {Math.round(effWindKn)}G{Math.round(effGustKn)}k - {effBaroHpa.toFixed(1)}hPa (
-              {String(effBaro3h)})
+              {effBaro3h})
               {effPrecip > 0 ? ` - ${effPrecip.toFixed(1)}mm/h` : ''}
             </div>
           </div>
