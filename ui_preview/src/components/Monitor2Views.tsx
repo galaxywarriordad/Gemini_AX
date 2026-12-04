@@ -1,1466 +1,1094 @@
-import { useMemo, useState, type PointerEvent } from 'react';
-import { computeSetDriftLeeway, evaluateShoalCoupling } from '@/components/HelmGauges';
+import { useEffect, useState, type PointerEvent } from 'react';
+import {
+  ApplianceHealthStrip,
+  ExteriorEpaperSection,
+} from '@/components/App_epaper';
+import {
+  AttitudeGnssSummaryCard,
+  computeSetDriftLeeway,
+  DepthGaugeCard,
+  evaluateShoalCoupling,
+  SailSteerRoseCard,
+  SpeedGaugeCard,
+} from '@/components/HelmGauges';
+import { Icon, type IconName } from '@/components/Icons';
+import { Chart } from '@/components/Monitor1Chart';
+import {
+  CpaPlot,
+  FlacNowPlayingPanel,
+  SwipeChartDeck,
+  WatchMainView,
+} from '@/components/Monitor2Views';
+import { OpenCpnProfileView } from '@/components/OpenCpnProfileView';
+import { PumpsAndWaterView } from '@/components/PumpsAndWaterView';
+import { VesselSubsystemsPanel } from '@/components/VesselSubsystemsPanel';
+import { WeatherForecastPanel } from '@/components/WeatherForecastPanel';
 import {
   button,
-  chartDeck,
-  flacTracks,
+  rails,
+  scenarioPresets,
   targets,
-  type MarineStreamHealth,
   type NavProfile,
   type TelemetryState,
 } from '@/types/marineUi';
 
-const DEFAULT_HDG_DEG = 252;
-const DEFAULT_DRAFT_M = 2.0;
-const DEFAULT_BUFFER_M = 0.8;
-const DEFAULT_FOUR_COLOUR_DEPTH = true;
-const DEFAULT_SOUNDINGS_S = true;
+function App() {
+  const [nav, setNav] = useState('Overview');
+  const [secondary, setSecondary] = useState('Watch');
+  const [chartIndex, setChartIndex] = useState(0);
+  const [monitor2DragStartX, setMonitor2DragStartX] = useState<number | null>(null);
+  const [docked, setDocked] = useState(false);
+  const [theme, setTheme] = useState<'Day' | 'Night Dim' | 'Alert Wake'>('Night Dim');
+  const [staleFeed, setStaleFeed] = useState(false);
+  const [liveTick, setLiveTick] = useState(true);
+  const [activeScenario, setActiveScenario] = useState<string>('Normal Passage');
+  const [telemetry, setTelemetry] = useState<TelemetryState>(scenarioPresets['Normal Passage']);
+  const [alert, setAlert] = useState('Normal');
+  const [brightness, setBrightness] = useState(75);
+  const [notice, setNotice] = useState('');
+  const [playing, setPlaying] = useState(true);
+  const [refresh, setRefresh] = useState('14:32:08');
 
-const AIS_STALE_THRESHOLD_MS = 600000;
-const GNSS_MAX_AGE_MS = 5000;
-const NAV_MAX_AGE_MS = 2000;
-const CPA_ALERT_THRESHOLD_NM = 1.0;
-const USABLE_BANK_WH_80_DOD = 2867;
+  const [navProfile, setNavProfile] = useState<NavProfile>({
+    orientation: 'North-Up',
+    draftM: 2.0,
+    bufferM: 0.8,
+    showHeading: true,
+    showCog: true,
+    lookAhead: true,
+    openGl: true,
+    quiltingQ: true,
+    declutteredText: true,
+    fourColourDepth: true,
+    soundingsS: true,
+    textLabelsT: true,
+    anchoringA: true,
+  });
 
-type CpaWatchTone = 'alert' | 'staleAis' | 'delayedNav' | 'nominal';
+  useEffect(() => {
+    if (!liveTick || staleFeed) return;
+    const timer = window.setInterval(() => {
+      setTelemetry((prev) => {
+        const prevNav = prev.nav;
+        const prevHydro = prev.hydroWeather;
+        const nextWindAngle = Math.max(
+          -140,
+          Math.min(140, prev.windAngleDeg + (Math.random() - 0.5) * 6)
+        );
+        const nextWindKn = Math.max(2, +(prev.windKn + (Math.random() - 0.5) * 0.6).toFixed(1));
+        const nextStw = Math.max(0.5, +(prev.stwKn + (Math.random() - 0.5) * 0.25).toFixed(1));
+        const nextSog = Math.max(0.5, +(prev.sogKn + (Math.random() - 0.5) * 0.3).toFixed(1));
+        const nextHdg = (((prev.hdgDeg + (Math.random() - 0.5) * 4) % 360) + 360) % 360;
+        const nextCog = (((prev.cogDeg + (Math.random() - 0.5) * 5) % 360) + 360) % 360;
+        const nextDepth = Math.max(1.2, +(prev.depthM + (Math.random() - 0.5) * 0.2).toFixed(1));
+        return {
+          ...prev,
+          depthM: nextDepth,
+          stwKn: nextStw,
+          sogKn: nextSog,
+          hdgDeg: nextHdg,
+          cogDeg: nextCog,
+          windKn: nextWindKn,
+          windAngleDeg: nextWindAngle,
+          nav: prevNav
+            ? {
+                ...prevNav,
+                depthM: nextDepth,
+                stwKn: nextStw,
+                sogKn: nextSog,
+                hdgDeg: nextHdg,
+                cogDeg: nextCog,
+              }
+            : prevNav,
+          hydroWeather: prevHydro
+            ? {
+                ...prevHydro,
+                windKn: nextWindKn,
+                windAngleDeg: nextWindAngle,
+              }
+            : prevHydro,
+        };
+      });
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [liveTick, staleFeed]);
 
-export interface EvaluatedStreamHealth {
-  ais: {
-    valid: boolean;
-    ageMs: number;
-    thresholdMs: number;
-    staleByAge: boolean;
-    forcedStaleFeed: boolean;
-  };
-  gnss: {
-    valid: boolean;
-    ageMs: number;
-    thresholdMs: number;
-    datumOk: boolean;
-    delayedByAge: boolean;
-  };
-  nav: {
-    valid: boolean;
-    ageMs: number;
-    thresholdMs: number;
-    delayedByAge: boolean;
-  };
-  allFreshAndValid: boolean;
-}
-
-export interface CpaWatchClassification {
-  stateKey:
-    | 'LIVE_CLOSING_ALERT'
-    | 'STALE_AIS_UNVERIFIED_CLOSING'
-    | 'OWN_SHIP_FIX_NAV_DELAYED'
-    | 'NOMINAL_WATCH';
-  badge: string;
-  headline: string;
-  detail: string;
-  tone: CpaWatchTone;
-  listenOnlyNote: string;
-}
-
-function safeNum(val: unknown, fallback: number): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function normalize360(deg: number): number {
-  const res = safeNum(deg, 0) % 360;
-  return res < 0 ? res + 360 : res;
-}
-
-function degToRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-function polarToSvg(cx: number, cy: number, r: number, bearingDeg: number) {
-  const rad = degToRad(normalize360(bearingDeg) - 90);
-  return {
-    x: cx + r * Math.cos(rad),
-    y: cy + r * Math.sin(rad),
-  };
-}
-
-export function evaluateStreamHealth({
-  aisHealth,
-  gnssHealth,
-  navHealth,
-  wgs84DatumOk,
-  staleFeed,
-}: {
-  aisHealth?: Partial<MarineStreamHealth>;
-  gnssHealth?: Partial<MarineStreamHealth>;
-  navHealth?: Partial<MarineStreamHealth>;
-  wgs84DatumOk?: boolean;
-  staleFeed?: boolean;
-}): EvaluatedStreamHealth {
-  const forcedStaleFeed = Boolean(staleFeed);
-
-  const aisAgeMs = Math.max(0, safeNum(aisHealth?.ageMs, 42000));
-  const aisExplicitValid = aisHealth?.valid !== undefined ? Boolean(aisHealth.valid) : true;
-  const aisFreshByAge = aisAgeMs <= AIS_STALE_THRESHOLD_MS;
-  const aisValid = aisExplicitValid && aisFreshByAge && !forcedStaleFeed;
-
-  const gnssAgeMs = Math.max(0, safeNum(gnssHealth?.ageMs, 850));
-  const gnssExplicitValid = gnssHealth?.valid !== undefined ? Boolean(gnssHealth.valid) : true;
-  const datumOk = wgs84DatumOk !== undefined ? Boolean(wgs84DatumOk) : true;
-  const gnssFreshByAge = gnssAgeMs <= GNSS_MAX_AGE_MS;
-  const gnssValid = gnssExplicitValid && gnssFreshByAge && datumOk;
-
-  const navAgeMs = Math.max(0, safeNum(navHealth?.ageMs, 450));
-  const navExplicitValid = navHealth?.valid !== undefined ? Boolean(navHealth.valid) : true;
-  const navFreshByAge = navAgeMs <= NAV_MAX_AGE_MS;
-  const navValid = navExplicitValid && navFreshByAge;
-
-  return {
-    ais: {
-      valid: aisValid,
-      ageMs: aisAgeMs,
-      thresholdMs: AIS_STALE_THRESHOLD_MS,
-      staleByAge: !aisFreshByAge,
-      forcedStaleFeed,
-    },
-    gnss: {
-      valid: gnssValid,
-      ageMs: gnssAgeMs,
-      thresholdMs: GNSS_MAX_AGE_MS,
-      datumOk,
-      delayedByAge: !gnssFreshByAge,
-    },
-    nav: {
-      valid: navValid,
-      ageMs: navAgeMs,
-      thresholdMs: NAV_MAX_AGE_MS,
-      delayedByAge: !navFreshByAge,
-    },
-    allFreshAndValid: aisValid && gnssValid && navValid,
-  };
-}
-
-export function computeTargetCpaGeometry({
-  rangeNm,
-  bearingDeg,
-  targetSpeedKn,
-  targetCourseDeg,
-  ownSogKn,
-  ownCogDeg,
-}: {
-  rangeNm: number;
-  bearingDeg: number;
-  targetSpeedKn: number;
-  targetCourseDeg: number;
-  ownSogKn: number;
-  ownCogDeg: number;
-}) {
-  const rng = Math.max(0.05, safeNum(rangeNm, 1.5));
-  const brgRad = degToRad(normalize360(bearingDeg));
-  const rx0 = rng * Math.sin(brgRad);
-  const ry0 = rng * Math.cos(brgRad);
-
-  const ownCogRad = degToRad(normalize360(ownCogDeg));
-  const vxOwn = Math.max(0, safeNum(ownSogKn, 5.5)) * Math.sin(ownCogRad);
-  const vyOwn = Math.max(0, safeNum(ownSogKn, 5.5)) * Math.cos(ownCogRad);
-
-  const tgtCrsRad = degToRad(normalize360(targetCourseDeg));
-  const vxTgt = Math.max(0, safeNum(targetSpeedKn, 8.0)) * Math.sin(tgtCrsRad);
-  const vyTgt = Math.max(0, safeNum(targetSpeedKn, 8.0)) * Math.cos(tgtCrsRad);
-
-  const rvx = vxTgt - vxOwn;
-  const rvy = vyTgt - vyOwn;
-  const relSpeedSq = rvx * rvx + rvy * rvy;
-
-  let tcpaHours = 0;
-  let isClosing = false;
-
-  if (relSpeedSq > 1e-5) {
-    const dot = rx0 * rvx + ry0 * rvy;
-    if (dot < 0) {
-      isClosing = true;
-      tcpaHours = -dot / relSpeedSq;
+  const applyScenario = (name: string) => {
+    const preset = scenarioPresets[name];
+    if (!preset) return;
+    setActiveScenario(name);
+    setTelemetry(preset);
+    if (name === 'Shock / MOB') {
+      setAlert('High-Urgency');
+      setTheme('Alert Wake');
+      setPlaying(false);
+    } else if (name === 'Shoal Alert') {
+      setAlert('Watch-Zone');
+    } else {
+      setAlert('Normal');
     }
-  }
-
-  const cpaX = rx0 + rvx * tcpaHours;
-  const cpaY = ry0 + rvy * tcpaHours;
-  const cpaNm = isClosing ? Math.hypot(cpaX, cpaY) : rng;
-  const tcpaMin = isClosing ? tcpaHours * 60 : null;
-
-  return {
-    rx0,
-    ry0,
-    cpaX,
-    cpaY,
-    cpaNm,
-    tcpaMin,
-    isClosing,
   };
-}
 
-export function classifyCpaWatchState({
-  nearestCpaNm,
-  isClosing,
-  tcpaMin,
-  streamHealth,
-}: {
-  nearestCpaNm: number;
-  isClosing: boolean;
-  tcpaMin: number | null;
-  streamHealth: EvaluatedStreamHealth;
-}): CpaWatchClassification {
-  const cpaVal = safeNum(nearestCpaNm, 99);
-  const isCpaUnderThreshold = cpaVal < CPA_ALERT_THRESHOLD_NM;
-  const isClosingOrClose = isCpaUnderThreshold || Boolean(isClosing);
-  const ownShipDelayed = !streamHealth.gnss.valid || !streamHealth.nav.valid;
-  const aisDelayedOrStale = !streamHealth.ais.valid;
-
-  if (isCpaUnderThreshold && streamHealth.allFreshAndValid) {
-    return {
-      stateKey: 'LIVE_CLOSING_ALERT',
-      badge: 'LIVE CPA ALERT',
-      headline: `LIVE CLOSING · CPA ${cpaVal.toFixed(1)} nm`,
-      detail:
-        tcpaMin !== null && Number.isFinite(tcpaMin)
-          ? `TCPA ${tcpaMin.toFixed(1)}m · AIS, GNSS (WGS84) & Nav fresh. Keep visual lookout + CPA watch.`
-          : 'CPA < 1.0 nm with fresh streams. Keep visual lookout + AIS/CPA watch.',
-      tone: 'alert',
-      listenOnlyNote: 'Listen-only advisory: verify visually before any course change.',
-    };
-  }
-
-  if (isClosingOrClose && aisDelayedOrStale) {
-    const ageSec = Math.round(streamHealth.ais.ageMs / 1000);
-    return {
-      stateKey: 'STALE_AIS_UNVERIFIED_CLOSING',
-      badge: 'AIS STALE — UNVERIFIED CLOSING',
-      headline: `STALE AIS (${ageSec}s) · UNVERIFIED CPA ${cpaVal.toFixed(1)} nm`,
-      detail: streamHealth.ais.forcedStaleFeed
-        ? 'Stale feed active on AIS stream; target track may lag real-time motion.'
-        : `AIS age ${streamHealth.ais.ageMs.toLocaleString()} ms (> 600,000 ms); do not act on stale AIS alone.`,
-      tone: 'staleAis',
-      listenOnlyNote: 'Listen-only advisory: check visual/radar before altering course.',
-    };
-  }
-
-  if (ownShipDelayed && isClosingOrClose) {
-    const reasons: string[] = [];
-    if (!streamHealth.gnss.valid) {
-      reasons.push(
-        !streamHealth.gnss.datumOk
-          ? 'WGS84 unverified'
-          : `GNSS ${streamHealth.gnss.ageMs}ms (>5000ms)`
-      );
-    }
-    if (!streamHealth.nav.valid) {
-      reasons.push(`Nav ${streamHealth.nav.ageMs}ms (>2000ms)`);
-    }
-    return {
-      stateKey: 'OWN_SHIP_FIX_NAV_DELAYED',
-      badge: 'OWN-SHIP FIX/NAV DELAYED',
-      headline: `OWN-SHIP FIX/NAV DELAYED · CPA ${cpaVal.toFixed(1)} nm UNCERTAIN`,
-      detail: `${reasons.join(' · ')}. Own-ship SOG/COG/HDG may lag; rely on visual, radar & compass.`,
-      tone: 'delayedNav',
-      listenOnlyNote: 'Listen-only advisory: own-ship vector uncertain; check visual/compass.',
-    };
-  }
-
-  if (aisDelayedOrStale || ownShipDelayed) {
-    return {
-      stateKey: aisDelayedOrStale ? 'STALE_AIS_UNVERIFIED_CLOSING' : 'OWN_SHIP_FIX_NAV_DELAYED',
-      badge: aisDelayedOrStale ? 'AIS STALE FEED' : 'OWN-SHIP FIX/NAV DELAYED',
-      headline: aisDelayedOrStale
-        ? `AIS STALE (${Math.round(streamHealth.ais.ageMs / 1000)}s) · CPA ${cpaVal.toFixed(1)} nm`
-        : `OWN-SHIP FIX/NAV DELAYED · CPA ${cpaVal.toFixed(1)} nm`,
-      detail: aisDelayedOrStale
-        ? 'AIS target age exceeds freshness threshold.'
-        : 'Own-ship GNSS/WGS84 or Nav/IMU stream delayed.',
-      tone: aisDelayedOrStale ? 'staleAis' : 'delayedNav',
-      listenOnlyNote: 'Listen-only advisory: monitor stream freshness & keep visual watch.',
-    };
-  }
-
-  return {
-    stateKey: 'NOMINAL_WATCH',
-    badge: 'LIVE CPA · STREAMS FRESH',
-    headline: `CLEAR CPA ${cpaVal.toFixed(1)} nm · STREAMS FRESH`,
-    detail: `AIS (${Math.round(streamHealth.ais.ageMs / 1000)}s), GNSS (${streamHealth.gnss.ageMs}ms, WGS84), and Nav (${streamHealth.nav.ageMs}ms) fresh.`,
-    tone: 'nominal',
-    listenOnlyNote: 'Listen-only advisory: routine watchkeeping.',
+  const handleUpdateBaro = (
+    nextHpa: number,
+    nextHistory3h: number[],
+    nextTrend: TelemetryState['baroTrend']
+  ) => {
+    setTelemetry((prev) => ({
+      ...prev,
+      baroHpa: nextHpa,
+      baroHistory3h: nextHistory3h,
+      baroTrend: nextTrend,
+      hydroWeather: prev.hydroWeather
+        ? {
+            ...prev.hydroWeather,
+            baroHpa: nextHpa,
+            baroHistory3h: nextHistory3h,
+            baroTrend: nextTrend,
+          }
+        : prev.hydroWeather,
+    }));
   };
-}
 
-export function WatchMainView({
-  telemetry,
-  staleFeed,
-  navProfile,
-  onNavigateTab,
-}: {
-  telemetry: TelemetryState;
-  staleFeed: boolean;
-  navProfile: NavProfile;
-  onNavigateTab: (tabLabel: string) => void;
-}) {
-  const maxRangeNm = 10;
-  const maxR = 154;
+  const night = theme === 'Night Dim';
+  const alertWake = theme === 'Alert Wake';
+  const telemetryStatus = staleFeed
+    ? 'STALE WATCHDOG · NO LIVE FEED'
+    : liveTick
+    ? `UDP NMEA · SIM TICK · ${activeScenario.toUpperCase()}`
+    : `UDP NMEA · PAUSED · ${activeScenario.toUpperCase()}`;
 
-  const nearestTarget = targets.reduce(
-    (best, curr) => (curr.cpa < best.cpa ? curr : best),
-    targets[0]
-  );
-  const countUnder1 = targets.filter((t) => t.cpa < CPA_ALERT_THRESHOLD_NM).length;
+  const total = rails.reduce((n, r) => n + r.watts, 0);
+  const nearestCpa = Math.min(...targets.map((t) => t.cpa));
+  const tabs = docked
+    ? ['3A · Games', 'Audio', '3C · Desktop']
+    : [
+        'Watch',
+        'AIS/CPA',
+        'Charts',
+        'Helm',
+        'Weather',
+        'Water/Pumps',
+        'OpenCPN',
+        'Subsystems',
+        'Audio',
+      ];
 
-  const ownSog = safeNum(telemetry?.nav?.sogKn ?? telemetry?.sogKn, 5.5);
-  const ownCog = safeNum(telemetry?.nav?.cogDeg ?? telemetry?.cogDeg, 242);
-  const hdg = safeNum(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg, DEFAULT_HDG_DEG);
-  const stw = safeNum(telemetry?.nav?.stwKn ?? telemetry?.stwKn, 5.4);
-  const depthM = safeNum(telemetry?.nav?.depthM ?? telemetry?.depthM, 12.8);
-  const draftM = safeNum(navProfile?.draftM, DEFAULT_DRAFT_M);
-  const bufferM = safeNum(navProfile?.bufferM, DEFAULT_BUFFER_M);
-  const tideStatus = telemetry?.nav?.tideStatus ?? telemetry?.tideStatus ?? 'UnverifiedMissingData';
+  const cycleSecondaryView = (direction: -1 | 1) => {
+    const currentIdx = Math.max(0, tabs.indexOf(secondary));
+    const nextIdx = (currentIdx + direction + tabs.length) % tabs.length;
+    setSecondary(tabs[nextIdx]);
+  };
 
-  const streamHealth = useMemo(
-    () =>
-      evaluateStreamHealth({
-        aisHealth: telemetry?.trafficPower?.aisHealth,
-        gnssHealth: telemetry?.nav?.gnssHealth,
-        navHealth: telemetry?.nav?.navHealth,
-        wgs84DatumOk: telemetry?.nav?.wgs84DatumOk ?? telemetry?.wgs84DatumOk,
-        staleFeed,
-      }),
-    [telemetry, staleFeed]
-  );
+  const handleMonitor2PointerDown = (e: PointerEvent<HTMLElement>) => {
+    setMonitor2DragStartX(e.clientX);
+  };
 
-  const primaryGeometry = useMemo(
-    () =>
-      computeTargetCpaGeometry({
-        rangeNm: nearestTarget.range,
-        bearingDeg: 268,
-        targetSpeedKn: nearestTarget.speed,
-        targetCourseDeg: 118,
-        ownSogKn: ownSog,
-        ownCogDeg: ownCog,
-      }),
-    [nearestTarget, ownSog, ownCog]
-  );
+  const handleMonitor2PointerUp = (e: PointerEvent<HTMLElement>) => {
+    if (monitor2DragStartX === null) return;
+    const deltaX = e.clientX - monitor2DragStartX;
+    setMonitor2DragStartX(null);
+    if (Math.abs(deltaX) >= 50) {
+      cycleSecondaryView(deltaX < 0 ? 1 : -1);
+    }
+  };
 
-  const cpaWatch = useMemo(
-    () =>
-      classifyCpaWatchState({
-        nearestCpaNm: nearestTarget.cpa,
-        isClosing: primaryGeometry.isClosing || nearestTarget.cpa < CPA_ALERT_THRESHOLD_NM,
-        tcpaMin: primaryGeometry.tcpaMin,
-        streamHealth,
-      }),
-    [nearestTarget.cpa, primaryGeometry.isClosing, primaryGeometry.tcpaMin, streamHealth]
-  );
+  const notify = (message: string) => setNotice(message);
 
-  const setDrift = useMemo(
-    () =>
-      computeSetDriftLeeway({
-        stw,
-        hdg,
-        sog: ownSog,
-        cog: ownCog,
-      }),
-    [stw, hdg, ownSog, ownCog]
-  );
+  const cycleTheme = () => {
+    const next = theme === 'Day' ? 'Night Dim' : theme === 'Night Dim' ? 'Alert Wake' : 'Day';
+    if (next === 'Alert Wake') setPlaying(false);
+    setTheme(next);
+  };
 
-  const shoal = useMemo(
-    () =>
-      evaluateShoalCoupling({
-        depthM,
-        draftM,
-        bufferM,
-        setDeg: setDrift.setDeg,
-        driftKn: setDrift.driftKn,
-        leewayDeg: setDrift.leewayDeg,
-        cog: ownCog,
-        tideStatus,
-      }),
-    [depthM, draftM, bufferM, setDrift, ownCog, tideStatus]
-  );
+  const changeMode = () => {
+    const nextDocked = !docked;
+    setDocked(nextDocked);
+    setSecondary(nextDocked ? '3A · Games' : 'Watch');
+    notify(
+      nextDocked
+        ? 'Docked preview selected. Real hardware requires a clean Piccolo-2go reboot; no boot commands were sent.'
+        : 'Transit preview selected. Games and desktop are locked. No hardware commands were sent.'
+    );
+  };
 
-  const ukcM = depthM - (draftM + bufferM);
+  const focused = nav === 'Displays';
+  const cardSurface = 'border-[#F59E0B]/50 bg-[#090A0D] text-[#F59E0B]';
 
-  const windKn = safeNum(telemetry?.hydroWeather?.windKn ?? telemetry?.windKn, 16.0);
-  const windAngleDeg = safeNum(
-    telemetry?.hydroWeather?.windAngleDeg ?? telemetry?.windAngleDeg,
-    -35
-  );
-  const gustKn = Math.max(windKn, +(windKn * 1.28 + 1.2).toFixed(1));
-  const gustSpreadKn = Math.max(0, +(gustKn - windKn).toFixed(1));
-  const baroHpa = safeNum(telemetry?.hydroWeather?.baroHpa ?? telemetry?.baroHpa, 1016);
-  const hist3h = Array.isArray(telemetry?.hydroWeather?.baroHistory3h)
-    ? telemetry.hydroWeather.baroHistory3h
-    : Array.isArray(telemetry?.baroHistory3h)
-    ? telemetry.baroHistory3h
-    : [baroHpa, baroHpa];
-  const baroDelta3h = +(baroHpa - safeNum(hist3h[0], baroHpa)).toFixed(1);
-  const isSquallFlag = gustSpreadKn >= 12 || gustKn >= 28 || windKn >= 22 || baroDelta3h <= -2.0;
-  const isWatchFlag = !isSquallFlag && (gustSpreadKn >= 8 || baroDelta3h <= -1.5);
+  const monitorPalette = `tabular-nums border-[#F59E0B] bg-[#090A0D] text-[#F59E0B] ${
+    alertWake ? 'ring-4 ring-[#EF4444]' : ''
+  }`;
 
-  const batteryPct = safeNum(
-    telemetry?.trafficPower?.batteryPct ?? telemetry?.batteryPct,
-    84
-  );
-  const solarW = safeNum(telemetry?.trafficPower?.solarW ?? telemetry?.solarW, 165);
-  const freezerTempC = safeNum(
-    telemetry?.trafficPower?.freezerTempC ?? telemetry?.freezerTempC,
-    -18.0
-  );
-  const roPct = safeNum(telemetry?.trafficPower?.roPct ?? telemetry?.roPct, 0);
-  const bilgeDry = Boolean(telemetry?.trafficPower?.bilgeDry ?? telemetry?.bilgeDry ?? true);
-  const remainingWh = Math.round((batteryPct / 100) * USABLE_BANK_WH_80_DOD);
-
-  const estDailySolarWh = Math.round(280 * (2.6 + (Math.min(solarW, 300) / 300) * 0.75));
-  const estDailyLoadWh = Math.round(675 + (roPct > 0 ? 180 : 0));
-  const netDailyWh = estDailySolarWh - estDailyLoadWh;
-  const runwayLabel =
-    netDailyWh >= 0
-      ? `+${netDailyWh} Wh/d SURPLUS`
-      : `${Math.max(0.5, (remainingWh / Math.abs(netDailyWh)) * 24).toFixed(0)}h RUNWAY`;
-
-  const cpaRingR = (1.0 / maxRangeNm) * maxR;
-  const tgtR = Math.min(maxR, (nearestTarget.range / maxRangeNm) * maxR);
-  const tgtPt = polarToSvg(180, 180, tgtR, 268);
-  const cpaR = Math.min(maxR, (nearestTarget.cpa / maxRangeNm) * maxR);
-  const cpaPt = polarToSvg(180, 180, cpaR, 306);
-
-  const hdgPt = polarToSvg(180, 180, 140, hdg);
-  const cogPt = polarToSvg(180, 180, 132, ownCog);
-  const setLen = Math.min(115, Math.max(24, setDrift.driftKn * 26));
-  const setPt = polarToSvg(180, 180, setLen, setDrift.setDeg);
-  const shoalPt = polarToSvg(180, 180, 148, shoal.shoalContourBearingDeg);
-
-  const windBearing = normalize360(hdg + windAngleDeg);
-  const windPt = polarToSvg(130, 130, Math.min(96, 24 + windKn * 2.4), windBearing);
-  const gustPt = polarToSvg(130, 130, Math.min(100, 24 + gustKn * 2.4), windBearing);
-
-  const clampedDrop = Math.max(-4, Math.min(4, baroDelta3h));
-  const baroBarH = Math.max(4, (Math.abs(clampedDrop) / 4) * 52);
-
-  const socCirc = 2 * Math.PI * 96;
-  const socOffset = socCirc * (1 - Math.max(0, Math.min(100, batteryPct)) / 100);
-  const baroNeedlePt = polarToSvg(
-    120,
-    120,
-    62,
-    310 + Math.max(-35, Math.min(35, baroDelta3h * 12))
-  );
-  const windNeedlePt = polarToSvg(120, 120, 62, windBearing);
-
-  const q1ToneClass =
-    cpaWatch.tone === 'alert'
-      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-      : cpaWatch.tone === 'staleAis' || cpaWatch.tone === 'delayedNav'
-      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
-
-  const q2ToneClass =
-    shoal.alertLevel === 'WARNING' || ukcM < 1.0
-      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-      : shoal.alertLevel === 'CAUTION' || ukcM < 2.0
-      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
-
-  const q3ToneClass = isSquallFlag
-    ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-    : isWatchFlag
-    ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-    : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
-
-  const q4ToneClass =
-    batteryPct < 35
-      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-      : netDailyWh < 0 || batteryPct < 60
-      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
+  const safetyDepthNum = navProfile.draftM + navProfile.bufferM;
+  const keelClearanceM = (telemetry.depthM - safetyDepthNum).toFixed(1);
+  const setDriftVector = computeSetDriftLeeway({
+    stw: telemetry.stwKn,
+    hdg: telemetry.hdgDeg,
+    sog: telemetry.sogKn,
+    cog: telemetry.cogDeg,
+  });
+  const shoalCoupling = evaluateShoalCoupling({
+    depthM: telemetry.depthM,
+    draftM: navProfile.draftM,
+    bufferM: navProfile.bufferM,
+    safetyDepthM: safetyDepthNum,
+    setDeg: setDriftVector.setDeg,
+    driftKn: setDriftVector.driftKn,
+    leewayDeg: setDriftVector.leewayDeg,
+    cog: telemetry.cogDeg,
+    tideStatus: telemetry.tideStatus,
+  });
+  const setPad3 = String(Math.round(setDriftVector.setDeg)).padStart(3, '0');
+  const tideVerified = telemetry.tideStatus === 'Verified';
 
   return (
-    <div className="grid h-full min-h-0 w-full grid-cols-1 grid-rows-[60fr_40fr] gap-1.5 overflow-hidden bg-[#090A0D] p-1.5 text-[#F59E0B] tabular-nums sm:grid-cols-2">
-      {/* Q1: Traffic & CPA Guard */}
-      <section
-        aria-label="Traffic and CPA Guard"
-        className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#38BDF8]/35 bg-[#0D0E12] p-1.5"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-1">
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-mono text-[10px] font-bold uppercase text-[#F8FAFC]">
-              1 · CPA GUARD
-            </span>
-            <span className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[8px] font-extrabold ${q1ToneClass}`}>
-              {cpaWatch.badge}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('AIS / CPA')}
-            className="shrink-0 cursor-pointer rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#38BDF8]"
-          >
-            AIS / CPA →
-          </button>
-        </div>
+    <div className="min-h-screen overflow-x-hidden bg-[#090A0D] font-sans text-[#F59E0B] tabular-nums">
+      <svg width="0" height="0" aria-hidden="true" className="absolute">
+        <defs>
+          <filter id="epaper-1bit" colorInterpolationFilters="sRGB">
+            <feColorMatrix
+              type="matrix"
+              values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
+            />
+            <feComponentTransfer>
+              <feFuncR type="discrete" tableValues="0 1" />
+              <feFuncG type="discrete" tableValues="0 1" />
+              <feFuncB type="discrete" tableValues="0 1" />
+            </feComponentTransfer>
+          </filter>
+        </defs>
+      </svg>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[1.55fr_1fr] gap-1.5">
-          <div className="flex min-h-0 flex-col rounded-lg border border-white/10 bg-[#060910] p-1">
-            <div className="flex shrink-0 justify-between font-mono text-[8px] text-[#94A3B8]">
-              <span>10NM · 1NM RING</span>
-              <span className="truncate text-[#38BDF8]">
-                {nearestTarget.name} · {nearestTarget.range}nm
-              </span>
-            </div>
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              <svg viewBox="0 0 360 360" className="aspect-square h-full max-h-full w-auto max-w-full overflow-visible">
-                <circle cx="180" cy="180" r="154" fill="#030914" stroke="#334155" strokeDasharray="2 5" />
-                <circle cx="180" cy="180" r="102" fill="none" stroke="#1e293b" strokeDasharray="2 5" />
-                <circle cx="180" cy="180" r="52" fill="none" stroke="#1e293b" strokeDasharray="2 5" />
-                <circle
-                  cx="180"
-                  cy="180"
-                  r={cpaRingR.toFixed(1)}
-                  fill="none"
-                  stroke={countUnder1 > 0 ? '#EF4444' : '#F59E0B'}
-                  strokeWidth="1.4"
-                  strokeDasharray="3 4"
-                />
-                <text x="180" y={180 - cpaRingR - 5} textAnchor="middle" fill="#FBBF24" fontSize="9.5" fontWeight="700">
-                  1.0 NM CPA
-                </text>
-                <line x1="26" y1="180" x2="334" y2="180" stroke="#1e293b" />
-                <line x1="180" y1="26" x2="180" y2="334" stroke="#1e293b" />
-                <line
-                  x1={tgtPt.x.toFixed(1)}
-                  y1={tgtPt.y.toFixed(1)}
-                  x2={cpaPt.x.toFixed(1)}
-                  y2={cpaPt.y.toFixed(1)}
-                  stroke={cpaWatch.tone === 'alert' ? '#EF4444' : '#38BDF8'}
-                  strokeWidth="2.2"
-                />
-                <circle cx={cpaPt.x.toFixed(1)} cy={cpaPt.y.toFixed(1)} r="4.5" fill="none" stroke="#38BDF8" strokeWidth="1.4" />
-                <circle cx={tgtPt.x.toFixed(1)} cy={tgtPt.y.toFixed(1)} r="5" fill={cpaWatch.tone === 'alert' ? '#EF4444' : '#38BDF8'} />
-                <text x={tgtPt.x.toFixed(1)} y={(tgtPt.y - 9).toFixed(1)} textAnchor="middle" fill="#F8FAFC" fontSize="9.5" fontWeight="700">
-                  {nearestTarget.range}nm
-                </text>
-                <circle cx="180" cy="180" r="5" fill="none" stroke="#22C55E" strokeWidth="1.4" />
-                <text x="180" y="196" textAnchor="middle" fill="#22C55E" fontSize="9.5" fontWeight="700">
-                  OWN {ownSog.toFixed(1)}k·{String(Math.round(ownCog)).padStart(3, '0')}°
-                </text>
-              </svg>
-            </div>
-          </div>
-
-          <div className="grid min-h-0 grid-rows-5 gap-0.5 font-mono text-[9px]">
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">CPA</span>
-              <span className={`font-extrabold ${nearestTarget.cpa < 1.0 ? 'text-[#EF4444]' : 'text-[#F8FAFC]'}`}>
-                {nearestTarget.cpa.toFixed(2)} nm
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">TCPA</span>
-              <span className="font-bold text-[#38BDF8]">
-                {primaryGeometry.tcpaMin !== null ? `${primaryGeometry.tcpaMin.toFixed(1)}m` : 'STEADY'}
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">&lt;1.0NM</span>
-              <span className={`font-extrabold ${countUnder1 > 0 ? 'text-[#EF4444]' : 'text-[#22C55E]'}`}>
-                {countUnder1} / {targets.length}
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5 text-[8px]">
-              <span className={streamHealth.ais.valid ? 'text-[#22C55E]' : 'text-[#F59E0B]'}>
-                AIS {Math.round(streamHealth.ais.ageMs / 1000)}s
-              </span>
-              <span className={streamHealth.gnss.valid && streamHealth.nav.valid ? 'text-[#22C55E]' : 'text-[#F59E0B]'}>
-                {streamHealth.gnss.datumOk ? 'WGS84' : 'CHK'}
-              </span>
-            </div>
-            <div className={`flex min-h-0 items-center justify-between rounded border px-1.5 text-[8px] font-bold ${q1ToneClass}`}>
-              <span>WATCH</span>
-              <span className="truncate">{cpaWatch.stateKey.replace(/_/g, ' ')}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Q2: Course, Set/Drift & Shoal Coupling */}
-      <section
-        aria-label="Course, Set/Drift and Shoal Coupling"
-        className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#38BDF8]/35 bg-[#0D0E12] p-1.5"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-1">
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-mono text-[10px] font-bold uppercase text-[#F8FAFC]">
-              2 · SET/DRIFT &amp; SHOAL
-            </span>
-            <span className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[8px] font-extrabold ${q2ToneClass}`}>
-              {shoal.alertLevel}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('2A · Helm')}
-            className="shrink-0 cursor-pointer rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#38BDF8]"
-          >
-            2A · HELM →
-          </button>
-        </div>
-
-        <div className="grid min-h-0 flex-1 grid-cols-[1.55fr_1fr] gap-1.5">
-          <div className="flex min-h-0 flex-col rounded-lg border border-white/10 bg-[#060910] p-1">
-            <div className="flex shrink-0 justify-between font-mono text-[8px] text-[#94A3B8]">
-              <span>HDG · COG · SET/DRIFT</span>
-              <span className="text-[#F59E0B]">
-                SET {String(Math.round(setDrift.setDeg)).padStart(3, '0')}° · {setDrift.driftKn.toFixed(1)}k
-              </span>
-            </div>
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              <svg viewBox="0 0 360 360" className="aspect-square h-full max-h-full w-auto max-w-full overflow-visible">
-                <circle cx="180" cy="180" r="146" fill="#030914" stroke="#1e293b" strokeWidth="5" />
-                <circle cx="180" cy="180" r="98" fill="none" stroke="#334155" strokeDasharray="2 5" />
-                <line x1="180" y1="180" x2={shoalPt.x.toFixed(1)} y2={shoalPt.y.toFixed(1)} stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="4 3" />
-                <circle cx={shoalPt.x.toFixed(1)} cy={shoalPt.y.toFixed(1)} r="5" fill="#F59E0B" />
-                <line x1="180" y1="180" x2={hdgPt.x.toFixed(1)} y2={hdgPt.y.toFixed(1)} stroke="#38BDF8" strokeWidth="2.4" />
-                <circle cx={hdgPt.x.toFixed(1)} cy={hdgPt.y.toFixed(1)} r="4.5" fill="#38BDF8" />
-                <text x={hdgPt.x.toFixed(1)} y={(hdgPt.y - 8).toFixed(1)} textAnchor="middle" fill="#38BDF8" fontSize="9.5" fontWeight="700">
-                  HDG {String(Math.round(hdg)).padStart(3, '0')}°
-                </text>
-                <line x1="180" y1="180" x2={cogPt.x.toFixed(1)} y2={cogPt.y.toFixed(1)} stroke="#22C55E" strokeWidth="2.2" strokeDasharray="5 3" />
-                <circle cx={cogPt.x.toFixed(1)} cy={cogPt.y.toFixed(1)} r="4.5" fill="#22C55E" />
-                <text x={cogPt.x.toFixed(1)} y={(cogPt.y + 13).toFixed(1)} textAnchor="middle" fill="#22C55E" fontSize="9.5" fontWeight="700">
-                  COG {String(Math.round(ownCog)).padStart(3, '0')}°
-                </text>
-                <line x1="180" y1="180" x2={setPt.x.toFixed(1)} y2={setPt.y.toFixed(1)} stroke="#FACC15" strokeWidth="3" />
-                <circle cx={setPt.x.toFixed(1)} cy={setPt.y.toFixed(1)} r="5" fill="#FACC15" />
-                <circle cx="180" cy="180" r="4" fill="#F8FAFC" />
-              </svg>
-            </div>
-          </div>
-
-          <div className="grid min-h-0 grid-rows-5 gap-0.5 font-mono text-[9px]">
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">HDG/COG</span>
-              <span className="font-bold text-[#F8FAFC]">
-                {String(Math.round(hdg)).padStart(3, '0')}°/{String(Math.round(ownCog)).padStart(3, '0')}°
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">STW/SOG</span>
-              <span className="font-bold text-[#38BDF8]">
-                {stw.toFixed(1)}/{ownSog.toFixed(1)}k
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">SET/DRF</span>
-              <span className="font-bold text-[#F59E0B]">
-                {String(Math.round(setDrift.setDeg)).padStart(3, '0')}°·{setDrift.driftKn.toFixed(1)}k
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5 text-[8px]">
-              <span className="text-[#94A3B8]">UKC</span>
-              <span className={`font-extrabold ${ukcM < 1.5 ? 'text-[#EF4444]' : 'text-[#22C55E]'}`}>
-                {ukcM >= 0 ? `+${ukcM.toFixed(1)}m` : `${ukcM.toFixed(1)}m`}
-              </span>
-            </div>
-            <div className={`flex min-h-0 items-center justify-between rounded border px-1.5 text-[8px] font-bold ${q2ToneClass}`}>
-              <span>SHOAL</span>
-              <span className="truncate">{tideStatus === 'Verified' ? 'TIDE OK' : 'TIDE UNV'}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Q3: Weather, Squall & Model Spread */}
-      <section
-        aria-label="Weather, Squall and Model Spread"
-        className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#F59E0B]/35 bg-[#0D0E12] p-1.5"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-1">
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-mono text-[10px] font-bold uppercase text-[#F8FAFC]">
-              3 · WEATHER &amp; SQUALL
-            </span>
-            <span className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[8px] font-extrabold ${q3ToneClass}`}>
-              {isSquallFlag ? 'SQUALL' : isWatchFlag ? 'WATCH' : 'STEADY'}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('2B · Weather')}
-            className="shrink-0 cursor-pointer rounded border border-[#F59E0B]/50 bg-[#261B0A] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#F59E0B]"
-          >
-            2B · WEATHER →
-          </button>
-        </div>
-
-        <div className="grid min-h-0 flex-1 grid-cols-[1.55fr_1fr] gap-1.5">
-          <div className="flex min-h-0 flex-col rounded-lg border border-white/10 bg-[#060910] p-1">
-            <div className="flex shrink-0 justify-between font-mono text-[8px] text-[#94A3B8]">
-              <span>WND/GST · 3H ΔP</span>
-              <span className="text-[#38BDF8]">
-                {baroHpa.toFixed(0)}hPa · {baroDelta3h >= 0 ? '+' : ''}{baroDelta3h.toFixed(1)}/3h
-              </span>
-            </div>
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              <svg viewBox="0 0 360 260" className="h-full max-h-full w-auto max-w-full overflow-visible">
-                <circle cx="130" cy="130" r="102" fill="#030914" stroke="#1e293b" strokeWidth="5" />
-                <circle cx="130" cy="130" r="66" fill="none" stroke="#334155" strokeDasharray="2 4" />
-                <line x1="130" y1="130" x2={gustPt.x.toFixed(1)} y2={gustPt.y.toFixed(1)} stroke="#F59E0B" strokeWidth="2" strokeDasharray="4 3" />
-                <circle cx={gustPt.x.toFixed(1)} cy={gustPt.y.toFixed(1)} r="4" fill="#F59E0B" />
-                <line x1="130" y1="130" x2={windPt.x.toFixed(1)} y2={windPt.y.toFixed(1)} stroke="#38BDF8" strokeWidth="3" />
-                <circle cx={windPt.x.toFixed(1)} cy={windPt.y.toFixed(1)} r="5" fill="#38BDF8" />
-                <text x="130" y="126" textAnchor="middle" fill="#F8FAFC" fontSize="11" fontWeight="700">
-                  {windKn.toFixed(1)}kt
-                </text>
-                <text x="130" y="140" textAnchor="middle" fill="#FBBF24" fontSize="9.5" fontWeight="700">
-                  +{gustSpreadKn.toFixed(0)}k GST
-                </text>
-                <rect x="266" y="34" width="76" height="192" rx="8" fill="#060f1d" stroke="#1e293b" strokeWidth="1.5" />
-                <text x="304" y="50" textAnchor="middle" fill="#94A3B8" fontSize="9" fontWeight="700">
-                  BARO 3H
-                </text>
-                <line x1="276" y1="130" x2="332" y2="130" stroke="#334155" strokeDasharray="2 2" />
-                <rect
-                  x="292"
-                  y={clampedDrop < 0 ? '130' : (130 - baroBarH).toFixed(1)}
-                  width="24"
-                  height={baroBarH.toFixed(1)}
-                  rx="3"
-                  fill={clampedDrop <= -2.0 ? '#EF4444' : clampedDrop <= -1.0 ? '#F59E0B' : '#22C55E'}
-                />
-                <text x="304" y="180" textAnchor="middle" fill="#F8FAFC" fontSize="9.5" fontWeight="700">
-                  {baroDelta3h >= 0 ? '+' : ''}{baroDelta3h.toFixed(1)}/3h
-                </text>
-              </svg>
-            </div>
-          </div>
-
-          <div className="grid min-h-0 grid-rows-5 gap-0.5 font-mono text-[8.5px]">
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">SPREAD</span>
-              <span className="font-bold text-[#F59E0B]">+{gustSpreadKn.toFixed(0)}k ({windKn.toFixed(0)}/{gustKn.toFixed(0)})</span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">3H ΔP</span>
-              <span className="font-bold text-[#38BDF8]">{baroDelta3h >= 0 ? '+' : ''}{baroDelta3h.toFixed(1)}hPa</span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">MODELS</span>
-              <span className="truncate font-bold text-[#22C55E]">MET·OM·EUM</span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">BARO</span>
-              <span className="font-bold text-[#F8FAFC]">{baroHpa.toFixed(0)} hPa</span>
-            </div>
-            <div className={`flex min-h-0 items-center justify-between rounded border px-1.5 text-[8px] font-bold ${q3ToneClass}`}>
-              <span>CUE</span>
-              <span className="truncate">{isSquallFlag ? 'SQUALL ALERT' : isWatchFlag ? 'GUST/ΔP WATCH' : 'NOMINAL'}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Q4: Autonomy Runway, Cold-Chain & Pumps */}
-      <section
-        aria-label="Autonomy Runway, Cold-Chain and Pumps"
-        className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#22C55E]/35 bg-[#0D0E12] p-1.5"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-1">
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-mono text-[10px] font-bold uppercase text-[#F8FAFC]">
-              4 · RUNWAY &amp; PUMPS
-            </span>
-            <span className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[8px] font-extrabold ${q4ToneClass}`}>
-              {Math.round(batteryPct)}%
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('2C · Water/Pumps')}
-            className="shrink-0 cursor-pointer rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#22C55E]"
-          >
-            2C · WATER/PUMPS →
-          </button>
-        </div>
-
-        <div className="grid min-h-0 flex-1 grid-cols-[1.15fr_1fr] gap-1.5">
-          <div className="flex min-h-0 items-center justify-center rounded-lg border border-white/10 bg-[#060910] p-1">
-            <svg viewBox="0 0 240 240" className="aspect-square h-full max-h-full w-auto max-w-full overflow-visible">
-              <circle cx="120" cy="120" r="96" fill="#030914" stroke="#1e293b" strokeWidth="7" />
-              <circle
-                cx="120"
-                cy="120"
-                r="96"
-                fill="none"
-                stroke={batteryPct < 35 ? '#EF4444' : netDailyWh < 0 ? '#F59E0B' : '#22C55E'}
-                strokeWidth="5"
-                strokeDasharray={socCirc}
-                strokeDashoffset={socOffset.toFixed(1)}
-                strokeLinecap="round"
-                transform="rotate(-90 120 120)"
-              />
-              <circle cx="120" cy="120" r="68" fill="#0a1324" stroke="#334155" strokeDasharray="3 4" />
-              <line x1="120" y1="120" x2={baroNeedlePt.x.toFixed(1)} y2={baroNeedlePt.y.toFixed(1)} stroke="#38BDF8" strokeWidth="2.4" />
-              <line x1="120" y1="120" x2={windNeedlePt.x.toFixed(1)} y2={windNeedlePt.y.toFixed(1)} stroke="#F59E0B" strokeWidth="2" strokeDasharray="4 2" />
-              <text x="120" y="106" textAnchor="middle" fill="#94A3B8" fontSize="8.5" fontWeight="700">
-                2,867Wh @80%
-              </text>
-              <text x="120" y="121" textAnchor="middle" fill="#22C55E" fontSize="10" fontWeight="700">
-                {runwayLabel}
-              </text>
-              <text x="120" y="135" textAnchor="middle" fill="#F8FAFC" fontSize="9.5" fontWeight="700">
-                {Math.round(batteryPct)}% · {remainingWh.toLocaleString()}Wh
-              </text>
-            </svg>
-          </div>
-
-          <div className="grid min-h-0 grid-rows-5 gap-0.5 font-mono text-[8.5px]">
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">RUNWAY</span>
-              <span className="truncate font-bold text-[#22C55E]">{runwayLabel}</span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">SOL/65L</span>
-              <span className="truncate font-bold text-[#38BDF8]">
-                {Math.round(solarW)}W · {freezerTempC.toFixed(1)}°C
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">INHIBIT</span>
-              <span className="truncate font-bold text-[#F59E0B]">
-                {roPct > 0 ? 'RO INHIBIT ON' : 'ARMED STBY'}
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">BILGE/RO</span>
-              <span className="truncate font-bold text-[#F8FAFC]">
-                {bilgeDry ? 'DRY' : 'WET'} · RO {Math.round(roPct)}%
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8px] text-[#94A3B8]">BANK</span>
-              <span className="truncate font-bold text-[#22C55E]">{remainingWh}Wh</span>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-export function CpaPlot({
-  staleFeed,
-  telemetry,
-}: {
-  staleFeed: boolean;
-  telemetry?: TelemetryState;
-}) {
-  const [rangeNm, setRangeNm] = useState<5 | 10 | 15>(5);
-  const [selectedIdx, setSelectedIdx] = useState(0);
-
-  const scale = rangeNm === 5 ? 1 : rangeNm === 10 ? 0.55 : 0.38;
-  const activeTarget = targets[selectedIdx] ?? targets[0];
-  const nearestTarget = targets.reduce(
-    (best, curr) => (curr.cpa < best.cpa ? curr : best),
-    targets[0]
-  );
-  const alerts = targets.filter((t) => t.cpa < CPA_ALERT_THRESHOLD_NM).length;
-
-  const streamHealth = useMemo(
-    () =>
-      evaluateStreamHealth({
-        aisHealth: telemetry?.trafficPower?.aisHealth,
-        gnssHealth: telemetry?.nav?.gnssHealth,
-        navHealth: telemetry?.nav?.navHealth,
-        wgs84DatumOk: telemetry?.nav?.wgs84DatumOk ?? telemetry?.wgs84DatumOk,
-        staleFeed,
-      }),
-    [telemetry, staleFeed]
-  );
-
-  const selectedGeometry = useMemo(
-    () =>
-      computeTargetCpaGeometry({
-        rangeNm: activeTarget.range,
-        bearingDeg: 255 + selectedIdx * 28,
-        targetSpeedKn: activeTarget.speed,
-        targetCourseDeg: 135 + selectedIdx * 18,
-        ownSogKn: safeNum(telemetry?.nav?.sogKn ?? telemetry?.sogKn, 5.5),
-        ownCogDeg: safeNum(telemetry?.nav?.cogDeg ?? telemetry?.cogDeg, 242),
-      }),
-    [activeTarget, selectedIdx, telemetry]
-  );
-
-  const watchState = useMemo(
-    () =>
-      classifyCpaWatchState({
-        nearestCpaNm: nearestTarget.cpa,
-        isClosing: selectedGeometry.isClosing || nearestTarget.cpa < CPA_ALERT_THRESHOLD_NM,
-        tcpaMin: selectedGeometry.tcpaMin,
-        streamHealth,
-      }),
-    [nearestTarget.cpa, selectedGeometry.isClosing, selectedGeometry.tcpaMin, streamHealth]
-  );
-
-  const coords = [
-    { x: 112, y: 78 },
-    { x: 155, y: 112 },
-    { x: 146, y: 148 },
-    { x: 116, y: 174 },
-    { x: 64, y: 138 },
-    { x: 84, y: 66 },
-  ];
-
-  const badgeClass =
-    watchState.tone === 'alert'
-      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-      : watchState.tone === 'staleAis'
-      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-      : watchState.tone === 'delayedNav'
-      ? 'border-[#F97316] bg-[#271307] text-[#FB923C]'
-      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
-
-  const statusTextClass =
-    watchState.tone === 'alert'
-      ? 'text-[#EF4444]'
-      : watchState.tone === 'staleAis' || watchState.tone === 'delayedNav'
-      ? 'text-[#F59E0B]'
-      : 'text-[#38BDF8]';
-
-  return (
-    <div className="flex h-full min-h-0 flex-col justify-between overflow-hidden bg-[#090A0D] p-2 text-[#F59E0B] tabular-nums">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5">
-          {([5, 10, 15] as const).map((nm) => {
-            const active = rangeNm === nm;
-            return (
-              <button
-                key={nm}
-                type="button"
-                className={`h-6 w-14 cursor-pointer rounded-md border text-[10px] font-bold leading-none transition-colors ${
-                  active
-                    ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                    : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
-                }`}
-                onClick={() => setRangeNm(nm)}
-              >
-                {nm}nm
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1 font-mono text-[9px] font-bold">
-          <span className={`rounded border px-1.5 py-0.5 ${badgeClass}`}>
-            {watchState.badge} · {alerts} &lt;1.0NM
-          </span>
-          <span
-            className={`rounded border px-1.5 py-0.5 ${
-              streamHealth.ais.valid
-                ? 'border-[#22C55E]/40 bg-[#09150E] text-[#22C55E]'
-                : 'border-[#F59E0B]/50 bg-[#261B0A] text-[#F59E0B]'
-            }`}
-          >
-            AIS {streamHealth.ais.valid ? 'OK' : 'STALE'} ({Math.round(streamHealth.ais.ageMs / 1000)}s)
-          </span>
-          <span
-            className={`rounded border px-1.5 py-0.5 ${
-              streamHealth.gnss.valid && streamHealth.nav.valid
-                ? 'border-[#22C55E]/40 bg-[#09150E] text-[#22C55E]'
-                : 'border-[#F97316]/50 bg-[#271307] text-[#FB923C]'
-            }`}
-          >
-            FIX/NAV {streamHealth.gnss.valid && streamHealth.nav.valid ? 'OK' : 'DELAYED'}
-          </span>
-        </div>
-      </div>
-
-      <div className="my-0.5 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-        <svg
-          viewBox="0 0 230 190"
-          className="h-full max-h-[290px] w-full max-w-[420px]"
-          role="img"
-          aria-label={`AIS CPA radar plot at ${rangeNm} nautical miles`}
-        >
-          {[32, 58, 84].map((r, idx) => (
-            <g key={r}>
-              <circle
-                cx="115"
-                cy="102"
-                r={r}
-                fill="none"
-                stroke="#38BDF8"
-                strokeOpacity="0.35"
-                strokeDasharray="3 3"
-              />
-              <text
-                x="118"
-                y={102 - r + 9}
-                fontSize="8.5"
-                fontWeight="700"
-                fill="#38BDF8"
-              >
-                {((rangeNm * (idx + 1)) / 3).toFixed(1)}nm
-              </text>
-            </g>
-          ))}
-          <text x="112" y="12" fontSize="9.5" fontWeight="700" fill="#38BDF8">
-            N
-          </text>
-          <polygon points="115,93 121,109 115,105 109,109" fill="#F59E0B" />
-          {targets.map((t, i) => {
-            const base = coords[i] ?? { x: 115, y: 102 };
-            const dx = (base.x - 115) * scale;
-            const dy = (base.y - 102) * scale;
-            const px = +(115 + dx).toFixed(1);
-            const py = +(102 + dy).toFixed(1);
-            const danger = t.cpa < CPA_ALERT_THRESHOLD_NM;
-            const selected = i === selectedIdx;
-            const color = !streamHealth.ais.valid
-              ? '#F59E0B'
-              : danger
-              ? '#EF4444'
-              : '#22C55E';
-            return (
-              <g
-                key={t.name}
-                className="cursor-pointer"
-                onClick={() => setSelectedIdx(i)}
-              >
-                {selected && (
-                  <circle
-                    cx={px}
-                    cy={py}
-                    r="11"
-                    fill="none"
-                    stroke="#38BDF8"
-                    strokeWidth="1.5"
+      <div className="flex min-w-0">
+        {!focused && (
+          <aside className="flex w-52 shrink-0 flex-col justify-between border-r border-[#F59E0B]/40 bg-[#090A0D] p-3">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-[#F59E0B]/30 pb-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#38BDF8] bg-[#0B1926]">
+                  <img
+                    src="./favicon.png"
+                    alt="Piccolo-AX icon"
+                    className="h-5 w-5 object-contain"
                   />
-                )}
-                <polygon
-                  points={`${px},${py - 5.5} ${px + 5},${py + 4} ${px - 5},${py + 4}`}
-                  fill={color}
-                />
-                {danger && (
-                  <line
-                    x1={px}
-                    y1={py}
-                    x2="115"
-                    y2="102"
-                    stroke={color}
-                    strokeWidth="1.4"
-                    strokeDasharray={!streamHealth.ais.valid ? '3 2' : undefined}
-                  />
-                )}
-                <text
-                  x={px + 6}
-                  y={py + 3}
-                  fontSize="8.5"
-                  fontWeight="700"
-                  fill={selected ? '#38BDF8' : color}
-                >
-                  {i + 1}
-                  {danger ? '!' : ''}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-
-      <div className="grid shrink-0 grid-cols-6 gap-1 text-[9px]">
-        {targets.map((t, i) => {
-          const danger = t.cpa < CPA_ALERT_THRESHOLD_NM;
-          const selected = i === selectedIdx;
-          return (
-            <button
-              key={t.name}
-              type="button"
-              onClick={() => setSelectedIdx(i)}
-              className={`min-w-0 cursor-pointer truncate rounded border px-1.5 py-1 text-left ${
-                selected
-                  ? 'border-[#38BDF8] bg-[#0B1926]'
-                  : !streamHealth.ais.valid
-                  ? 'border-[#F59E0B]/50 bg-[#261B0A]/60'
-                  : danger
-                  ? 'border-[#EF4444]/60 bg-[#240B0E]/60'
-                  : 'border-[#22C55E]/40 bg-[#09150E]/60'
-              }`}
-            >
-              <div
-                className={`truncate font-bold ${
-                  !streamHealth.ais.valid
-                    ? 'text-[#F59E0B]'
-                    : danger
-                    ? 'text-[#EF4444]'
-                    : 'text-[#22C55E]'
-                }`}
-              >
-                {i + 1}·{t.name}
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-[#F8FAFC]">piccolo-ax</div>
+                  <div className="text-[10px] font-semibold tracking-widest text-[#38BDF8]">
+                    MARINE-LITE
+                  </div>
+                </div>
               </div>
-              <div className="truncate font-mono text-[8px] text-[#F8FAFC]">
-                R{t.range}·CPA{t.cpa}
+
+              <div className="space-y-1">
+                <div className="px-2 text-[10px] font-bold tracking-wider text-[#38BDF8]">
+                  WORKSPACE
+                </div>
+                {(
+                  [
+                    ['Overview', 'grid'],
+                    ['Displays', 'monitor'],
+                    ['E-paper', 'sun'],
+                    ['Power & system', 'power'],
+                    ['Settings', 'sliders'],
+                  ] as const satisfies ReadonlyArray<readonly [string, IconName]>
+                ).map(([label, ic]) => {
+                  const active = nav === label;
+                  return (
+                    <button
+                      key={label}
+                      className={`${button} flex w-full items-center justify-between px-2.5 text-xs ${
+                        active
+                          ? 'border border-[#22C55E] bg-[#09150E] font-bold text-[#22C55E]'
+                          : 'font-medium text-[#F59E0B] hover:bg-[#0D0E12]'
+                      }`}
+                      onClick={() => setNav(label)}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Icon name={ic} className="h-4 w-4" />
+                        {label}
+                      </span>
+                      {active && (
+                        <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-            </button>
-          );
-        })}
-      </div>
+            </div>
 
-      <div className={`mt-1 shrink-0 truncate border-t border-[#F59E0B]/30 pt-0.5 font-mono text-[10px] font-bold ${statusTextClass}`}>
-        {watchState.headline} · {activeTarget.name} R{activeTarget.range}nm CPA{activeTarget.cpa}nm · {watchState.listenOnlyNote}
-      </div>
-    </div>
-  );
-}
+            <div className="space-y-2 border-t border-[#F59E0B]/30 pt-3">
+              <div className="rounded-xl border border-[#22C55E]/60 bg-[#09150E] p-2.5 text-[11px]">
+                <div className="flex items-center gap-1.5 font-bold text-[#22C55E]">
+                  <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
+                  Watchkeeper independent
+                </div>
+                <p className="mt-1 leading-4 text-[#F59E0B]">
+                  Cubie A5E stays on watch. One-way data. No handshakes.
+                </p>
+              </div>
+              <div className="flex items-center justify-between px-1 text-[10px] font-medium text-[#38BDF8]">
+                <span>PICCOLO-2GO</span>
+                <span>v1.2</span>
+              </div>
+            </div>
+          </aside>
+        )}
 
-export function SwipeChartDeck({
-  chartIndex,
-  onChangeChart,
-  staleFeed,
-  telemetryStatus,
-  navProfile,
-  telemetry,
-}: {
-  chartIndex: number;
-  onChangeChart: (nextIndex: number) => void;
-  staleFeed: boolean;
-  telemetryStatus: string;
-  navProfile: NavProfile;
-  telemetry: TelemetryState;
-}) {
-  const [dragStartX, setDragStartX] = useState<number | null>(null);
-  const [showCpaOverlay, setShowCpaOverlay] = useState(true);
-  const safeIndex =
-    ((Number(chartIndex) % chartDeck.length) + chartDeck.length) % chartDeck.length;
-  const active = chartDeck[safeIndex] ?? chartDeck[0];
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#F59E0B]/40 bg-[#090A0D] px-4">
+            <div className="flex min-w-0 items-center gap-2 text-xs">
+              <span className="font-semibold text-[#38BDF8]">Workspace</span>
+              <span className="text-[#F59E0B]">/</span>
+              <span className="truncate font-bold text-[#F8FAFC]">{nav}</span>
+            </div>
 
-  const draftM = Number(navProfile?.draftM ?? DEFAULT_DRAFT_M);
-  const bufferM = Number(navProfile?.bufferM ?? DEFAULT_BUFFER_M);
-  const safetyDepth = (draftM + bufferM).toFixed(1);
-  const orientation = navProfile?.orientation ?? 'North-Up';
-  const fourColourDepth = navProfile?.fourColourDepth ?? DEFAULT_FOUR_COLOUR_DEPTH;
-  const soundingsS = navProfile?.soundingsS ?? DEFAULT_SOUNDINGS_S;
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="hidden items-center gap-1.5 rounded-full border border-[#F59E0B]/40 bg-[#0D0E12] px-2.5 py-1 text-[10px] font-bold sm:flex">
+                <span className="h-2 w-2 rounded-full bg-[#EF4444]" />
+                <span className="text-[#F8FAFC]">DEMO SYSTEM</span>
+                <span className="text-[#38BDF8]">14:32 UTC</span>
+              </div>
 
-  const rawHdg = Number(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg ?? DEFAULT_HDG_DEG);
-  const hdg3 = String(Math.round(Number.isFinite(rawHdg) ? rawHdg : DEFAULT_HDG_DEG)).padStart(
-    3,
-    '0'
-  );
-
-  const go = (delta: number) => {
-    const next = (safeIndex + delta + chartDeck.length) % chartDeck.length;
-    onChangeChart(next);
-  };
-
-  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    setDragStartX(e.clientX);
-  };
-
-  const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (dragStartX === null) return;
-    const dx = e.clientX - dragStartX;
-    setDragStartX(null);
-    if (Math.abs(dx) >= 45) {
-      go(dx < 0 ? 1 : -1);
-    }
-  };
-
-  return (
-    <div
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      className="flex h-full min-h-0 cursor-grab flex-col justify-between overflow-hidden bg-[#090A0D] p-2.5 text-[#F59E0B] select-none active:cursor-grabbing tabular-nums"
-    >
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 rounded border border-[#38BDF8] bg-[#0B1926] px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]">
-            CHART {safeIndex + 1}/{chartDeck.length}
-          </span>
-          <span className="truncate text-[10px] font-semibold text-[#22C55E]">
-            {active.scale} · {orientation} · Safe {safetyDepth}m
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            className={`${button} min-h-7 cursor-pointer border border-[#F59E0B]/50 bg-[#090A0D] px-2 text-[10px] font-bold text-[#F59E0B]`}
-            onClick={() => go(-1)}
-          >
-            ← Prev
-          </button>
-          <button
-            type="button"
-            className={`${button} min-h-7 cursor-pointer border border-[#38BDF8] bg-[#0B1926] px-2 text-[10px] font-bold text-[#38BDF8]`}
-            onClick={() => go(1)}
-          >
-            Next →
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-1 flex shrink-0 items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate text-xs font-bold text-[#F8FAFC]">{active.title}</div>
-          <div className="truncate text-[10px] text-[#38BDF8]">{active.subtitle}</div>
-        </div>
-        <button
-          type="button"
-          aria-pressed={showCpaOverlay}
-          onClick={() => setShowCpaOverlay(!showCpaOverlay)}
-          className={`shrink-0 cursor-pointer rounded border px-2 py-0.5 font-mono text-[9px] font-bold ${
-            showCpaOverlay
-              ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-              : 'border-white/20 bg-[#0D0E12] text-[#94A3B8]'
-          }`}
-        >
-          CPA {showCpaOverlay ? 'ON' : 'OFF'}
-        </button>
-      </div>
-
-      <div className="my-1.5 min-h-0 flex-1 overflow-hidden rounded-xl border border-[#38BDF8]/40 bg-[#070B10] p-1.5">
-        <svg
-          viewBox="0 0 600 260"
-          className="h-full w-full"
-          role="img"
-          aria-label={`${active.title} chart preview`}
-        >
-          {[50, 100, 150, 200].map((y) => (
-            <line
-              key={y}
-              x1="20"
-              y1={y}
-              x2="580"
-              y2={y}
-              stroke="#38BDF8"
-              strokeOpacity="0.16"
-              strokeDasharray="4 4"
-            />
-          ))}
-          {[120, 240, 360, 480].map((x) => (
-            <line
-              key={x}
-              x1={x}
-              y1="15"
-              x2={x}
-              y2="245"
-              stroke="#38BDF8"
-              strokeOpacity="0.16"
-              strokeDasharray="4 4"
-            />
-          ))}
-          <path d={active.contour} fill="none" stroke="#38BDF8" strokeWidth="2.5" />
-          {fourColourDepth && (
-            <path
-              d={active.shoal}
-              fill="none"
-              stroke="#22C55E"
-              strokeWidth="2"
-              strokeDasharray="6 4"
-            />
-          )}
-          <circle cx="295" cy="148" r="22" fill="none" stroke="#F59E0B" strokeDasharray="3 3" />
-          <line x1="295" y1="148" x2="230" y2="132" stroke="#F59E0B" strokeWidth="2" />
-          <line
-            x1="295"
-            y1="148"
-            x2="220"
-            y2="170"
-            stroke="#22C55E"
-            strokeWidth="2"
-            strokeDasharray="4 3"
-          />
-          <path d="M295 136l6 18-6-4-6 4Z" fill="#F59E0B" />
-          <text x="310" y="152" fontSize="11" fontWeight="700" fill="#F8FAFC">
-            S/Y SOLSTICE · {hdg3}°
-          </text>
-          {soundingsS && (
-            <text x="48" y="196" fontSize="10" fontWeight="700" fill="#38BDF8">
-              SAFE {safetyDepth}m
-            </text>
-          )}
-          {showCpaOverlay && (
-            <>
-              <circle cx="430" cy="112" r="7" fill="none" stroke="#EF4444" strokeWidth="2" />
-              <text x="441" y="115" fontSize="10" fontWeight="700" fill="#EF4444">
-                CPA 0.6 NM FLAG
-              </text>
-            </>
-          )}
-          <rect
-            x="24"
-            y="22"
-            width="172"
-            height="22"
-            rx="4"
-            fill="#090A0D"
-            stroke="#38BDF8"
-            strokeOpacity="0.5"
-          />
-          <text x="32" y="36" fontSize="9.5" fontWeight="700" fill="#38BDF8">
-            {active.stream}
-          </text>
-        </svg>
-      </div>
-
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <span className="truncate text-[10px] text-[#F59E0B]">{active.note}</span>
-        <div className="flex shrink-0 items-center gap-1">
-          {chartDeck.map((item, idx) => {
-            const current = idx === safeIndex;
-            const shortName =
-              item.id === 'coastal' ? 'Coastal' : item.id === 'harbour' ? 'Harbour' : 'Routeing';
-            return (
               <button
-                key={item.id}
-                type="button"
-                aria-label={item.title}
-                aria-pressed={current}
-                onClick={() => onChangeChart(idx)}
-                className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] font-bold transition-colors ${
-                  current
-                    ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                    : 'border-[#38BDF8]/40 bg-[#090A0D] text-[#38BDF8]'
-                }`}
+                className={`${button} flex items-center gap-1.5 border border-[#F59E0B] bg-[#090A0D] px-3 text-xs font-bold text-[#F59E0B]`}
+                onClick={cycleTheme}
               >
-                {shortName}
+                <Icon name="sun" className="h-3.5 w-3.5" />
+                {theme}
               </button>
-            );
-          })}
-        </div>
-      </div>
 
-      <div
-        className={`mt-1 shrink-0 truncate border-t border-[#F59E0B]/30 pt-1 text-[10px] font-semibold ${
-          staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
-        }`}
-      >
-        {staleFeed ? 'STALE WATCHDOG · CHART OVERLAY UNVERIFIED' : `Illustrative preview · ${telemetryStatus}`}
-      </div>
-    </div>
-  );
-}
+              <button
+                aria-label="Alerts"
+                className={`${button} flex w-11 items-center justify-center border border-[#F59E0B]/50 text-[#F59E0B]`}
+                onClick={() => notify(`Alert state: ${alert} (${nearestCpa} nm nearest CPA)`)}
+              >
+                <Icon name="bell" className="h-4 w-4" />
+              </button>
 
-const LEGEND_TRACKS = [
-  { num: '01', title: 'Is This Love', duration: '3:52' },
-  { num: '02', title: 'No Woman, No Cry (Live)', duration: '7:08' },
-  { num: '03', title: 'Could You Be Loved', duration: '3:57' },
-  { num: '04', title: 'Three Little Birds', duration: '3:00' },
-  { num: '05', title: 'Buffalo Soldier', duration: '4:16' },
-  { num: '06', title: 'Get Up, Stand Up', duration: '3:17' },
-  { num: '07', title: 'Stir It Up', duration: '5:33' },
-  { num: '08', title: 'Easy Skanking', duration: '2:57' },
-  { num: '09', title: 'One Love / People Get Ready', duration: '2:52' },
-  { num: '10', title: 'I Shot the Sheriff', duration: '4:41' },
-  { num: '11', title: 'Waiting in Vain', duration: '4:16' },
-  { num: '12', title: 'Redemption Song', duration: '3:47' },
-  { num: '13', title: 'Satisfy My Soul', duration: '4:31' },
-  { num: '14', title: 'Exodus', duration: '4:30' },
-];
-
-export function FlacNowPlayingPanel({
-  alertWake,
-  playing,
-  onTogglePlay,
-}: {
-  alertWake: boolean;
-  playing: boolean;
-  onTogglePlay: () => void;
-}) {
-  const [trackIdx, setTrackIdx] = useState(0);
-  const track = flacTracks[trackIdx % flacTracks.length];
-  const activeQueueIdx = trackIdx % LEGEND_TRACKS.length;
-  const visibleStart = Math.max(0, Math.min(activeQueueIdx - 1, LEGEND_TRACKS.length - 4));
-  const visibleTracks = LEGEND_TRACKS.slice(visibleStart, visibleStart + 4);
-
-  return (
-    <div className="flex h-full min-h-0 flex-col justify-between overflow-hidden bg-[#090A0D] p-3 text-[#F59E0B] tabular-nums">
-      <div className="flex shrink-0 items-center justify-between border-b border-[#38BDF8]/40 pb-2">
-        <div className="min-w-0">
-          <div className="truncate text-xs font-bold text-[#F8FAFC]">FLAC_AX · EXCLUSIVE DAC</div>
-          <div className="truncate text-[10px] font-semibold text-[#38BDF8]">
-            {track.spec} · Legend (54:18)
-          </div>
-        </div>
-        <span className="shrink-0 rounded border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
-          {alertWake ? 'MUTED · ALERT' : playing ? 'PLAYING' : 'PAUSED'}
-        </span>
-      </div>
-
-      <div className="my-1.5 min-h-0 flex-1 space-y-1.5 overflow-hidden">
-        <div>
-          <div className="truncate text-base font-bold text-[#F8FAFC]">{track.title}</div>
-          <div className="truncate text-xs font-semibold text-[#38BDF8]">
-            Bob Marley &amp; The Wailers · {track.album}
-          </div>
-        </div>
-
-        <div className="space-y-1 rounded-lg border border-[#38BDF8]/25 bg-[#0D0E12] p-1.5">
-          {visibleTracks.map((item) => {
-            const idx = LEGEND_TRACKS.findIndex((t) => t.num === item.num);
-            const isCurrent = idx === activeQueueIdx;
-            return (
-              <div key={item.num} className="space-y-1">
+              {focused && (
                 <button
+                  className={`${button} border border-[#38BDF8] bg-[#0B1926] px-3 text-xs font-bold text-[#38BDF8]`}
+                  onClick={() => setNav('Overview')}
+                >
+                  Overview
+                </button>
+              )}
+
+              <button
+                aria-label="Toggle focus"
+                className={`${button} flex w-11 items-center justify-center border border-[#38BDF8]/50 text-[#38BDF8]`}
+                onClick={() => setNav(focused ? 'Overview' : 'Displays')}
+              >
+                <Icon name="focus" className="h-4 w-4" />
+              </button>
+            </div>
+          </header>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F59E0B]/30 bg-[#0D0E12] px-4 py-1.5 text-[10px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-bold text-[#38BDF8]">SCENARIO:</span>
+              {Object.keys(scenarioPresets).map((sc) => (
+                <button
+                  key={sc}
                   type="button"
-                  onClick={() => setTrackIdx(idx % flacTracks.length)}
-                  className={`flex w-full cursor-pointer items-center justify-between rounded px-2 py-1 text-left font-mono text-[10px] ${
-                    isCurrent
-                      ? 'border border-[#38BDF8]/60 bg-[#0B1926] font-bold text-[#F8FAFC]'
-                      : 'text-[#94A3B8] hover:bg-white/5'
+                  aria-pressed={activeScenario === sc}
+                  onClick={() => applyScenario(sc)}
+                  className={`cursor-pointer rounded border px-2 py-0.5 font-bold ${
+                    activeScenario === sc
+                      ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                      : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
                   }`}
                 >
-                  <span className="truncate">
-                    <span className="mr-1.5 text-[#38BDF8]">{item.num}</span>
-                    {item.title}
-                  </span>
-                  <span className="ml-2 shrink-0 text-[#F59E0B]">{item.duration}</span>
+                  {sc}
                 </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={liveTick}
+                onClick={() => setLiveTick(!liveTick)}
+                className={`cursor-pointer rounded border px-2 py-0.5 font-bold ${
+                  liveTick
+                    ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+                }`}
+              >
+                Tick: {liveTick ? 'ON' : 'OFF'}
+              </button>
+            </div>
 
-                {isCurrent && (
-                  <div className="px-2 pb-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#070B10]">
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[9px] font-bold">
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  telemetry.nav.gnssHealth.valid
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                }`}
+              >
+                GNSS {telemetry.nav.gnssHealth.valid ? 'OK' : 'STALE'} ({telemetry.nav.gnssHealth.ageMs}ms/&lt;=5s)
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  telemetry.nav.navHealth.valid
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                }`}
+              >
+                NAV/WND {telemetry.nav.navHealth.valid ? 'OK' : 'STALE'} ({telemetry.nav.navHealth.ageMs}ms/&lt;=2s)
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  telemetry.trafficPower.aisHealth.valid
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#F59E0B]/50 bg-[#261B0A] text-[#F59E0B]'
+                }`}
+              >
+                AIS {telemetry.trafficPower.aisHealth.valid ? 'OK' : 'STALE'} (&lt;=600s)
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  telemetry.hydroWeather.msiHealth.valid
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#F59E0B]/50 bg-[#261B0A] text-[#F59E0B]'
+                }`}
+              >
+                MSI {telemetry.hydroWeather.msiHealth.valid ? 'OK' : 'STALE'} (&lt;=4h)
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  telemetry.wgs84DatumOk
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                }`}
+              >
+                WGS84 {telemetry.wgs84DatumOk ? 'OK' : 'FAIL'}
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 ${
+                  telemetry.tideStatus === 'Verified'
+                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                    : 'border-[#F59E0B]/60 bg-[#261B0A] text-[#F59E0B]'
+                }`}
+              >
+                TIDE: {telemetry.tideStatus}
+              </span>
+            </div>
+          </div>
+
+          <main className="mx-auto w-full max-w-[1400px] flex-1 space-y-5 p-4 sm:p-6">
+            {notice && (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#38BDF8] bg-[#0B1926] px-4 py-2.5 text-xs font-semibold text-[#F8FAFC]"
+              >
+                <span>{notice}</span>
+                <button
+                  className="min-h-8 cursor-pointer rounded-lg border border-[#38BDF8]/50 px-2.5 text-[11px] font-bold text-[#38BDF8]"
+                  onClick={() => setNotice('')}
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {!focused && (
+              <section className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 text-[11px] font-bold tracking-wider text-[#22C55E]">
+                    <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
+                    YOUR ONBOARD WORKSPACE · DARK NAV BASELINE
+                  </div>
+                  <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#F8FAFC] sm:text-3xl">
+                    A clear view. A quieter passage.
+                  </h1>
+                  <p className="mt-1 text-xs font-medium text-[#38BDF8] sm:text-sm">
+                    Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    aria-pressed={!docked}
+                    className={`${button} flex items-center gap-1.5 border px-4 text-xs font-bold ${
+                      !docked
+                        ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
+                        : 'border-[#F59E0B]/50 bg-[#090A0D] text-[#F59E0B]'
+                    }`}
+                    onClick={() => docked && changeMode()}
+                  >
+                    <Icon name="compass" className="h-3.5 w-3.5" />
+                    Transit
+                  </button>
+                  <button
+                    aria-pressed={docked}
+                    className={`${button} flex items-center gap-1.5 border px-4 text-xs font-bold ${
+                      docked
+                        ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                        : 'border-[#38BDF8]/50 bg-[#090A0D] text-[#38BDF8]'
+                    }`}
+                    onClick={() => !docked && changeMode()}
+                  >
+                    <Icon name="anchor" className="h-3.5 w-3.5" />
+                    Docked · Mode 3
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {!focused && nav === 'Overview' && (
+              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
+                  <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-[#38BDF8]">
+                    <span>DISPLAY NETWORK</span>
+                    <Icon name="monitor" className="h-4 w-4" />
+                  </div>
+                  <div className="mt-2 text-2xl font-bold text-[#F8FAFC]">3 devices</div>
+                  <div className="mt-1 text-xs font-medium text-[#F59E0B]">
+                    2 × 15:10 cabin · 1 × 1-bit exterior
+                  </div>
+                </div>
+
+                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
+                  <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-[#38BDF8]">
+                    <span>OPERATING MODE</span>
+                    <Icon name="anchor" className="h-4 w-4" />
+                  </div>
+                  <div className="mt-2 text-2xl font-bold text-[#F8FAFC]">
+                    {docked ? 'Docked · Mode 3' : 'Transit'}
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-[#F59E0B]">
+                    {docked ? 'Calm cabin · games & desktop ready' : 'Navigation-first workspace'}
+                  </div>
+                </div>
+
+                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
+                  <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-[#38BDF8]">
+                    <span>STACK POWER</span>
+                    <Icon name="power" className="h-4 w-4" />
+                  </div>
+                  <div className="mt-2 text-2xl font-bold text-[#F8FAFC]">
+                    {total.toFixed(1)} W
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-[#22C55E]">
+                    3 isolated buck rails · nominal
+                  </div>
+                </div>
+
+                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
+                  <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-[#38BDF8]">
+                    <span>WATCHKEEPER</span>
+                    <Icon name="waves" className="h-4 w-4" />
+                  </div>
+                  <div className="mt-2 flex items-center gap-2 text-2xl font-bold text-[#22C55E]">
+                    <span>On watch</span>
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-[#F59E0B]">
+                    Cubie A5E · independent
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {(focused || nav === 'Overview' || nav === 'Displays') && (
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-[#F8FAFC]">Cabin displays</h2>
+                    <span className="rounded-full border border-[#38BDF8]/50 bg-[#0B1926] px-2.5 py-0.5 text-[11px] font-semibold text-[#38BDF8]">
+                      2 × 1920×1280 (15:10)
+                    </span>
+                  </div>
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-[#38BDF8]">
+                    <Icon name="monitor" className="h-3.5 w-3.5" />
+                    1920 × 1280 · 15:10 · Dry cabin only
+                  </span>
+                </div>
+
+                <ApplianceHealthStrip telemetry={telemetry} docked={docked} compact />
+
+                <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+                  {(
+                    [
+                      [false, 'Primary · Chartplotter (15:10)'],
+                      [true, 'Secondary · Single-focus switcher (15:10)'],
+                    ] as const
+                  ).map(([second, label]) => (
+                    <section
+                      key={label}
+                      aria-label={label}
+                      onPointerDown={second ? handleMonitor2PointerDown : undefined}
+                      onPointerUp={second ? handleMonitor2PointerUp : undefined}
+                      className={`flex h-full flex-col justify-between overflow-hidden rounded-2xl border ${monitorPalette}`}
+                    >
+                      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[#F59E0B]/40 bg-[#0D0E12] px-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#38BDF8]/50 bg-[#0B1926]">
+                            <img
+                              src="./favicon.png"
+                              alt={second ? 'Monitor 02 icon' : 'Monitor 01 icon'}
+                              className="h-3.5 w-3.5 object-contain"
+                            />
+                          </span>
+                          <div className="truncate text-xs font-bold text-[#F8FAFC]">
+                            Monitor {second ? '02' : '01'}
+                            <span className="ml-1.5 text-[10px] font-medium text-[#38BDF8]">
+                              {second
+                                ? 'Secondary · Single-focus switcher (15:10)'
+                                : 'Primary · Chartplotter (15:10)'}
+                            </span>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
+                          ● Online
+                        </span>
+                      </div>
+
+                      {second && (
+                        <div className="flex h-8 shrink-0 items-center gap-2 overflow-hidden border-b border-[#F59E0B]/30 bg-[#090A0D] px-3">
+                          <div
+                            role="tablist"
+                            aria-label="Secondary display view"
+                            className="flex h-7 items-center gap-2 overflow-x-auto"
+                          >
+                            {tabs.map((t) => (
+                              <button
+                                role="tab"
+                                aria-selected={secondary === t}
+                                className={`h-7 shrink-0 cursor-pointer whitespace-nowrap rounded-none border-b-2 px-1 text-[10.5px] leading-7 transition-colors ${
+                                  secondary === t
+                                    ? 'border-[#38BDF8] font-bold text-[#38BDF8]'
+                                    : 'border-transparent font-medium text-[#F59E0B]'
+                                }`}
+                                key={t}
+                                onClick={() => setSecondary(t)}
+                              >
+                                {t}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       <div
-                        className="h-full bg-[#22C55E]"
-                        style={{ width: `${track.pct}%` }}
-                      />
+                        className={`w-full flex-1 overflow-hidden ${
+                          second ? 'h-[418px] sm:h-[458px]' : 'h-[450px] sm:h-[490px]'
+                        }`}
+                      >
+                        {second && secondary === 'Watch' && !docked ? (
+                          <WatchMainView
+                            telemetry={telemetry}
+                            staleFeed={staleFeed}
+                            navProfile={navProfile}
+                            onNavigateTab={setSecondary}
+                          />
+                        ) : second && secondary === 'AIS/CPA' ? (
+                          <CpaPlot staleFeed={staleFeed} telemetry={telemetry} />
+                        ) : second && secondary === 'Charts' && !docked ? (
+                          <SwipeChartDeck
+                            chartIndex={chartIndex}
+                            onChangeChart={setChartIndex}
+                            staleFeed={staleFeed}
+                            telemetryStatus={telemetryStatus}
+                            navProfile={navProfile}
+                            telemetry={telemetry}
+                          />
+                        ) : second && secondary === 'Water/Pumps' && !docked ? (
+                          <PumpsAndWaterView
+                            telemetry={telemetry}
+                            staleFeed={staleFeed}
+                            telemetryStatus={telemetryStatus}
+                            onNotify={notify}
+                          />
+                        ) : second && secondary === 'OpenCPN' && !docked ? (
+                          <OpenCpnProfileView
+                            navProfile={navProfile}
+                            setNavProfile={setNavProfile}
+                            safetyDepthNum={safetyDepthNum}
+                          />
+                        ) : second && secondary === 'Subsystems' && !docked ? (
+                          <VesselSubsystemsPanel
+                            telemetry={telemetry}
+                            staleFeed={staleFeed}
+                            wgs84DatumOk={telemetry.wgs84DatumOk}
+                            docked={docked}
+                            onNotify={notify}
+                          />
+                        ) : !second && !docked ? (
+                          <Chart
+                            night={night}
+                            telemetryStatus={telemetryStatus}
+                            staleFeed={staleFeed}
+                            navProfile={navProfile}
+                            telemetry={telemetry}
+                          />
+                        ) : (
+                          <div className="flex h-full flex-col justify-between overflow-auto bg-[#090A0D] p-2 text-[#F59E0B]">
+                            {!second ? (
+                              <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center">
+                                <h3 className="text-xl font-bold text-[#F8FAFC]">
+                                  Navigation safely set aside
+                                </h3>
+                                <p className="max-w-xs text-sm font-medium text-[#F59E0B]">
+                                  Clean Docked Mode 3 preview. The independent watchkeeper remains on
+                                  duty.
+                                </p>
+                              </div>
+                            ) : secondary === 'Helm' ? (
+                              <>
+                                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1">
+                                  <span className="text-[11px] font-bold text-[#F8FAFC]">
+                                    HELM · SAILSTEER &amp; PASSAGE GAUGES
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] font-bold tabular-nums">
+                                    <span
+                                      className={`rounded border px-1.5 py-0.5 ${
+                                        shoalCoupling.alertLevel === 'WARNING' || +keelClearanceM < 1.5
+                                          ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                                          : shoalCoupling.alertLevel === 'CAUTION'
+                                          ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
+                                          : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
+                                      }`}
+                                    >
+                                      KEEL CLR {keelClearanceM} m
+                                    </span>
+                                    <span className="rounded border border-[#F59E0B]/50 bg-[#261B0A] px-1.5 py-0.5 text-[#F59E0B]">
+                                      SET {setPad3}° · DRIFT {setDriftVector.driftKn.toFixed(1)}k
+                                    </span>
+                                    <span
+                                      className={`rounded border px-1.5 py-0.5 ${
+                                        tideVerified
+                                          ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                                          : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                                      }`}
+                                    >
+                                      {tideVerified ? 'TIDE VERIFIED' : `TIDE WARN: ${telemetry.tideStatus}`}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="my-1 grid min-h-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-[1.35fr_1fr]">
+                                  <SailSteerRoseCard
+                                    telemetry={telemetry}
+                                    lightCanvas={theme === 'Day'}
+                                    shoalCoupling={shoalCoupling}
+                                  />
+                                  <div className="flex flex-col gap-1.5">
+                                    <DepthGaugeCard
+                                      depthM={telemetry.depthM}
+                                      safetyDepthM={safetyDepthNum}
+                                    />
+                                    <SpeedGaugeCard
+                                      stwKn={telemetry.stwKn}
+                                      sogKn={telemetry.sogKn}
+                                    />
+                                    <AttitudeGnssSummaryCard
+                                      telemetry={telemetry}
+                                      shoalCoupling={shoalCoupling}
+                                    />
+                                  </div>
+                                </div>
+
+                                <div
+                                  className={`truncate border-t border-[#F59E0B]/30 pt-0.5 text-center font-mono text-[10px] font-bold tabular-nums ${
+                                    staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
+                                  }`}
+                                >
+                                  {telemetryStatus}
+                                </div>
+                              </>
+                            ) : secondary === 'Weather' ? (
+                              <WeatherForecastPanel
+                                telemetry={telemetry}
+                                onUpdateBaro={handleUpdateBaro}
+                                alert={alert}
+                                staleFeed={staleFeed}
+                                telemetryStatus={telemetryStatus}
+                                onNotify={notify}
+                              />
+                            ) : secondary === 'Audio' ? (
+                              <FlacNowPlayingPanel
+                                alertWake={alertWake}
+                                playing={playing}
+                                onTogglePlay={() => {
+                                  if (alertWake) {
+                                    notify('Alert wake active · Audio playback is suspended.');
+                                    return;
+                                  }
+                                  setPlaying((p) => !p);
+                                }}
+                              />
+                            ) : (
+                              <div className="flex h-full flex-col justify-between p-3">
+                                <div className="flex items-center justify-between border-b border-[#F59E0B]/30 pb-2">
+                                  <span className="text-xs font-bold text-[#F8FAFC]">
+                                    {secondary}
+                                  </span>
+                                  <span className="rounded-full border border-[#38BDF8]/50 bg-[#0B1926] px-2.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">
+                                    {docked ? 'Docked · Mode 3' : 'Transit'}
+                                  </span>
+                                </div>
+                                <div className="my-auto py-4">
+                                  <div className="text-lg font-bold text-[#F8FAFC]">
+                                    {secondary}
+                                  </div>
+                                  <p className="mt-1 text-xs font-medium text-[#38BDF8]">
+                                    {docked
+                                      ? 'Docked · Mode 3 preview ready. Navigation remains safely set aside.'
+                                      : 'Transit preview · Games and desktop are locked.'}
+                                  </p>
+                                </div>
+                                <div className="truncate border-t border-[#F59E0B]/30 pt-2 text-[10px] font-semibold text-[#F59E0B]">
+                                  {telemetryStatus}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {!second && (
+                        <div className="flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/40 bg-[#0D0E12] px-2.5 font-mono text-[9px] text-[#38BDF8] tabular-nums">
+                          <span className="truncate">
+                            SOG {telemetry.sogKn.toFixed(1)} kn · COG{' '}
+                            {String(Math.round(telemetry.cogDeg)).padStart(3, '0')}° · WP{' '}
+                            {telemetry.wpLabel} ({telemetry.wpNm.toFixed(1)}nm · {telemetry.ttwMin}m ·
+                            ETA {telemetry.etaUtc}) · 1:{Math.round(telemetry.chartScaleK / 1000)},000
+                            · Tide {telemetry.tideStatus} · Backup Aid · Listen-Only
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/40 bg-[#0D0E12] px-3 py-1.5 text-[11px]">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2 font-medium text-[#F59E0B]">
+                          <span>
+                            TARGETS <strong className="text-[#F8FAFC]">6</strong> tracked
+                          </span>
+                          <span>·</span>
+                          <span>
+                            NEAREST CPA{' '}
+                            <strong className="text-[#F8FAFC]">{nearestCpa.toFixed(1)}</strong> nm
+                            &lt;1.0 alert
+                          </span>
+                          <span>·</span>
+                          <span>
+                            FEED STATE <strong className="text-[#38BDF8]">UDP</strong> simulated
+                          </span>
+                        </div>
+                        <button
+                          aria-label={`Expand ${label}`}
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#F59E0B]/40 text-[#F59E0B] hover:bg-[#090A0D]"
+                          onClick={() => notify(`${label} · ${telemetryStatus}`)}
+                        >
+                          <Icon name="expand" className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex h-5 shrink-0 items-center gap-1.5 border-t border-[#F59E0B]/30 bg-[#090A0D] px-3 text-[9.5px] font-semibold text-[#22C55E]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+                        <span className="truncate">
+                          {telemetryStatus} · Backup Aid · Listen-Only · Games/desktop locked
+                        </span>
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {!focused && (nav === 'Overview' || nav === 'E-paper') && (
+              <ExteriorEpaperSection
+                cardSurface={cardSurface}
+                buttonClass={button}
+                refresh={refresh}
+                telemetry={telemetry}
+                docked={docked}
+                onRefresh={() => {
+                  const now = new Date().toTimeString().slice(0, 8);
+                  setRefresh(now);
+                  notify(`Exterior e-paper refreshed at ${now} (simulated preview).`);
+                }}
+                onNotify={notify}
+              />
+            )}
+
+            {!focused && (nav === 'Overview' || nav === 'Power & system') && (
+              <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#F8FAFC]">Power rails</h2>
+                      <p className="text-xs font-medium text-[#38BDF8]">
+                        Three isolated buck rails · no shared ground loops
+                      </p>
                     </div>
-                    <div className="mt-1 flex justify-between font-mono text-[10px] font-semibold text-[#F59E0B]">
-                      <span>{track.elapsed}</span>
-                      <span>{track.duration}</span>
+                    <span className="rounded-full border border-[#22C55E] bg-[#09150E] px-2.5 py-0.5 text-xs font-bold text-[#22C55E]">
+                      {total.toFixed(1)} W total
+                    </span>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {rails.map((r) => (
+                      <div
+                        key={r.name}
+                        className="flex items-center justify-between rounded-xl border border-[#F59E0B]/30 bg-[#0D0E12] px-3 py-2.5"
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-[#F8FAFC]">{r.name}</div>
+                          <div className="text-[11px] font-medium text-[#38BDF8]">{r.node}</div>
+                        </div>
+                        <div className="text-sm font-bold text-[#22C55E]">
+                          {r.watts.toFixed(1)} W
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={`flex flex-col justify-between rounded-2xl border p-4 ${cardSurface}`}>
+                  <div>
+                    <h2 className="text-sm font-bold text-[#F8FAFC]">Built for the passage</h2>
+                    <p className="text-xs font-medium text-[#38BDF8]">
+                      Small footprint. Clear boundaries. No subscriptions.
+                    </p>
+                    <ul className="mt-4 space-y-3 text-xs">
+                      <li className="flex items-start gap-2.5">
+                        <span className="mt-0.5 font-bold text-[#22C55E]">✓</span>
+                        <div>
+                          <div className="font-bold text-[#F8FAFC]">One-way, by design</div>
+                          <div className="font-medium text-[#F59E0B]">
+                            Cubie → Zero · Atomic UDP · No return handshake
+                          </div>
+                        </div>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <span className="mt-0.5 font-bold text-[#22C55E]">✓</span>
+                        <div>
+                          <div className="font-bold text-[#F8FAFC]">Independent power rails</div>
+                          <div className="font-medium text-[#F59E0B]">
+                            Watchkeeper, host and displays stay isolated
+                          </div>
+                        </div>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <span className="mt-0.5 font-bold text-[#22C55E]">✓</span>
+                        <div>
+                          <div className="font-bold text-[#F8FAFC]">Charts that stay yours</div>
+                          <div className="font-medium text-[#F59E0B]">
+                            Mandatory oeSENC · £20–£35 / region · Never expire
+                          </div>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 pt-3 text-[11px]">
+                    <span className="font-medium text-[#38BDF8]">
+                      Preview only · No live hardware control
+                    </span>
+                    <button
+                      className="min-h-8 cursor-pointer font-bold text-[#F59E0B] underline"
+                      onClick={() => setNav('Settings')}
+                    >
+                      Open settings →
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {!focused && nav === 'Settings' && (
+              <section className={`space-y-4 rounded-2xl border p-4 ${cardSurface}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F59E0B]/30 pb-3">
+                  <div>
+                    <h2 className="text-base font-bold text-[#F8FAFC]">Settings</h2>
+                    <p className="text-xs font-medium text-[#38BDF8]">
+                      Preview controls for display brightness, watch state and feed simulation
+                    </p>
+                  </div>
+                  <button
+                    className={`${button} border border-[#38BDF8] bg-[#0B1926] px-3 text-xs font-bold text-[#38BDF8]`}
+                    onClick={() => {
+                      setTheme('Night Dim');
+                      setBrightness(75);
+                      setStaleFeed(false);
+                      setAlert('Normal');
+                      setDocked(false);
+                      setSecondary('Watch');
+                      setNavProfile({
+                        orientation: 'North-Up',
+                        draftM: 2.0,
+                        bufferM: 0.8,
+                        showHeading: true,
+                        showCog: true,
+                        lookAhead: true,
+                        openGl: true,
+                        quiltingQ: true,
+                        declutteredText: true,
+                        fourColourDepth: true,
+                        soundingsS: true,
+                        textLabelsT: true,
+                        anchoringA: true,
+                      });
+                      applyScenario('Normal Passage');
+                      notify('Preview settings reset to defaults.');
+                    }}
+                  >
+                    Reset defaults
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-2 rounded-xl border border-[#F59E0B]/30 bg-[#0D0E12] p-3">
+                    <div className="flex justify-between text-xs font-bold">
+                      <span className="text-[#F8FAFC]">Cabin display brightness</span>
+                      <span className="text-[#38BDF8]">{brightness}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      value={brightness}
+                      onChange={(e) => setBrightness(Number(e.target.value))}
+                      className="w-full accent-[#38BDF8]"
+                    />
+                    <p className="text-[11px] font-medium text-[#F59E0B]">
+                      Lower brightness at night to protect dark adaptation.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 rounded-xl border border-[#F59E0B]/30 bg-[#0D0E12] p-3">
+                    <div className="text-xs font-bold text-[#F8FAFC]">Simulated feed watchdog</div>
+                    <div className="flex gap-2">
+                      <button
+                        aria-pressed={!staleFeed}
+                        className={`${button} flex-1 border text-xs font-bold ${
+                          !staleFeed
+                            ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                            : 'border-[#F59E0B]/40 text-[#F59E0B]'
+                        }`}
+                        onClick={() => setStaleFeed(false)}
+                      >
+                        Live feed
+                      </button>
+                      <button
+                        aria-pressed={staleFeed}
+                        className={`${button} flex-1 border text-xs font-bold ${
+                          staleFeed
+                            ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                            : 'border-[#F59E0B]/40 text-[#F59E0B]'
+                        }`}
+                        onClick={() => setStaleFeed(true)}
+                      >
+                        Simulate stale
+                      </button>
                     </div>
                   </div>
-                )}
-              </div>
-            );
-          })}
+                </div>
+              </section>
+            )}
+          </main>
         </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          className={`${button} min-h-8 cursor-pointer border border-[#F59E0B]/50 bg-[#090A0D] px-3 text-xs font-bold text-[#F59E0B]`}
-          onClick={() => setTrackIdx((i) => (i - 1 + flacTracks.length) % flacTracks.length)}
-        >
-          Prev
-        </button>
-        <button
-          type="button"
-          className={`${button} min-h-8 flex-1 cursor-pointer border border-[#38BDF8] bg-[#0B1926] text-xs font-bold text-[#38BDF8]`}
-          onClick={onTogglePlay}
-        >
-          {alertWake ? 'Suspended (Alert)' : playing ? 'Pause' : 'Play'}
-        </button>
-        <button
-          type="button"
-          className={`${button} min-h-8 cursor-pointer border border-[#F59E0B]/50 bg-[#090A0D] px-3 text-xs font-bold text-[#F59E0B]`}
-          onClick={() => setTrackIdx((i) => (i + 1) % flacTracks.length)}
-        >
-          Next
-        </button>
       </div>
     </div>
   );
 }
+
+export default App;
