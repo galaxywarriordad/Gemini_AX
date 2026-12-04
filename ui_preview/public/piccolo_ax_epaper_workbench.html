@@ -1311,15 +1311,19 @@
       const txt = DOC_CARDS.flatMap((c) => [
         `# ${c.title} (${c.badge})`,
         ...(c.files || [])
-      ]).join("
-");
+      ]).join("\n");
+      const box = $("usbManifestBox");
+      if (box) {
+        box.textContent = txt;
+        box.classList.toggle("hidden");
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).then(
-          () => toast("Copied Part A & B Kindle USB file list to clipboard"),
-          () => toast("Clipboard blocked — see Doc Hub for Part A & B files")
+          () => toast("Copied Part A & B USB file list & toggled manifest"),
+          () => toast("Toggled Part A & B USB manifest below")
         );
       } else {
-        toast("See Doc Hub for Part A & B files");
+        toast("Toggled Part A & B USB manifest below");
       }
     });
 
