@@ -27,12 +27,12 @@ export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
   name: 'OSM-OpenCPN2-KAP-Channel Demo BBox',
   schemaVersion: 1,
   bounds: {
-    north: 50.9,
-    south: 43.1,
-    west: -1.65,
-    east: 5.6,
+    north: 51.1,
+    south: 48.0,
+    west: -6.5,
+    east: 3.9,
   },
-  zooms: [8, 10],
+  zooms: [8, 10, 16],
   tileUrlTemplate: './charts/kap-demo/{z}/{x}/{y}.png',
   availableTiles: [],
 };
@@ -50,7 +50,9 @@ export function normalizeKapManifest(raw: Partial<KapDemoManifest> | null | unde
   return {
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : DEFAULT_KAP_DEMO_MANIFEST.name,
     schemaVersion: typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1,
-    bounds: validBounds ? { north: b.north, south: b.south, west: b.west, east: b.east } : DEFAULT_KAP_DEMO_MANIFEST.bounds,
+    bounds: validBounds
+      ? { north: b.north, south: b.south, west: b.west, east: b.east }
+      : DEFAULT_KAP_DEMO_MANIFEST.bounds,
     zooms:
       Array.isArray(raw.zooms) && raw.zooms.length > 0
         ? raw.zooms.filter((z): z is number => typeof z === 'number' && Number.isFinite(z))
