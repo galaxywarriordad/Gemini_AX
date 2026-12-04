@@ -501,8 +501,8 @@
       <div class="brand-sub">Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display. · ui_preview/public/piccolo_ax_epaper_workbench.html</div>
     </div>
     <div class="tabs">
-      <button id="mainTabKindle" type="button" class="tab-btn active">Kindle PW3 (6")</button>
-      <button id="mainTabRepeater" type="button" class="tab-btn">Repeater (792×272)</button>
+      <button id="mainTabKindle" type="button" class="tab-btn active">Kindle ePaper Workspace (6")</button>
+      <button id="mainTabRepeater" type="button" class="tab-btn">Repeater Workspace (792×272)</button>
     </div>
   </div>
 
@@ -599,20 +599,22 @@
       </div>
 
       <div class="ctrl-group">
-        <div class="ctrl-label">Display Topology &amp; Guardrails</div>
+        <div class="ctrl-label">Dedicated E-Paper Workspaces</div>
         <div class="small" style="line-height:1.45;">
           <b>A clear view. A quieter passage.</b><br/>
           Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.<br/>
-          • Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE · StandbyAtBoot<br/>
-          • Cubie A5E headless off-dock; Wi-Fi 6 rfkill-blocked offshore
+          • <b>Kindle ePaper Workspace:</b> Offline reference, checklists, &lt;50% RO water plan, Solent map &amp; Doc Hub<br/>
+          • <b>Repeater Workspace:</b> 792×272 1-bit exterior watchkeeping views (View 2 / View 1 / View 3)<br/>
+          • Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE · StandbyAtBoot
         </div>
       </div>
     </aside>
 
     <!-- Right Stage -->
     <main class="stage-wrap">
-      <!-- Kindle Suite -->
+      <!-- Dedicated Kindle ePaper Workspace -->
       <section id="suiteKindle" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:10px;">
+        <div class="pw-mono" style="color:var(--muted); font-size:11px;">WORKSPACE / KINDLE EPAPER (6" · 1448×1072 · 300 PPI · DEDICATED OFFLINE REFERENCE)</div>
         <div class="sub-tabs">
           <button type="button" class="sub-tab active" data-kview="checklist">Checklist &amp; Water</button>
           <button type="button" class="sub-tab" data-kview="route">Route &amp; Map</button>
@@ -622,7 +624,7 @@
 
         <div id="kindleBezel" class="kindle-bezel">
           <div class="kindle-top-meta">
-            <span>KINDLE PW3 · 6" (1448×1072)</span>
+            <span>KINDLE EPAPER · 6" (1448×1072)</span>
             <span id="kViewBadge">CHECKLIST &amp; WATER</span>
           </div>
 
@@ -784,15 +786,16 @@
             </div>
 
             <div class="pw-mono" style="border-top:2px solid #000; margin-top:8px; padding-top:4px; display:flex; justify-content:space-between;">
-              <span>PW3 · 300 PPI OFFLINE</span>
+              <span>KINDLE EPAPER · 300 PPI OFFLINE</span>
               <span>NO_AUTOPILOT_WRITE</span>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 792x272 Repeater Suite -->
+      <!-- Dedicated 792x272 Repeater Workspace -->
       <section id="suiteRepeater" class="hidden" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:10px;">
+        <div class="pw-mono" style="color:var(--muted); font-size:11px;">WORKSPACE / EXTERIOR REPEATER (792×272 · 1-BIT HIGH CONTRAST · DEDICATED WATCH VIEW)</div>
         <div class="sub-tabs">
           <button type="button" class="sub-tab active" data-rview="v2">View 2 · Basic Watch</button>
           <button type="button" class="sub-tab" data-rview="v1">View 1 · Advance</button>
@@ -1202,8 +1205,8 @@
         meals: "Passage Meal & Cold Plan",
         docs: "Offline Kindle Doc Hub"
       };
-      if ($("kHeaderTitle")) $("kHeaderTitle").textContent = titles[state.kView] || "Kindle PW3";
-      if ($("kViewBadge")) $("kViewBadge").textContent = (titles[state.kView] || "KINDLE").toUpperCase();
+      if ($("kHeaderTitle")) $("kHeaderTitle").textContent = titles[state.kView] || "Kindle ePaper";
+      if ($("kViewBadge")) $("kViewBadge").textContent = (titles[state.kView] || "KINDLE EPAPER").toUpperCase();
       if ($("kStatusLine")) {
         $("kStatusLine").textContent =
           `WORST-CASE 0L CREW · RO TRIGGER: <50% · PULL: ${state.lastPull}`;
