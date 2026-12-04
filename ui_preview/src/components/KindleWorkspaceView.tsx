@@ -631,8 +631,8 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
                         ? "0,0 420,0 420,34 260,42 120,28 0,44"
                         : "0,0 420,0 420,56 260,64 120,52 0,68"
                     }
-                    fill="#2c3545"
-                    stroke="#000000"
+                    fill="#b8c2d1"
+                    stroke="#334155"
                     strokeWidth="1.5"
                   />
                   <polygon
@@ -641,8 +641,8 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
                         ? "0,158 105,148 190,165 420,182 420,200 0,200"
                         : "0,140 115,132 200,150 420,168 420,200 0,200"
                     }
-                    fill="#2c3545"
-                    stroke="#000000"
+                    fill="#b8c2d1"
+                    stroke="#334155"
                     strokeWidth="1.5"
                   />
                   <polyline
