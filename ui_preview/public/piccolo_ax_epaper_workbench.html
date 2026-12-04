@@ -248,6 +248,20 @@
       line-height: 1.2;
       text-transform: uppercase;
     }
+    .pw-tagline {
+      margin-top: 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .pw-subline {
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9.8px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
     .pw-mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 10.5px;
@@ -459,8 +473,8 @@
 <body>
   <div class="topbar">
     <div class="brand">
-      <div class="brand-title">Piccolo-AX Marine &amp; Kindle PW3 E-Paper Workbench</div>
-      <div class="brand-sub">6" Kindle Paperwhite 3 (1448×1072, 300 PPI) + 792×272 CrowPanel ESP32-S3 Repeater · Worst-Case 0L Crew Water · &lt;50% RO Trigger</div>
+      <div class="brand-title">A clear view. A quieter passage.</div>
+      <div class="brand-sub">Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display. · ui_preview/public/piccolo_ax_epaper_workbench.html</div>
     </div>
     <div class="tabs">
       <button id="mainTabKindle" type="button" class="tab-btn active">Kindle PW3 (6")</button>
@@ -527,12 +541,12 @@
       </div>
 
       <div class="ctrl-group">
-        <div class="ctrl-label">Safety &amp; Power Discipline</div>
+        <div class="ctrl-label">Display Topology &amp; Guardrails</div>
         <div class="small" style="line-height:1.45;">
+          <b>A clear view. A quieter passage.</b><br/>
+          Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.<br/>
           • Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE · StandbyAtBoot<br/>
-          • Cubie A5E headless off-dock; Wi-Fi 6 rfkill-blocked offshore<br/>
-          • Fogstar 12V 280Ah (~2,867Wh @ 80% DoD) + 250–300W solar<br/>
-          • 65L freezer (-18.0°C, 0W 36QT coolbox) + RO compressor hold
+          • Cubie A5E headless off-dock; Wi-Fi 6 rfkill-blocked offshore
         </div>
       </div>
     </aside>
@@ -557,7 +571,8 @@
           <div id="pwScreen" class="pw-screen">
             <div class="pw-banner">
               <h2 id="kHeaderTitle">Pre-Departure &amp; Water Plan</h2>
-              <div class="pw-mono">DOCKED / OFFLINE REF · BACKUP AID · LISTEN-ONLY · NO_AUTOPILOT_WRITE · STANDBYATBOOT</div>
+              <div class="pw-tagline">A clear view. A quieter passage.</div>
+              <div class="pw-subline">Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.</div>
               <div id="kStatusLine" class="pw-mono" style="margin-top:3px;">
                 WORST-CASE 0L CREW · RO TRIGGER: &lt;50% · LAST PULL: INITIAL SAMPLE
               </div>
@@ -758,7 +773,7 @@
 
   <script>
     const PRE_ITEMS = [
-      "15.6" HD156 touch, SmartSolar MPPT 100/30 & IP20 boards strictly in-cabin",
+      "15.6\" HD156 touch, SmartSolar MPPT 100/30 & IP20 boards strictly in-cabin",
       "Cubie A5E + screwed 256GB BC711 NVMe in IP65/IP67 box (bottom glands, 100-150mm drip loops)",
       "microSD empty in active duty; Wi-Fi 6 rfkill-blocked offshore; 3.3V (3.63V max) logic safe",
       "Fogstar 12V 280Ah (~2,867Wh @ 80% DoD) busbar fuses & >0°C charge guard verified",
@@ -798,7 +813,7 @@
         cat: "water",
         title: "2X CHUBBY APOLLO 30L, 12V RO & 65L COLD",
         ref: "H2O-COLD-03",
-        summary: "0W foot-pump -> Chubby 1 (30L, >300-450mm anti-syphon) -> 12V RO (SEAFLO 51 + Pumptec 107SS 800-850psi + SW30-2521) -> Chubby 2 (30L) + 10" carbon filter.",
+        summary: "0W foot-pump -> Chubby 1 (30L, >300-450mm anti-syphon) -> 12V RO (SEAFLO 51 + Pumptec 107SS 800-850psi + SW30-2521) -> Chubby 2 (30L) + 10\" carbon filter.",
         fix: "SYMPTOM: Water <50% or RO active -> CHECK: RO kicks in when stored water falls <50% (worst-case 0L crew); keep freezer_inhibit_during_ro active & 65L at -18.0°C."
       },
       {
@@ -891,11 +906,9 @@
       const h = canvas.height;
       const isZ10 = state.routeZoom === 10;
 
-      // Light grey sea background (#e6e9ee) so route and labels never vanish into black
       ctx.fillStyle = "#e6e9ee";
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle mercator tile grid lines
       ctx.save();
       ctx.strokeStyle = "#8a94a6";
       ctx.setLineDash([4, 3]);
@@ -912,13 +925,11 @@
       }
       ctx.restore();
 
-      // Mainland Solent (north) & Isle of Wight (south), scaled differently for Z10 vs Z8
       ctx.fillStyle = "#1f242d";
       ctx.strokeStyle = "#000000";
       ctx.lineWidth = 1.5;
 
       if (isZ10) {
-        // Closer framing around Solent -> Cowes (~0.8 NM scale)
         ctx.beginPath();
         ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 42);
         ctx.lineTo(295, 52); ctx.lineTo(210, 44); ctx.lineTo(110, 36); ctx.lineTo(0, 56);
@@ -931,7 +942,6 @@
         ctx.closePath();
         ctx.fill(); ctx.stroke();
       } else {
-        // Wider overview framing (~3.2 NM scale)
         ctx.beginPath();
         ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 68);
         ctx.lineTo(275, 76); ctx.lineTo(165, 66); ctx.lineTo(0, 88);
@@ -945,7 +955,6 @@
         ctx.fill(); ctx.stroke();
       }
 
-      // Route waypoints (DEP -> WP01 -> WP02 -> WP03 -> ARR)
       const pts = isZ10
         ? [
             { x: 342, y: 58, lbl: "DEP" },
@@ -992,7 +1001,6 @@
         ctx.fillText(p.lbl, tx, ty);
       });
 
-      // Scale bar on light pill so always legible
       ctx.fillStyle = "#ffffff";
       ctx.strokeStyle = "#000000";
       ctx.lineWidth = 1.5;
