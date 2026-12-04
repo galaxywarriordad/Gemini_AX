@@ -173,6 +173,12 @@ function buildMetOfficeTileUrl(
     .replaceAll('{bbox4326}', `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`);
 }
 
+
+function safeNum(val: unknown, fallback: number): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export function DemoChartTilesContainer({
   night,
   telemetryStatus,
@@ -214,12 +220,12 @@ export function DemoChartTilesContainer({
     telemetry as TelemetryState & { metOffice?: MetOfficeOverlayData }
   ).metOffice;
 
-  const baseLat = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lat : telemetry.latDeg;
-  const baseLon = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lon : telemetry.lonDeg;
+  const baseLat = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lat : safeNum(telemetry?.latDeg, SOLENT_DEFAULT_CENTER.lat);
+  const baseLon = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lon : safeNum(telemetry?.lonDeg, SOLENT_DEFAULT_CENTER.lon);
   const activeLat = Math.max(-85, Math.min(85, baseLat + mapOffset.dLat));
   const activeLon = Math.max(-180, Math.min(180, baseLon + mapOffset.dLon));
 
-  const desiredZoom = Math.max(8, Math.min(16, scaleToZoom(telemetry.chartScaleK) + mapOffset.zoomOffset));
+  const desiredZoom = Math.max(8, Math.min(16, scaleToZoom(safeNum(telemetry?.chartScaleK, 50000)) + mapOffset.zoomOffset));
   const zoom = showKapDemo ? resolveAvailableZoom(desiredZoom, manifest.zooms) : desiredZoom;
 
   const tiles = useMemo(
@@ -269,29 +275,29 @@ export function DemoChartTilesContainer({
   const satAllFailed = showSatellite && tiles.length > 0 && satFailedCount >= tiles.length;
   const osmAllFailed = showOpenSeaMap && tiles.length > 0 && osmFailedCount >= tiles.length;
 
-  const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
-  const ukcNum = telemetry.depthM - (navProfile.draftM + navProfile.bufferM);
+  const safetyDepth = (safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8)).toFixed(1);
+  const ukcNum = safeNum(telemetry?.depthM, 12.8) - (safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8));
   const ukcLabel = `${ukcNum >= 0 ? '+' : ''}${ukcNum.toFixed(1)}m`;
-  const cogPad = String(Math.round(telemetry.cogDeg)).padStart(3, '0');
-  const hdgPad = String(Math.round(telemetry.hdgDeg)).padStart(3, '0');
-  const scaleLabel = `1:${Math.round(telemetry.chartScaleK / 1000)},000`;
+  const cogPad = String(Math.round(safeNum(telemetry?.cogDeg, 242))).padStart(3, '0');
+  const hdgPad = String(Math.round(safeNum(telemetry?.hdgDeg, 252))).padStart(3, '0');
+  const scaleLabel = `1:${Math.max(1, Math.round(safeNum(telemetry?.chartScaleK, 50000) / 1000))},000`;
 
   const latDeg = Math.abs(activeLat).toFixed(4);
   const latHem = activeLat >= 0 ? 'N' : 'S';
   const lonDeg = Math.abs(activeLon).toFixed(4);
   const lonHem = activeLon >= 0 ? 'E' : 'W';
 
-  const effWindKn = moData?.windKn ?? telemetry.windKn;
-  const effGustKn = moData?.gustKn ?? telemetry.gustKn;
-  const effWindDir = moData?.windDirDeg ?? telemetry.windAngleDeg;
-  const effBaroHpa = moData?.pressureHpa ?? telemetry.baroHpa;
-  const effBaro3h = moData?.pressureDelta3h ?? telemetry.baroTrend;
-  const effPrecip = moData?.precipMmHr ?? 0;
+  const effWindKn = safeNum(moData?.windKn ?? telemetry?.windKn, 16.0);
+  const effGustKn = safeNum(moData?.gustKn ?? telemetry?.gustKn, 21.0);
+  const effWindDir = safeNum(moData?.windDirDeg ?? telemetry?.windAngleDeg, 225);
+  const effBaroHpa = safeNum(moData?.pressureHpa ?? telemetry?.baroHpa, 1016);
+  const effBaro3h = moData?.pressureDelta3h ?? telemetry?.baroTrend ?? '0.0';
+  const effPrecip = safeNum(moData?.precipMmHr, 0);
 
-  const cogRad = ((telemetry.cogDeg - 90) * Math.PI) / 180;
-  const hdgRad = ((telemetry.hdgDeg - 90) * Math.PI) / 180;
-  const wpRad = ((telemetry.wpBearingDeg - 90) * Math.PI) / 180;
-  const wpDistNorm = Math.min(1.15, Math.max(0.2, telemetry.wpNm / 8));
+  const cogRad = ((safeNum(telemetry?.cogDeg, 242) - 90) * Math.PI) / 180;
+  const hdgRad = ((safeNum(telemetry?.hdgDeg, 252) - 90) * Math.PI) / 180;
+  const wpRad = ((safeNum(telemetry?.wpBearingDeg, 195) - 90) * Math.PI) / 180;
+  const wpDistNorm = Math.min(1.15, Math.max(0.2, safeNum(telemetry?.wpNm, 3.4) / 8));
 
   const cogX = 240 + Math.cos(cogRad) * 92;
   const cogY = 128 + Math.sin(cogRad) * 92;
@@ -449,11 +455,11 @@ export function DemoChartTilesContainer({
 
         <div className="flex shrink-0 items-center gap-1.5 font-bold text-[#F8FAFC]">
           <span className="text-[#22C55E]">COG {cogPad}°</span>
-          <span className="text-[#38BDF8]">SOG {telemetry.sogKn.toFixed(1)}k</span>
+          <span className="text-[#38BDF8]">SOG {safeNum(telemetry?.sogKn, 5.5).toFixed(1)}k</span>
           <span>HDG {hdgPad}°</span>
           <span>UKC {ukcLabel}</span>
           <span className="text-[#F59E0B]">
-            {telemetry.wpLabel} {telemetry.wpNm.toFixed(1)}nm
+            {telemetry?.wpLabel ?? 'WPT'} {safeNum(telemetry?.wpNm, 3.4).toFixed(1)}nm
           </span>
         </div>
       </div>
@@ -750,7 +756,7 @@ export function DemoChartTilesContainer({
                 MET OFFICE · {moData?.sourceLabel ?? 'SOLENT / WIGHT'}
               </text>
               <text x="338" y="36" fill="#F8FAFC" fontSize="7" fontWeight="700">
-                WND {effWindKn.toFixed(0)}G{effGustKn.toFixed(0)}k · {effBaroHpa.toFixed(1)}hPa ({effBaro3h})
+                WND {safeNum(effWindKn, 16).toFixed(0)}G{safeNum(effGustKn, 21).toFixed(0)}k · {safeNum(effBaroHpa, 1016).toFixed(1)}hPa ({String(effBaro3h)})
               </text>
             </g>
           )}
@@ -803,7 +809,7 @@ export function DemoChartTilesContainer({
             strokeWidth="1"
           />
           <text x={(wpX + 8).toFixed(1)} y={(wpY + 3).toFixed(1)} fill="#F8FAFC" fontSize="8" fontWeight="700">
-            {telemetry.wpLabel} ({telemetry.wpNm.toFixed(1)}nm)
+            {telemetry?.wpLabel ?? 'WPT'} ({safeNum(telemetry?.wpNm, 3.4).toFixed(1)}nm)
           </text>
 
           <circle cx="240" cy="128" r="5" fill="#F8FAFC" stroke="#090A0D" strokeWidth="1.5" />
