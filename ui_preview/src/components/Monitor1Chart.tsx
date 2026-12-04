@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState, type PointerEvent, type WheelEvent } from 'react';
 import type { NavProfile, TelemetryState } from '@/types/marineUi';
+import {
+  DEFAULT_KAP_DEMO_MANIFEST,
+  KAP_DEMO_MANIFEST_URL,
+  loadKapDemoManifest,
+  type KapDemoManifest,
+  type KapZoomIndexEntry,
+} from '@/components/kapDemoManifest';
+
+export type { KapDemoManifest, KapZoomIndexEntry };
+export { DEFAULT_KAP_DEMO_MANIFEST, KAP_DEMO_MANIFEST_URL };
 
 export interface DemoChartTilesProps {
   night: boolean;
@@ -20,45 +30,6 @@ export interface MetOfficeOverlayData {
   precipMmHr?: number | null;
   tileUrlTemplate?: string | null;
 }
-
-export interface KapZoomIndexEntry {
-  xRange?: [number, number];
-  yRange?: [number, number];
-  count?: number;
-  tiles?: Array<[number, number]>;
-}
-
-export interface KapDemoManifest {
-  name: string;
-  schemaVersion?: number;
-  bounds: {
-    north: number;
-    south: number;
-    west: number;
-    east: number;
-  };
-  zooms: number[];
-  tileUrlTemplate: string;
-  kapSheetsDetected?: number;
-  zoomIndex?: Record<string, KapZoomIndexEntry>;
-  availableTiles: string[];
-}
-
-export const KAP_DEMO_MANIFEST_URL = './charts/kap-demo/manifest.json';
-
-export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
-  name: 'OSM-OpenCPN2-KAP-Channel Demo BBox',
-  schemaVersion: 1,
-  bounds: {
-    north: 50.9,
-    south: 43.1,
-    west: -1.65,
-    east: 5.6,
-  },
-  zooms: [8, 10],
-  tileUrlTemplate: './charts/kap-demo/{z}/{x}/{y}.png',
-  availableTiles: [],
-};
 
 interface TileCoord {
   x: number;
@@ -228,45 +199,14 @@ export function DemoChartTilesContainer({
   const [moErrors, setMoErrors] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    let cancelled = false;
-    fetch(KAP_DEMO_MANIFEST_URL, { cache: 'no-cache' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((raw: Partial<KapDemoManifest> | null) => {
-        if (cancelled || !raw) return;
-        const parsedBounds = raw.bounds;
-        const validBounds =
-          parsedBounds &&
-          typeof parsedBounds.north === 'number' &&
-          typeof parsedBounds.south === 'number' &&
-          typeof parsedBounds.west === 'number' &&
-          typeof parsedBounds.east === 'number';
-
-        setManifest({
-          name: typeof raw.name === 'string' && raw.name ? raw.name : DEFAULT_KAP_DEMO_MANIFEST.name,
-          schemaVersion: typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1,
-          bounds: validBounds ? parsedBounds : DEFAULT_KAP_DEMO_MANIFEST.bounds,
-          zooms:
-            Array.isArray(raw.zooms) && raw.zooms.length > 0
-              ? raw.zooms.filter((z): z is number => typeof z === 'number')
-              : DEFAULT_KAP_DEMO_MANIFEST.zooms,
-          tileUrlTemplate:
-            typeof raw.tileUrlTemplate === 'string' && raw.tileUrlTemplate
-              ? raw.tileUrlTemplate
-              : DEFAULT_KAP_DEMO_MANIFEST.tileUrlTemplate,
-          kapSheetsDetected:
-            typeof raw.kapSheetsDetected === 'number' ? raw.kapSheetsDetected : undefined,
-          zoomIndex: raw.zoomIndex && typeof raw.zoomIndex === 'object' ? raw.zoomIndex : undefined,
-          availableTiles: Array.isArray(raw.availableTiles)
-            ? raw.availableTiles.filter((k): k is string => typeof k === 'string')
-            : [],
-        });
-        setManifestLoaded(true);
-      })
-      .catch(() => {
-        if (!cancelled) setManifestLoaded(false);
-      });
+    const controller = new AbortController();
+    loadKapDemoManifest(KAP_DEMO_MANIFEST_URL, controller.signal).then(({ manifest: loaded, loaded: ok }) => {
+      if (controller.signal.aborted) return;
+      setManifest(loaded);
+      setManifestLoaded(ok);
+    });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 
