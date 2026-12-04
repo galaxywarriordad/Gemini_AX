@@ -1333,23 +1333,6 @@ export function SwipeChartDeck({
   );
 }
 
-const LEGEND_TRACKS = [
-  { num: '01', title: 'Is This Love', duration: '3:52' },
-  { num: '02', title: 'No Woman, No Cry (Live)', duration: '7:08' },
-  { num: '03', title: 'Could You Be Loved', duration: '3:57' },
-  { num: '04', title: 'Three Little Birds', duration: '3:00' },
-  { num: '05', title: 'Buffalo Soldier', duration: '4:16' },
-  { num: '06', title: 'Get Up, Stand Up', duration: '3:17' },
-  { num: '07', title: 'Stir It Up', duration: '5:33' },
-  { num: '08', title: 'Easy Skanking', duration: '2:57' },
-  { num: '09', title: 'One Love / People Get Ready', duration: '2:52' },
-  { num: '10', title: 'I Shot the Sheriff', duration: '4:41' },
-  { num: '11', title: 'Waiting in Vain', duration: '4:16' },
-  { num: '12', title: 'Redemption Song', duration: '3:47' },
-  { num: '13', title: 'Satisfy My Soul', duration: '4:31' },
-  { num: '14', title: 'Exodus', duration: '4:30' },
-];
-
 export function FlacNowPlayingPanel({
   alertWake,
   playing,
@@ -1361,17 +1344,21 @@ export function FlacNowPlayingPanel({
 }) {
   const [trackIdx, setTrackIdx] = useState(0);
   const track = flacTracks[trackIdx % flacTracks.length];
-  const activeQueueIdx = trackIdx % LEGEND_TRACKS.length;
-  const visibleStart = Math.max(0, Math.min(activeQueueIdx - 1, LEGEND_TRACKS.length - 4));
-  const visibleTracks = LEGEND_TRACKS.slice(visibleStart, visibleStart + 4);
+
+  const prevTrack = () =>
+    setTrackIdx((prev) => (prev + flacTracks.length - 1) % flacTracks.length);
+  const nextTrack = () =>
+    setTrackIdx((prev) => (prev + 1) % flacTracks.length);
 
   return (
     <div className="flex h-full min-h-0 flex-col justify-between overflow-hidden bg-[#090A0D] p-3 text-[#F59E0B] tabular-nums">
-      <div className="flex shrink-0 items-center justify-between border-b border-[#38BDF8]/40 pb-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-2">
         <div className="min-w-0">
-          <div className="truncate text-xs font-bold text-[#F8FAFC]">FLAC_AX · EXCLUSIVE DAC</div>
+          <div className="truncate text-xs font-bold text-[#F8FAFC]">
+            FLAC_AX · 24-Bit Direct Output · DAC Exclusive
+          </div>
           <div className="truncate text-[10px] font-semibold text-[#38BDF8]">
-            {track.spec} · Legend (54:18)
+            {track.spec}
           </div>
         </div>
         <span className="shrink-0 rounded border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
@@ -1379,78 +1366,58 @@ export function FlacNowPlayingPanel({
         </span>
       </div>
 
-      <div className="my-1.5 min-h-0 flex-1 space-y-1.5 overflow-hidden">
+      <div className="my-auto flex min-h-0 flex-col justify-center gap-3 py-2">
         <div>
-          <div className="truncate text-base font-bold text-[#F8FAFC]">{track.title}</div>
-          <div className="truncate text-xs font-semibold text-[#38BDF8]">
-            Bob Marley &amp; The Wailers · {track.album}
-          </div>
+          <div className="truncate text-lg font-bold text-[#F8FAFC]">{track.title}</div>
+          <div className="truncate text-xs font-semibold text-[#38BDF8]">{track.album}</div>
         </div>
 
-        <div className="space-y-1 rounded-lg border border-[#38BDF8]/25 bg-[#0D0E12] p-1.5">
-          {visibleTracks.map((item) => {
-            const idx = LEGEND_TRACKS.findIndex((t) => t.num === item.num);
-            const isCurrent = idx === activeQueueIdx;
-            return (
-              <div key={item.num} className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => setTrackIdx(idx % flacTracks.length)}
-                  className={`flex w-full cursor-pointer items-center justify-between rounded px-2 py-1 text-left font-mono text-[10px] ${
-                    isCurrent
-                      ? 'border border-[#38BDF8]/60 bg-[#0B1926] font-bold text-[#F8FAFC]'
-                      : 'text-[#94A3B8] hover:bg-white/5'
-                  }`}
-                >
-                  <span className="truncate">
-                    <span className="mr-1.5 text-[#38BDF8]">{item.num}</span>
-                    {item.title}
-                  </span>
-                  <span className="ml-2 shrink-0 text-[#F59E0B]">{item.duration}</span>
-                </button>
-
-                {isCurrent && (
-                  <div className="px-2 pb-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#070B10]">
-                      <div
-                        className="h-full bg-[#22C55E]"
-                        style={{ width: `${track.pct}%` }}
-                      />
-                    </div>
-                    <div className="mt-1 flex justify-between font-mono text-[10px] font-semibold text-[#F59E0B]">
-                      <span>{track.elapsed}</span>
-                      <span>{track.duration}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        <div>
+          <div className="h-2 w-full overflow-hidden rounded-full border border-[#38BDF8]/30 bg-[#0D0E12]">
+            <div
+              className="h-full bg-[#22C55E]"
+              style={{ width: `${track.pct}%` }}
+            />
+          </div>
+          <div className="mt-1.5 flex justify-between font-mono text-[11px] font-semibold text-[#F59E0B]">
+            <span>{track.elapsed}</span>
+            <span>{track.duration}</span>
+          </div>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          className={`${button} min-h-8 cursor-pointer border border-[#F59E0B]/50 bg-[#090A0D] px-3 text-xs font-bold text-[#F59E0B]`}
-          onClick={() => setTrackIdx((i) => (i - 1 + flacTracks.length) % flacTracks.length)}
-        >
-          Prev
-        </button>
-        <button
-          type="button"
-          className={`${button} min-h-8 flex-1 cursor-pointer border border-[#38BDF8] bg-[#0B1926] text-xs font-bold text-[#38BDF8]`}
-          onClick={onTogglePlay}
-        >
-          {alertWake ? 'Suspended (Alert)' : playing ? 'Pause' : 'Play'}
-        </button>
-        <button
-          type="button"
-          className={`${button} min-h-8 cursor-pointer border border-[#F59E0B]/50 bg-[#090A0D] px-3 text-xs font-bold text-[#F59E0B]`}
-          onClick={() => setTrackIdx((i) => (i + 1) % flacTracks.length)}
-        >
-          Next
-        </button>
+      <div className="space-y-1.5 border-t border-[#F59E0B]/30 pt-2">
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            className={`${button} min-h-8 cursor-pointer border border-[#F59E0B]/50 bg-[#090A0D] px-3 text-xs font-bold text-[#F59E0B]`}
+            onClick={prevTrack}
+          >
+            Prev
+          </button>
+          <button
+            type="button"
+            disabled={alertWake}
+            className={`${button} min-h-8 flex-1 cursor-pointer border border-[#38BDF8] bg-[#0B1926] text-xs font-bold text-[#38BDF8] disabled:cursor-not-allowed disabled:border-[#EF4444] disabled:bg-[#240B0E] disabled:text-[#EF4444]`}
+            onClick={onTogglePlay}
+          >
+            {alertWake ? 'Suspended (Alert)' : playing ? 'Pause' : 'Play'}
+          </button>
+          <button
+            type="button"
+            className={`${button} min-h-8 cursor-pointer border border-[#F59E0B]/50 bg-[#090A0D] px-3 text-xs font-bold text-[#F59E0B]`}
+            onClick={nextTrack}
+          >
+            Next
+          </button>
+        </div>
+        <div className="truncate font-mono text-[10px] font-semibold text-[#38BDF8]">
+          {alertWake
+            ? 'Priority alert · Playback suspended'
+            : playing
+            ? 'Playing · flac_ax · Exclusive DAC'
+            : 'Paused · flac_ax · Exclusive DAC'}
+        </div>
       </div>
     </div>
   );
