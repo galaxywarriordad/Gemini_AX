@@ -19,6 +19,7 @@ import {
   SwipeChartDeck,
 } from '@/components/Monitor2Views';
 import { OpenCpnProfileView } from '@/components/OpenCpnProfileView';
+import { PumpsAndWaterView } from '@/components/PumpsAndWaterView';
 import { VesselSubsystemsPanel } from '@/components/VesselSubsystemsPanel';
 import { WeatherForecastPanel } from '@/components/WeatherForecastPanel';
 import {
@@ -165,6 +166,7 @@ function App() {
         'Charts (Swipe)',
         '2A · Instruments',
         '2B · Weather / MSI',
+        '2C · Pumps & Water',
         'OpenCPN Profile',
         'Vessel & Subsystems',
         'Now playing',
@@ -644,7 +646,7 @@ function App() {
                           <div
                             role="tablist"
                             aria-label="Secondary display view"
-                            className="flex h-7 items-center gap-2.5 overflow-hidden"
+                            className="flex h-7 items-center gap-2.5 overflow-x-auto"
                           >
                             {tabs.map((t) => (
                               <button
@@ -676,6 +678,13 @@ function App() {
                             telemetryStatus={telemetryStatus}
                             navProfile={navProfile}
                             telemetry={telemetry}
+                          />
+                        ) : second && secondary === '2C · Pumps & Water' && !docked ? (
+                          <PumpsAndWaterView
+                            telemetry={telemetry}
+                            staleFeed={staleFeed}
+                            telemetryStatus={telemetryStatus}
+                            onNotify={notify}
                           />
                         ) : second && secondary === 'OpenCPN Profile' && !docked ? (
                           <OpenCpnProfileView
