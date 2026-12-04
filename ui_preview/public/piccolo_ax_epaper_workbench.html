@@ -45,25 +45,10 @@
       background: var(--bg-panel);
       border-bottom: 1px solid var(--border);
     }
-    .brand {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .brand-title {
-      font-weight: 700;
-      font-size: 15px;
-      letter-spacing: 0.02em;
-    }
-    .brand-sub {
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    .brand-title { font-weight: 700; font-size: 15px; letter-spacing: 0.02em; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
     .tab-btn {
       padding: 7px 14px;
       border-radius: 6px;
@@ -81,17 +66,13 @@
     }
     .main-grid {
       display: grid;
-      grid-template-columns: 344px minmax(0, 1fr);
+      grid-template-columns: 356px minmax(0, 1fr);
       gap: 16px;
       padding: 16px 18px 28px;
-      max-width: 1480px;
+      max-width: 1520px;
       margin: 0 auto;
     }
-    @media (max-width: 980px) {
-      .main-grid {
-        grid-template-columns: 1fr;
-      }
-    }
+    @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
     .ctrl-panel {
       background: var(--bg-panel);
       border: 1px solid var(--border);
@@ -116,19 +97,8 @@
       color: var(--accent);
       margin-bottom: 6px;
     }
-    .field-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 6px;
-    }
-    label.small {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 11px;
-      color: var(--muted);
-    }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+    label.small { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
     input, select {
       width: 100%;
       padding: 6px 8px;
@@ -139,12 +109,7 @@
       font-size: 12px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    .preset-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      margin-top: 6px;
-    }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
     .preset-btn {
       padding: 6px 8px;
       border-radius: 5px;
@@ -173,34 +138,12 @@
       cursor: pointer;
       margin-top: 6px;
     }
-    .action-btn.primary {
-      background: var(--accent);
-      color: #05111a;
-      border-color: var(--accent);
-    }
-    .toast {
-      font-size: 11px;
-      color: var(--accent-2);
-      min-height: 16px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .warn-text {
-      color: var(--warn);
-    }
+    .action-btn.primary { background: var(--accent); color: #05111a; border-color: var(--accent); }
+    .toast { font-size: 11px; color: var(--accent-2); min-height: 16px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .warn-text { color: var(--warn); }
 
-    /* Stage */
-    .stage-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-    }
-    .sub-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-    }
+    .stage-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .sub-tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
     .sub-tab {
       padding: 6px 12px;
       border-radius: 6px;
@@ -211,16 +154,11 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .sub-tab.active {
-      background: #e2e8f0;
-      color: #090d16;
-      border-color: #e2e8f0;
-    }
+    .sub-tab.active { background: #e2e8f0; color: #090d16; border-color: #e2e8f0; }
 
-    /* Kindle PW3 6-inch frame */
     .kindle-bezel {
       width: 100%;
-      max-width: 452px;
+      max-width: 492px;
       background: #1b1e24;
       border: 3px solid #2f3542;
       border-radius: 22px;
@@ -228,9 +166,7 @@
       box-shadow: 0 18px 42px rgba(0,0,0,0.55);
       transition: max-width 0.15s ease;
     }
-    .kindle-bezel.wide {
-      max-width: 530px;
-    }
+    .kindle-bezel.wide { max-width: 575px; }
     .kindle-top-meta {
       display: flex;
       justify-content: space-between;
@@ -250,17 +186,9 @@
       line-height: var(--paper-line-body);
       letter-spacing: 0.005em;
     }
-    .pw-screen.sans-mode {
-      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-    .pw-screen.compact-mode {
-      padding: 9px;
-    }
-    .pw-banner {
-      border: 2.5px solid #000000;
-      padding: 8px 10px;
-      margin-bottom: 10px;
-    }
+    .pw-screen.sans-mode { font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .pw-screen.compact-mode { padding: 9px; }
+    .pw-banner { border: 2.5px solid #000000; padding: 8px 10px; margin-bottom: 10px; }
     .pw-banner h2 {
       margin: 0 0 3px 0;
       font-size: calc(var(--paper-size-body) + 2px);
@@ -268,12 +196,7 @@
       text-transform: uppercase;
       letter-spacing: 0.02em;
     }
-    .pw-tagline {
-      margin-top: 4px;
-      font-size: calc(var(--paper-size-body) - 2px);
-      font-weight: 700;
-      line-height: 1.32;
-    }
+    .pw-tagline { margin-top: 4px; font-size: calc(var(--paper-size-body) - 2px); font-weight: 700; line-height: 1.32; }
     .pw-subline {
       margin-top: 3px;
       font-family: var(--paper-font-mono);
@@ -281,12 +204,7 @@
       font-weight: 700;
       line-height: 1.35;
     }
-    .pw-mono {
-      font-family: var(--paper-font-mono);
-      font-size: var(--paper-size-mono);
-      line-height: 1.38;
-      font-weight: 700;
-    }
+    .pw-mono { font-family: var(--paper-font-mono); font-size: var(--paper-size-mono); line-height: 1.38; font-weight: 700; }
     .pw-sec-title {
       margin: 12px 0 6px 0;
       padding: 4px 7px;
@@ -311,10 +229,7 @@
       font-weight: 800;
       cursor: pointer;
     }
-    .pw-btn.active {
-      background: #000000;
-      color: #ffffff;
-    }
+    .pw-btn.active { background: #000000; color: #ffffff; }
     .pw-chk-item {
       display: flex;
       align-items: flex-start;
@@ -330,10 +245,7 @@
       line-height: var(--paper-line-body);
       cursor: pointer;
     }
-    .pw-screen.compact-mode .pw-chk-item {
-      padding: 5px 2px;
-      gap: 7px;
-    }
+    .pw-screen.compact-mode .pw-chk-item { padding: 5px 2px; gap: 7px; }
     .pw-chk-item:last-child { border-bottom: 0; }
     .pw-chk-item.done { background: var(--paper-shade); }
     .pw-box {
@@ -349,46 +261,14 @@
       font-weight: 900;
       margin-top: 2px;
     }
-    .pw-chk-item.done .pw-box {
-      background: #000000;
-      color: #ffffff;
-    }
-    .pw-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-family: var(--paper-font-mono);
-      font-size: var(--paper-size-mono);
-      margin-top: 4px;
-    }
-    .pw-table th, .pw-table td {
-      border: 1.5px solid #000000;
-      padding: 5px 6px;
-      text-align: left;
-      vertical-align: top;
-    }
-    .pw-screen.compact-mode .pw-table th,
-    .pw-screen.compact-mode .pw-table td {
-      padding: 3.5px 4.5px;
-    }
-    .pw-table th {
-      background: #000000;
-      color: #ffffff;
-    }
-    .pw-ro-kick {
-      background: #000000;
-      color: #ffffff;
-      padding: 1px 4px;
-      font-weight: 800;
-      display: inline-block;
-    }
+    .pw-chk-item.done .pw-box { background: #000000; color: #ffffff; }
+    .pw-table { width: 100%; border-collapse: collapse; font-family: var(--paper-font-mono); font-size: var(--paper-size-mono); margin-top: 4px; }
+    .pw-table th, .pw-table td { border: 1.5px solid #000000; padding: 5px 6px; text-align: left; vertical-align: top; }
+    .pw-screen.compact-mode .pw-table th, .pw-screen.compact-mode .pw-table td { padding: 3.5px 4.5px; }
+    .pw-table th { background: #000000; color: #ffffff; }
+    .pw-ro-kick { background: #000000; color: #ffffff; padding: 1px 4px; font-weight: 800; display: inline-block; }
 
-    /* Doc Hub Redesign */
-    .doc-shelf {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      margin-bottom: 8px;
-    }
+    .doc-shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
     .doc-pill {
       border: 1.5px solid #000000;
       background: #ffffff;
@@ -400,15 +280,8 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .doc-pill.selected {
-      background: #000000;
-      color: #ffffff;
-    }
-    .doc-card {
-      border: 2px solid #000000;
-      margin-bottom: 9px;
-      background: #ffffff;
-    }
+    .doc-pill.selected { background: #000000; color: #ffffff; }
+    .doc-card { border: 2px solid #000000; margin-bottom: 9px; background: #ffffff; }
     .doc-card-head {
       background: var(--paper-shade);
       border-bottom: 1.5px solid #000000;
@@ -418,13 +291,13 @@
       font-weight: 800;
       display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 6px;
     }
-    .doc-card-body {
-      padding: 7px 8px;
-      font-size: calc(var(--paper-size-body) - 1px);
-      line-height: var(--paper-line-body);
-    }
+    .doc-badge { background: #000000; color: #ffffff; padding: 1px 5px; font-size: 9px; white-space: nowrap; }
+    .doc-card-body { padding: 7px 8px; font-size: calc(var(--paper-size-body) - 1px); line-height: var(--paper-line-body); }
+    .doc-file-list { margin: 4px 0 0 0; padding-left: 16px; font-family: var(--paper-font-mono); font-size: calc(var(--paper-size-mono) - 0.3px); line-height: 1.42; }
+    .doc-file-list li { margin-bottom: 5px; }
     .doc-fix-box {
       margin-top: 6px;
       padding: 6px 7px;
@@ -434,25 +307,25 @@
       font-size: calc(var(--paper-size-mono) - 0.5px);
       line-height: 1.38;
     }
-
-    /* Route Map Canvas */
-    .map-canvas {
+    .manifest-box {
       width: 100%;
-      height: 220px;
-      display: block;
-      border: 2px solid #000000;
-      background: var(--paper-sea);
+      margin-top: 6px;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text);
+      font-family: var(--paper-font-mono);
+      font-size: 10px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      max-height: 220px;
+      overflow-y: auto;
     }
 
-    /* 792x272 E-Paper Repeater Frame */
-    .repeater-shell {
-      width: 100%;
-      max-width: 820px;
-      background: #151b26;
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-    }
+    .map-canvas { width: 100%; height: 220px; display: block; border: 2px solid #000000; background: var(--paper-sea); }
+
+    .repeater-shell { width: 100%; max-width: 820px; background: #151b26; border: 2px solid var(--border); border-radius: 12px; padding: 14px; }
     .epd-792x272 {
       width: 100%;
       aspect-ratio: 792 / 272;
@@ -474,16 +347,8 @@
       font-size: 12px;
       font-weight: 800;
     }
-    .epd-mid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      padding: 6px 0;
-    }
-    .epd-cell {
-      border: 1.5px solid #000000;
-      padding: 6px 8px;
-    }
+    .epd-mid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 6px 0; }
+    .epd-cell { border: 1.5px solid #000000; padding: 6px 8px; }
     .epd-k { font-size: 10px; font-weight: 700; }
     .epd-v { font-size: 16px; font-weight: 900; margin-top: 2px; }
     .epd-bot {
@@ -510,7 +375,6 @@
   </div>
 
   <div class="main-grid">
-    <!-- Left Controls -->
     <aside class="ctrl-panel">
       <div class="ctrl-group">
         <div class="ctrl-label">Kindle E-Ink Hardening &amp; Tweaks</div>
@@ -545,6 +409,18 @@
         <div id="kindleGuardNote" class="pw-mono warn-text" style="margin-top:6px;">
           WIFI_NO_NET_PROBE (USB root) · ~ds awake · No live pan/fast telemetry
         </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">Kindle USB Local Doc Pack (Part A &amp; B)</div>
+        <div class="small" style="line-height:1.45;">
+          • <b>Part A (16 files — Day One Build):</b> Windvane, watermaker, Cubie, Intel, monitors &amp; Zero reference.<br/>
+          • <b>Part B (10 files — Sea Trials &amp; Watch):</b> Commissioning checklist, WoL, broadcast wake &amp; MSI.<br/>
+          • Repo index: <code>docs/marine/kindle-offline-pack-index-v5_68.md</code>
+        </div>
+        <button id="btnOpenDocHub" type="button" class="action-btn">Open Part A &amp; B Doc Hub on Kindle</button>
+        <button id="btnCopyUsbManifest" type="button" class="action-btn">Copy &amp; Toggle USB File List (Part A &amp; B)</button>
+        <div id="usbManifestBox" class="manifest-box hidden"></div>
       </div>
 
       <div class="ctrl-group">
@@ -649,16 +525,14 @@
       </div>
     </aside>
 
-    <!-- Right Stage -->
     <main class="stage-wrap">
-      <!-- Dedicated Kindle ePaper Workspace -->
       <section id="suiteKindle" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:10px;">
         <div class="pw-mono" style="color:var(--muted); font-size:11px;">WORKSPACE / KINDLE EPAPER (6" · 1448×1072 · 300 PPI · SNAPSHOT / LIGHTWEIGHT BROWSER SAFE)</div>
         <div class="sub-tabs">
           <button type="button" class="sub-tab active" data-kview="checklist">Checklist &amp; Water</button>
           <button type="button" class="sub-tab" data-kview="route">Route &amp; Map</button>
           <button type="button" class="sub-tab" data-kview="meals">Meal Plan</button>
-          <button type="button" class="sub-tab" data-kview="docs">Doc Hub</button>
+          <button type="button" class="sub-tab" data-kview="docs">Doc Hub (Part A &amp; B)</button>
         </div>
 
         <div id="kindleBezel" class="kindle-bezel">
@@ -680,7 +554,6 @@
               </div>
             </div>
 
-            <!-- Subview 1: Checklist & Water -->
             <div id="kPaneChecklist">
               <div style="display:flex; gap:5px; margin-bottom:6px;">
                 <button id="btnModePre" type="button" class="pw-btn active">Pre-Sail (9)</button>
@@ -696,20 +569,12 @@
               <div id="kWaterBanner" class="pw-mono" style="border:1.5px solid #000; padding:5px 6px; margin-bottom:6px;"></div>
               <table class="pw-table">
                 <thead>
-                  <tr>
-                    <th>Day</th>
-                    <th>Start</th>
-                    <th>Use</th>
-                    <th>RO+</th>
-                    <th>End</th>
-                    <th>RO &lt;50%</th>
-                  </tr>
+                  <tr><th>Day</th><th>Start</th><th>Use</th><th>RO+</th><th>End</th><th>RO &lt;50%</th></tr>
                 </thead>
                 <tbody id="kWaterBody"></tbody>
               </table>
             </div>
 
-            <!-- Subview 2: Route & Map -->
             <div id="kPaneRoute" class="hidden">
               <div class="pw-sec-title">
                 <span>Solent -&gt; Isle of Wight (Cowes)</span>
@@ -725,53 +590,22 @@
                 <button id="btnRouteSnap" type="button" class="pw-btn">Static Snap</button>
               </div>
 
-              <canvas id="routeCanvas" class="map-canvas" width="420" height="220"></canvas>
+              <canvas id="routeCanvas" class="map-canvas" width="456" height="220"></canvas>
 
               <div class="pw-sec-title">Route Legs · ~10.0 NM @ 5.5 kn (~1.8h)</div>
               <table class="pw-table">
                 <thead>
-                  <tr>
-                    <th>Leg</th>
-                    <th>BRG</th>
-                    <th>NM</th>
-                    <th>Est</th>
-                    <th>Note</th>
-                  </tr>
+                  <tr><th>Leg</th><th>BRG</th><th>NM</th><th>Est</th><th>Note</th></tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>DEP-&gt;WP01 Solent</td>
-                    <td>215°T</td>
-                    <td>2.4</td>
-                    <td>0.4h</td>
-                    <td>GNSS &lt;=5s, WGS84</td>
-                  </tr>
-                  <tr>
-                    <td>WP01-&gt;WP02 Bramble</td>
-                    <td>248°T</td>
-                    <td>3.8</td>
-                    <td>0.7h</td>
-                    <td>Cross lane perp; AIS</td>
-                  </tr>
-                  <tr>
-                    <td>WP02-&gt;WP03 Egypt Pt</td>
-                    <td>222°T</td>
-                    <td>2.6</td>
-                    <td>0.5h</td>
-                    <td>Tide/set &amp; ledges</td>
-                  </tr>
-                  <tr>
-                    <td>WP03-&gt;ARR Cowes</td>
-                    <td>165°T</td>
-                    <td>1.2</td>
-                    <td>0.2h</td>
-                    <td>UKC &amp; oeSENC check</td>
-                  </tr>
+                  <tr><td>DEP-&gt;WP01 Solent</td><td>215°T</td><td>2.4</td><td>0.4h</td><td>GNSS &lt;=5s, WGS84</td></tr>
+                  <tr><td>WP01-&gt;WP02 Bramble</td><td>248°T</td><td>3.8</td><td>0.7h</td><td>Cross lane perp; AIS</td></tr>
+                  <tr><td>WP02-&gt;WP03 Egypt Pt</td><td>222°T</td><td>2.6</td><td>0.5h</td><td>Tide/set &amp; ledges</td></tr>
+                  <tr><td>WP03-&gt;ARR Cowes</td><td>165°T</td><td>1.2</td><td>0.2h</td><td>UKC &amp; oeSENC check</td></tr>
                 </tbody>
               </table>
             </div>
 
-            <!-- Subview 3: Meal Plan -->
             <div id="kPaneMeals" class="hidden">
               <div class="pw-sec-title">Meal Plan · 65L Freezer + 0W Coolbox</div>
               <div class="pw-mono" style="border:1.5px solid #000; padding:5px 6px; margin-bottom:6px;">
@@ -781,47 +615,31 @@
               </div>
               <table class="pw-table">
                 <thead>
-                  <tr>
-                    <th>Window</th>
-                    <th>Cold / Dry Plan</th>
-                    <th>Meals &amp; Galley Rule</th>
-                  </tr>
+                  <tr><th>Window</th><th>Cold / Dry Plan</th><th>Meals &amp; Galley Rule</th></tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>Day 1</td>
-                    <td>0W coolbox pre-chilled ashore</td>
-                    <td>Wraps/salads/cold snacks; 0 freezer opens</td>
-                  </tr>
-                  <tr>
-                    <td>Day 2+</td>
-                    <td>Evening thaw from -18°C freezer to 0W box</td>
-                    <td>Batch stew/curry/pasta; boil/wash w/ seawater</td>
-                  </tr>
-                  <tr>
-                    <td>Reserve</td>
-                    <td>Dry locker + 25-30% buffer</td>
-                    <td>Marked tins, grains, nuts, sea-day rubbish bag</td>
-                  </tr>
+                  <tr><td>Day 1</td><td>0W coolbox pre-chilled ashore</td><td>Wraps/salads/cold snacks; 0 freezer opens</td></tr>
+                  <tr><td>Day 2+</td><td>Evening thaw from -18°C freezer to 0W box</td><td>Batch stew/curry/pasta; boil/wash w/ seawater</td></tr>
+                  <tr><td>Reserve</td><td>Dry locker + 25-30% buffer</td><td>Marked tins, grains, nuts, sea-day rubbish bag</td></tr>
                 </tbody>
               </table>
             </div>
 
-            <!-- Subview 4: Redesigned Offline Doc Hub -->
             <div id="kPaneDocs" class="hidden">
               <div class="pw-sec-title">
-                <span>Offline Kindle Doc Hub</span>
-                <span id="kDocCountTag">MANUALS &amp; FAULTS</span>
+                <span>Offline Kindle Doc Hub (Part A &amp; B)</span>
+                <span id="kDocCountTag">26 FILES (A+B)</span>
               </div>
               <div class="pw-mono" style="border:1.5px solid #000; padding:5px 6px; margin-bottom:6px;">
-                OFFLINE CABIN MANUALS (READ-ONLY) · NO NATIVE CHART APPS ON KINDLE · FIRMWARE-SAFE HTML
+                INDEX: docs/marine/kindle-offline-pack-index-v5_68.md · KINDLE USB: /documents/<br/>
+                Part A: Day-One Infrastructure &amp; Node Build · Part B: Commissioning &amp; Watchkeeping
               </div>
 
               <div class="doc-shelf">
-                <button type="button" class="doc-pill selected" data-doc="all">ALL MANUALS (5)</button>
-                <button type="button" class="doc-pill" data-doc="power">POWER &amp; 3.3V</button>
-                <button type="button" class="doc-pill" data-doc="water">RO &amp; 65L COLD</button>
-                <button type="button" class="doc-pill" data-doc="nav">NAV &amp; KINDLE TWEAKS</button>
+                <button type="button" class="doc-pill selected" data-doc="all">ALL CURATED (26 .md)</button>
+                <button type="button" class="doc-pill" data-doc="partA">PART A: BUILD (16 .md)</button>
+                <button type="button" class="doc-pill" data-doc="partB">PART B: WATCH (10 .md)</button>
+                <button type="button" class="doc-pill" data-doc="tweaks">KINDLE USB &amp; ~DS</button>
               </div>
 
               <div id="kDocCards"></div>
@@ -835,7 +653,6 @@
         </div>
       </section>
 
-      <!-- Dedicated 792x272 Repeater Workspace -->
       <section id="suiteRepeater" class="hidden" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:10px;">
         <div class="pw-mono" style="color:var(--muted); font-size:11px;">WORKSPACE / EXTERIOR REPEATER (792×272 · 1-BIT HIGH CONTRAST · DEDICATED WATCH VIEW)</div>
         <div class="sub-tabs">
@@ -899,39 +716,93 @@
 
     const DOC_CARDS = [
       {
-        cat: "nav",
-        title: "KINDLE BROWSER LIMITS, WIFI_NO_NET_PROBE & ~DS",
+        cat: "partA",
+        badge: "PART A · 3 FILES",
+        title: "1. MASTER ARCHITECTURE & MARINE-LITE BASELINE",
+        ref: "PARTA-01",
+        summary: "Load on Day One for overall system rules, 26–40 ft hull layout (8+ yr old hulls), 12.8V->5.0V buck rails, and bounded display/compute roles.",
+        files: [
+          "Piccolo_AX_Marine_Canonical_Master_Spec_v5_68 (8).md — Canonical v5.68 spec: 4-mode topology, power/solar/GPU rules, electrical/fuse schedule, cold chain, 12V RO/Chubby hydraulics, provisioning, windvane/steering, UK costs.",
+          "MANUAL_Piccolo-AX_Marine-Lite.md — Marine-Lite manual: bounded watchkeeping vs. 1920×1280 (15:10) cabin monitors, 792×272 repeater, Zero reference consumer, 3× 12.8V->5.0V buck rails, on-demand Starlink.",
+          "README (6).md — Marine_AX (v5.68 child layer of Gemini_AX) overview across Cubie A5E, Z370/H370, indoor-only rules, Fogstar 280Ah + 250–300W solar, cooling, and watermaker."
+        ],
+        fix: "USB TARGET: /documents/PartA_Master/ · Check fuses, cable gauges, and indoor-only boundaries before mounting hardware."
+      },
+      {
+        cat: "partA",
+        badge: "PART A · 6 FILES",
+        title: "2. WINDVANE, WATERMAKER HYDRAULICS & COLD CHAIN",
+        ref: "PARTA-02",
+        summary: "Mechanical fabrication & plumbing guides for the 0W 316L Hebridean windvane (+2 spares), 12V RO / Chubby Apollo tanks, and 65L freezer + 0W coolbox.",
+        files: [
+          "navigation-cold-water-steering-reference-v5_68.md — 0W 316L Hebridean windvane (Qty 2 spares) vs. Pypilot (StandbyAtBoot), 65L freezer + 0W coolbox, and Chubby 1 -> 12V RO -> Chubby 2 hydraulics.",
+          "Piccolo_AX_Marine_Watermaker_Purifier_Spec_v1_4 (17).md — Direct 12V RO (Pumptec 107SS + SEAFLO 51 + SW30-2521), 2× Chubby Apollo 30L (60L) vs. 1× 30L, taste filter, 3.0/3.5 L/p/d + 25–30% buffer.",
+          "manual-foot-pump-chubby1-v5_62.md — 0W manual foot-pump seawater fill to Chubby 1 (>300–450 mm anti-syphon loop, check valve, overflow/vent bottle).",
+          "chubby1-warm-feed-chubby2-fresh-v5_60.md — Two-Chubby thermal-prewarmed desalination workflow (Chubby 1 -> RO -> Chubby 2).",
+          "freezer-65l-unpowered-coolbox-and-250-300w-solar-v5_67.md — 65L portable freezer (-18.0°C, Eco 45W, >=10–15 cm vent clearance, freezer_inhibit_during_ro) + 0W coolbox + 250–300W solar.",
+          "Bungee_Cord_fishing.md — 0W supplementary bungee-cord fishing handline rigging, telltale, and engine/windvane safety."
+        ],
+        fix: "USB TARGET: /documents/PartA_Hydraulics_Windvane/ · Verify >300–450mm anti-syphon loop and >=10–15cm freezer vent clearance."
+      },
+      {
+        cat: "partA",
+        badge: "PART A · 8 FILES",
+        title: "3. CUBIE A5E, INTEL NODE, MONITORS & ZERO BUILD",
+        ref: "PARTA-03",
+        summary: "Enclosure assembly, NVMe/OS buildroot specs, 3.3V logic limits, GPU profile rules, GNSS hardware, and Zero downstream display setup.",
+        files: [
+          "cubie_a5e_watchkeeping.md — Radxa Cubie A5E (A5E 2GB-A527, Piccolo-2go <140MB SquashFS zstd, 1024MB ZRAM, /dev/watchdog, 256GB BC711 NVMe, IP65/IP67 box, 100–150mm drip loops, empty microSD, 3.3V GPIO, eth0/eth1, Wi-Fi 6 rfkill).",
+          "Piccolo2go_Marine_Supporting_Files (13).md — Piccolo-2go Marine buildroot defconfig, S01piccolo-cubie-isolate, and ax-marine-wake-prep.cpp.",
+          "piccolo2go-and-cpp20-schemas.md — Piccolo-2go Marine buildroot and C++20 reference summary.",
+          "cpp20-marine-schema-v5_68.md — include/capsule_marine_final_spec.hpp (512-byte MarineModeConfig) and GPU profile definitions.",
+          "power-and-watchkeeping-reference-v5_68.md — 70W RTX 3050 6GB default marine GPU (GTX 980 Ti & 1660-series supported), indoor-only rule for 15.6\" monitors & IP20 boards, wiring/fuses, 250–300W solar + MPPT 100/30, Fogstar 280Ah.",
+          "rtx3050-70w-and-v5_66-spec.md — 70W RTX 3050 6GB marine GPU profile policy and preserved stack compatibility.",
+          "Capsule_Gemini_AX_Marine_GNSS_Spec_v3_9 (1).md — TOPGNSS GN-803G primary GNSS puck vs. VK-172 testing-only dongle, persistent udev aliases, and Mode 4 rules.",
+          "Capsule_Gemini_AX_Unified_4Mode_Design_v2_2_PeripheralProfiles (12).md — BASIC / BASIC_PLUS_ZIGBEE / BASIC_PLUS_SDR / BASIC_PLUS_ZIGBEE_SDR profiles & Tier 0–3 storage."
+        ],
+        fix: "USB TARGET: /documents/PartA_Compute_Nodes/ · Keep microSD empty in active Cubie duty and 15.6\" monitors strictly in-cabin."
+      },
+      {
+        cat: "partB",
+        badge: "PART B · 2 FILES",
+        title: "4. COMMISSIONING CHECKLIST & MASTER DOC INDEX",
+        ref: "PARTB-04",
+        summary: "Step-by-step dockside and sea-trial sign-off checks plus quick cross-reference map across all v5.68 documents.",
+        files: [
+          "pre-sail-commissioning-checklist-v5_68.md — Full sign-off checklist across enclosures, busbar fusing, LiFePO4 >0°C charge guard, RO/freezer interlocks, GNSS/AIS/MSI/WGS84, windvane vs. Pypilot, and alert audio.",
+          "README (9).md — Piccolo-AX Marine Documentation Index (v5.68) quick cross-reference map."
+        ],
+        fix: "USB TARGET: /documents/PartB_Commissioning/ · Run every check item before sea trials and offshore departure."
+      },
+      {
+        cat: "partB",
+        badge: "PART B · 8 FILES",
+        title: "5. WATCHKEEPING, WAKE, RADIO/MSI, STEERING & AUDIT",
+        ref: "PARTB-05",
+        summary: "Operational watchkeeping rules, Cubie 102B WoL, broadcast wake schedules, MSI/NAVTEX/DSC handling, OpenPlotter v4 audit, and 4-mode memory rules.",
+        files: [
+          "cubie-audio-gate-and-crew-alerts-v5_64.md — Strict headless off-dock rule and Docked-only audio offload gate with crew alert preemption.",
+          "Piccolo_AX_Marine_Docked_Sleep_Cubie_WoL_v1_3 (1).md — Docked S3 sleep and Radxa Cubie A5E 102B Wake-on-LAN workflow.",
+          "Piccolo_AX_Marine_Broadcast_Wake_Spec (14).md — Schedule-aligned broadcast wake (next_broadcast_epoch - 90 s) and RTC fallback (CoastalUk vs. Offshore >25 nm).",
+          "Piccolo_AX_Marine_Node_Adaptive_GPU_Design_v4_3 (1).md — Adaptive chartplotting GPU states (P0 interactive vs. P8 automated watchkeeping) and steering/storage guardrails.",
+          "Capsule_Gemini_AX_Marine_Mode4_Detailed_Design_v4_2 (1).md — Mode 4 (ax.mode=marine) detailed design, default-off outbound flags until SteeringState::Armed, per-feed staleness tracking.",
+          "Capsule_Gemini_AX_Marine_MSI_Spec_v3_8 (1).md — Marine MSI, forecasts, navigational warnings, distress/urgency/safety traffic, and bearer channels.",
+          "Capsule_Gemini_AX_Marine_OpenPlotter_Audit_v3_6 (1).md — OpenPlotter v4 audit (stub chapters, avoiding discontinued CAN sticks, blocking unencrypted MQTT port 1883, Pypilot switch pitfalls).",
+          "gemini-ax-core-reference-v5_68 (10).md, 4-mode-topology-and-memory (11).md, Capsule_Gemini_AX_State_IO_And_Apps_Guide_v3_4_OpenOptions (1).md — Core 4-mode topology, Tier 0–3 memory/vault rules, and pre-session/telemetry states."
+        ],
+        fix: "USB TARGET: /documents/PartB_Watchkeeping/ · Enforce StandbyAtBoot and per-feed staleness limits underway."
+      },
+      {
+        cat: "tweaks",
+        badge: "KND-TWEAK-00",
+        title: "6. KINDLE BROWSER LIMITS, WIFI_NO_NET_PROBE & ~DS",
         ref: "KND-TWEAK-00",
         summary: "Native Navionics/iNavX/Aqua Map are unsupported on Kindle (use cabin/tablet). Kindle browser has tight RAM, slow e-ink refresh, and firmware quirks—keep pages static/lightweight without live chart panning.",
-        fix: "TWEAK: Add empty file WIFI_NO_NET_PROBE (no extension) to Kindle USB root so no-internet boat Wi-Fi doesn't disconnect; search ~ds on home screen to keep display awake."
-      },
-      {
-        cat: "power",
-        title: "12.8V BUCK RAILS, 3.3V LOGIC & DRIP LOOPS",
-        ref: "HW-SPEC-01",
-        summary: "Feed 5V loads via separate 12.8V->5.0V 5A buck rails (16 AWG, 3-5A blade fuses, 100-150mm drip loops). Keep ESP32-S3 and Cubie A5E 40-pin GPIO <=3.3V (3.63V max).",
-        fix: "SYMPTOM: GPIO/UART fault or 5V sag -> CHECK: Isolate 3.3V logic from 12V/230V, verify microSD empty in active duty, confirm Wi-Fi 6 rfkill-blocked offshore."
-      },
-      {
-        cat: "power",
-        title: "FOGSTAR 12V 280AH & 250-300W SOLAR",
-        ref: "PWR-SPEC-02",
-        summary: "~2,867Wh usable @ 80% DoD on 12.8V LiFePO4 with Victron SmartSolar MPPT 100/30 and 70W RTX 3050 6GB marine GPU default.",
-        fix: "SYMPTOM: Low bank or cold charge -> CHECK: Enforce >0°C LiFePO4 charge guard, keep Cubie headless off-dock, and gate heavy compute/P0 to Docked + external power."
-      },
-      {
-        cat: "water",
-        title: "2X CHUBBY APOLLO 30L, 12V RO & 65L COLD",
-        ref: "H2O-COLD-03",
-        summary: "0W foot-pump -> Chubby 1 (30L, >300-450mm anti-syphon) -> 12V RO (SEAFLO 51 + Pumptec 107SS 800-850psi + SW30-2521) -> Chubby 2 (30L) + 10\" carbon filter.",
-        fix: "SYMPTOM: Water <50% or RO active -> CHECK: RO kicks in when stored water falls <50% (worst-case 0L crew); keep freezer_inhibit_during_ro active & 65L at -18.0°C."
-      },
-      {
-        cat: "nav",
-        title: "SOLENT -> COWES, WINDVANE & PYPILOT",
-        ref: "NAV-STR-04",
-        summary: "OpenCPN + o-charts oeSENC (WGS84), GNSS <=5s, Nav/IMU <=2s, AIS <=600s, MSI <=4h. 0W 316L Hebridean windvane (+2 spares) mutually exclusive with Pypilot.",
-        fix: "SYMPTOM: Steering conflict or stale nav -> CHECK: Keep Pypilot StandbyAtBoot until SteeringState::Armed; verify UKC = depth - (draft + buffer) before Cowes/Egypt Pt."
+        files: [
+          "TWEAK 1: Add empty file WIFI_NO_NET_PROBE (no extension) to Kindle USB root so no-internet boat Wi-Fi doesn't disconnect.",
+          "TWEAK 2: Search ~ds on the Kindle home screen to disable screensaver sleep while viewing a display."
+        ],
+        fix: "REPO INDEX: docs/marine/kindle-offline-pack-index-v5_68.md · Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE · StandbyAtBoot"
       }
     ];
 
@@ -992,7 +863,6 @@
     }
 
     function applyKindleHardening() {
-      // Enforce low-refresh / non-panning guardrails for Kindle E-Ink
       if (state.browserGuard === "fallback_strict" && state.routeZoom !== 10 && state.routeZoom !== 8) {
         state.routeZoom = 10;
       }
@@ -1090,43 +960,43 @@
       if (isZ10) {
         ctx.beginPath();
         ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 42);
-        ctx.lineTo(310, 52); ctx.lineTo(220, 44); ctx.lineTo(115, 36); ctx.lineTo(0, 56);
+        ctx.lineTo(340, 52); ctx.lineTo(240, 44); ctx.lineTo(125, 36); ctx.lineTo(0, 56);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(0, 148); ctx.lineTo(100, 136); ctx.lineTo(158, 155);
-        ctx.lineTo(270, 182); ctx.lineTo(w, 196); ctx.lineTo(w, h); ctx.lineTo(0, h);
+        ctx.moveTo(0, 148); ctx.lineTo(108, 136); ctx.lineTo(172, 155);
+        ctx.lineTo(295, 182); ctx.lineTo(w, 196); ctx.lineTo(w, h); ctx.lineTo(0, h);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
       } else {
         ctx.beginPath();
         ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 70);
-        ctx.lineTo(290, 78); ctx.lineTo(175, 68); ctx.lineTo(0, 90);
+        ctx.lineTo(315, 78); ctx.lineTo(190, 68); ctx.lineTo(0, 90);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(0, 130); ctx.lineTo(125, 124); ctx.lineTo(208, 148);
-        ctx.lineTo(328, 165); ctx.lineTo(w, 172); ctx.lineTo(w, h); ctx.lineTo(0, h);
+        ctx.moveTo(0, 130); ctx.lineTo(136, 124); ctx.lineTo(226, 148);
+        ctx.lineTo(356, 165); ctx.lineTo(w, 172); ctx.lineTo(w, h); ctx.lineTo(0, h);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
       }
 
       const pts = isZ10
         ? [
-            { x: 362, y: 58, lbl: "DEP" },
-            { x: 256, y: 108, lbl: "WP01" },
-            { x: 172, y: 135, lbl: "WP02" },
-            { x: 118, y: 100, lbl: "WP03" },
-            { x: 132, y: 141, lbl: "ARR" }
+            { x: 394, y: 58, lbl: "DEP" },
+            { x: 280, y: 108, lbl: "WP01" },
+            { x: 188, y: 135, lbl: "WP02" },
+            { x: 130, y: 100, lbl: "WP03" },
+            { x: 144, y: 141, lbl: "ARR" }
           ]
         : [
-            { x: 304, y: 84, lbl: "DEP" },
-            { x: 234, y: 114, lbl: "WP01" },
-            { x: 184, y: 130, lbl: "WP02" },
-            { x: 150, y: 110, lbl: "WP03" },
-            { x: 160, y: 135, lbl: "ARR" }
+            { x: 332, y: 84, lbl: "DEP" },
+            { x: 254, y: 114, lbl: "WP01" },
+            { x: 200, y: 130, lbl: "WP02" },
+            { x: 162, y: 110, lbl: "WP03" },
+            { x: 174, y: 135, lbl: "ARR" }
           ];
 
       ctx.save();
@@ -1234,18 +1104,28 @@
       wrap.innerHTML = "";
       const cards = DOC_CARDS.filter((c) => state.docFilter === "all" || c.cat === state.docFilter);
       if ($("kDocCountTag")) {
-        $("kDocCountTag").textContent = `${cards.length} CARD${cards.length === 1 ? "" : "S"}`;
+        $("kDocCountTag").textContent = state.docFilter === "partA"
+          ? "PART A · 16 FILES"
+          : state.docFilter === "partB"
+            ? "PART B · 10 FILES"
+            : state.docFilter === "tweaks"
+              ? "USB & ~DS"
+              : "26 FILES (A+B)";
       }
       cards.forEach((c) => {
         const el = document.createElement("div");
         el.className = "doc-card";
+        const filesHtml = c.files
+          ? `<ul class="doc-file-list">${c.files.map((f) => `<li>${f}</li>`).join("")}</ul>`
+          : "";
         el.innerHTML = `
           <div class="doc-card-head">
             <span>${c.title}</span>
-            <span>${c.ref}</span>
+            <span class="doc-badge">${c.badge || c.ref}</span>
           </div>
           <div class="doc-card-body">
             <div>${c.summary}</div>
+            ${filesHtml}
             <div class="doc-fix-box">${c.fix}</div>
           </div>
         `;
@@ -1281,7 +1161,11 @@
         docs: "Offline Kindle Doc Hub"
       };
       if ($("kHeaderTitle")) $("kHeaderTitle").textContent = titles[state.kView] || "Kindle ePaper";
-      if ($("kViewBadge")) $("kViewBadge").textContent = (titles[state.kView] || "KINDLE EPAPER").toUpperCase();
+      if ($("kViewBadge")) {
+        $("kViewBadge").textContent = state.kView === "docs"
+          ? "DOC HUB (PART A & B)"
+          : (titles[state.kView] || "KINDLE EPAPER").toUpperCase();
+      }
       if ($("kStatusLine")) {
         $("kStatusLine").textContent =
           `WORST-CASE 0L CREW · RO TRIGGER: <50% · PULL: ${state.lastPull}`;
@@ -1400,6 +1284,35 @@
         btn.classList.add("selected");
         renderDocs();
       });
+    });
+
+    onClick("btnOpenDocHub", () => {
+      $("mainTabKindle").click();
+      state.kView = "docs";
+      document.querySelectorAll("[data-kview]").forEach((b) => b.classList.toggle("active", b.dataset.kview === "docs"));
+      renderAll();
+      toast("Kindle Doc Hub (Part A & B) active");
+    });
+
+    onClick("btnCopyUsbManifest", () => {
+      const txt = DOC_CARDS.flatMap((c) => [
+        `# ${c.title} (${c.badge})`,
+        ...(c.files || [])
+      ]).join("
+");
+      const box = $("usbManifestBox");
+      if (box) {
+        box.textContent = txt;
+        box.classList.toggle("hidden");
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(
+          () => toast("Copied Part A & B USB file list & toggled manifest"),
+          () => toast("Toggled Part A & B USB manifest below")
+        );
+      } else {
+        toast("Toggled Part A & B USB manifest below");
+      }
     });
 
     onClick("btnModePre", () => {
