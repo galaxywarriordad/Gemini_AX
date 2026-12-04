@@ -1,9 +1,10 @@
-import { useState, type PointerEvent } from 'react';
+import { useMemo, useState, type PointerEvent } from 'react';
 import {
   button,
   chartDeck,
   flacTracks,
   targets,
+  type MarineStreamHealth,
   type NavProfile,
   type TelemetryState,
 } from '@/types/marineUi';
@@ -14,13 +15,324 @@ const DEFAULT_BUFFER_M = 0.8;
 const DEFAULT_FOUR_COLOUR_DEPTH = true;
 const DEFAULT_SOUNDINGS_S = true;
 
-export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
+const AIS_STALE_THRESHOLD_MS = 600000;
+const GNSS_MAX_AGE_MS = 5000;
+const NAV_MAX_AGE_MS = 2000;
+const CPA_ALERT_THRESHOLD_NM = 1.0;
+
+type CpaWatchTone = 'alert' | 'staleAis' | 'delayedNav' | 'nominal';
+
+export interface EvaluatedStreamHealth {
+  ais: {
+    valid: boolean;
+    ageMs: number;
+    thresholdMs: number;
+    staleByAge: boolean;
+    forcedStaleFeed: boolean;
+  };
+  gnss: {
+    valid: boolean;
+    ageMs: number;
+    thresholdMs: number;
+    datumOk: boolean;
+    delayedByAge: boolean;
+  };
+  nav: {
+    valid: boolean;
+    ageMs: number;
+    thresholdMs: number;
+    delayedByAge: boolean;
+  };
+  allFreshAndValid: boolean;
+}
+
+export interface CpaWatchClassification {
+  stateKey:
+    | 'LIVE_CLOSING_ALERT'
+    | 'STALE_AIS_UNVERIFIED_CLOSING'
+    | 'OWN_SHIP_FIX_NAV_DELAYED'
+    | 'NOMINAL_WATCH';
+  badge: string;
+  headline: string;
+  detail: string;
+  tone: CpaWatchTone;
+  listenOnlyNote: string;
+}
+
+function safeNum(val: unknown, fallback: number): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function normalize360(deg: number): number {
+  const res = safeNum(deg, 0) % 360;
+  return res < 0 ? res + 360 : res;
+}
+
+function degToRad(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+
+export function evaluateStreamHealth({
+  aisHealth,
+  gnssHealth,
+  navHealth,
+  wgs84DatumOk,
+  staleFeed,
+}: {
+  aisHealth?: Partial<MarineStreamHealth>;
+  gnssHealth?: Partial<MarineStreamHealth>;
+  navHealth?: Partial<MarineStreamHealth>;
+  wgs84DatumOk?: boolean;
+  staleFeed?: boolean;
+}): EvaluatedStreamHealth {
+  const forcedStaleFeed = Boolean(staleFeed);
+
+  const aisAgeMs = Math.max(0, safeNum(aisHealth?.ageMs, 42000));
+  const aisExplicitValid = aisHealth?.valid !== undefined ? Boolean(aisHealth.valid) : true;
+  const aisFreshByAge = aisAgeMs <= AIS_STALE_THRESHOLD_MS;
+  const aisValid = aisExplicitValid && aisFreshByAge && !forcedStaleFeed;
+
+  const gnssAgeMs = Math.max(0, safeNum(gnssHealth?.ageMs, 850));
+  const gnssExplicitValid = gnssHealth?.valid !== undefined ? Boolean(gnssHealth.valid) : true;
+  const datumOk = wgs84DatumOk !== undefined ? Boolean(wgs84DatumOk) : true;
+  const gnssFreshByAge = gnssAgeMs <= GNSS_MAX_AGE_MS;
+  const gnssValid = gnssExplicitValid && gnssFreshByAge && datumOk;
+
+  const navAgeMs = Math.max(0, safeNum(navHealth?.ageMs, 450));
+  const navExplicitValid = navHealth?.valid !== undefined ? Boolean(navHealth.valid) : true;
+  const navFreshByAge = navAgeMs <= NAV_MAX_AGE_MS;
+  const navValid = navExplicitValid && navFreshByAge;
+
+  return {
+    ais: {
+      valid: aisValid,
+      ageMs: aisAgeMs,
+      thresholdMs: AIS_STALE_THRESHOLD_MS,
+      staleByAge: !aisFreshByAge,
+      forcedStaleFeed,
+    },
+    gnss: {
+      valid: gnssValid,
+      ageMs: gnssAgeMs,
+      thresholdMs: GNSS_MAX_AGE_MS,
+      datumOk,
+      delayedByAge: !gnssFreshByAge,
+    },
+    nav: {
+      valid: navValid,
+      ageMs: navAgeMs,
+      thresholdMs: NAV_MAX_AGE_MS,
+      delayedByAge: !navFreshByAge,
+    },
+    allFreshAndValid: aisValid && gnssValid && navValid,
+  };
+}
+
+export function computeTargetCpaGeometry({
+  rangeNm,
+  bearingDeg,
+  targetSpeedKn,
+  targetCourseDeg,
+  ownSogKn,
+  ownCogDeg,
+}: {
+  rangeNm: number;
+  bearingDeg: number;
+  targetSpeedKn: number;
+  targetCourseDeg: number;
+  ownSogKn: number;
+  ownCogDeg: number;
+}) {
+  const rng = Math.max(0.05, safeNum(rangeNm, 1.5));
+  const brgRad = degToRad(normalize360(bearingDeg));
+  const rx0 = rng * Math.sin(brgRad);
+  const ry0 = rng * Math.cos(brgRad);
+
+  const ownCogRad = degToRad(normalize360(ownCogDeg));
+  const vxOwn = Math.max(0, safeNum(ownSogKn, 5.5)) * Math.sin(ownCogRad);
+  const vyOwn = Math.max(0, safeNum(ownSogKn, 5.5)) * Math.cos(ownCogRad);
+
+  const tgtCrsRad = degToRad(normalize360(targetCourseDeg));
+  const vxTgt = Math.max(0, safeNum(targetSpeedKn, 8.0)) * Math.sin(tgtCrsRad);
+  const vyTgt = Math.max(0, safeNum(targetSpeedKn, 8.0)) * Math.cos(tgtCrsRad);
+
+  const rvx = vxTgt - vxOwn;
+  const rvy = vyTgt - vyOwn;
+  const relSpeedSq = rvx * rvx + rvy * rvy;
+
+  let tcpaHours = 0;
+  let isClosing = false;
+
+  if (relSpeedSq > 1e-5) {
+    const dot = rx0 * rvx + ry0 * rvy;
+    if (dot < 0) {
+      isClosing = true;
+      tcpaHours = -dot / relSpeedSq;
+    }
+  }
+
+  const cpaX = rx0 + rvx * tcpaHours;
+  const cpaY = ry0 + rvy * tcpaHours;
+  const cpaNm = isClosing ? Math.hypot(cpaX, cpaY) : rng;
+  const tcpaMin = isClosing ? tcpaHours * 60 : null;
+
+  return {
+    rx0,
+    ry0,
+    cpaX,
+    cpaY,
+    cpaNm,
+    tcpaMin,
+    isClosing,
+  };
+}
+
+export function classifyCpaWatchState({
+  nearestCpaNm,
+  isClosing,
+  tcpaMin,
+  streamHealth,
+}: {
+  nearestCpaNm: number;
+  isClosing: boolean;
+  tcpaMin: number | null;
+  streamHealth: EvaluatedStreamHealth;
+}): CpaWatchClassification {
+  const cpaVal = safeNum(nearestCpaNm, 99);
+  const isCpaUnderThreshold = cpaVal < CPA_ALERT_THRESHOLD_NM;
+  const isClosingOrClose = isCpaUnderThreshold || Boolean(isClosing);
+  const ownShipDelayed = !streamHealth.gnss.valid || !streamHealth.nav.valid;
+  const aisDelayedOrStale = !streamHealth.ais.valid;
+
+  if (isCpaUnderThreshold && streamHealth.allFreshAndValid) {
+    return {
+      stateKey: 'LIVE_CLOSING_ALERT',
+      badge: 'LIVE CPA ALERT',
+      headline: `LIVE CLOSING · CPA ${cpaVal.toFixed(1)} nm`,
+      detail:
+        tcpaMin !== null && Number.isFinite(tcpaMin)
+          ? `TCPA ${tcpaMin.toFixed(1)}m · AIS, GNSS (WGS84) & Nav fresh. Keep visual lookout + CPA watch.`
+          : 'CPA < 1.0 nm with fresh streams. Keep visual lookout + AIS/CPA watch.',
+      tone: 'alert',
+      listenOnlyNote: 'Listen-only advisory: verify visually before any course change.',
+    };
+  }
+
+  if (isClosingOrClose && aisDelayedOrStale) {
+    const ageSec = Math.round(streamHealth.ais.ageMs / 1000);
+    return {
+      stateKey: 'STALE_AIS_UNVERIFIED_CLOSING',
+      badge: 'AIS STALE — UNVERIFIED CLOSING',
+      headline: `STALE AIS (${ageSec}s) · UNVERIFIED CPA ${cpaVal.toFixed(1)} nm`,
+      detail: streamHealth.ais.forcedStaleFeed
+        ? 'Stale feed active on AIS stream; target track may lag real-time motion.'
+        : `AIS age ${streamHealth.ais.ageMs.toLocaleString()} ms (> 600,000 ms); do not act on stale AIS alone.`,
+      tone: 'staleAis',
+      listenOnlyNote: 'Listen-only advisory: check visual/radar before altering course.',
+    };
+  }
+
+  if (ownShipDelayed && isClosingOrClose) {
+    const reasons: string[] = [];
+    if (!streamHealth.gnss.valid) {
+      reasons.push(
+        !streamHealth.gnss.datumOk
+          ? 'WGS84 unverified'
+          : `GNSS ${streamHealth.gnss.ageMs}ms (>5000ms)`
+      );
+    }
+    if (!streamHealth.nav.valid) {
+      reasons.push(`Nav ${streamHealth.nav.ageMs}ms (>2000ms)`);
+    }
+    return {
+      stateKey: 'OWN_SHIP_FIX_NAV_DELAYED',
+      badge: 'OWN-SHIP FIX/NAV DELAYED',
+      headline: `OWN-SHIP FIX/NAV DELAYED · CPA ${cpaVal.toFixed(1)} nm UNCERTAIN`,
+      detail: `${reasons.join(' · ')}. Own-ship SOG/COG/HDG may lag; rely on visual, radar & compass.`,
+      tone: 'delayedNav',
+      listenOnlyNote: 'Listen-only advisory: own-ship vector uncertain; check visual/compass.',
+    };
+  }
+
+  if (aisDelayedOrStale || ownShipDelayed) {
+    return {
+      stateKey: aisDelayedOrStale ? 'STALE_AIS_UNVERIFIED_CLOSING' : 'OWN_SHIP_FIX_NAV_DELAYED',
+      badge: aisDelayedOrStale ? 'AIS STALE FEED' : 'OWN-SHIP FIX/NAV DELAYED',
+      headline: aisDelayedOrStale
+        ? `AIS STALE (${Math.round(streamHealth.ais.ageMs / 1000)}s) · CPA ${cpaVal.toFixed(1)} nm`
+        : `OWN-SHIP FIX/NAV DELAYED · CPA ${cpaVal.toFixed(1)} nm`,
+      detail: aisDelayedOrStale
+        ? 'AIS target age exceeds freshness threshold.'
+        : 'Own-ship GNSS/WGS84 or Nav/IMU stream delayed.',
+      tone: aisDelayedOrStale ? 'staleAis' : 'delayedNav',
+      listenOnlyNote: 'Listen-only advisory: monitor stream freshness & keep visual watch.',
+    };
+  }
+
+  return {
+    stateKey: 'NOMINAL_WATCH',
+    badge: 'LIVE CPA · STREAMS FRESH',
+    headline: `CLEAR CPA ${cpaVal.toFixed(1)} nm · STREAMS FRESH`,
+    detail: `AIS (${Math.round(streamHealth.ais.ageMs / 1000)}s), GNSS (${streamHealth.gnss.ageMs}ms, WGS84), and Nav (${streamHealth.nav.ageMs}ms) fresh.`,
+    tone: 'nominal',
+    listenOnlyNote: 'Listen-only advisory: routine watchkeeping.',
+  };
+}
+
+export function CpaPlot({
+  staleFeed,
+  telemetry,
+}: {
+  staleFeed: boolean;
+  telemetry?: TelemetryState;
+}) {
   const [rangeNm, setRangeNm] = useState<5 | 10 | 15>(5);
   const [selectedIdx, setSelectedIdx] = useState(0);
 
   const scale = rangeNm === 5 ? 1 : rangeNm === 10 ? 0.55 : 0.38;
-  const alerts = targets.filter((t) => t.cpa < 1.0).length;
   const activeTarget = targets[selectedIdx] ?? targets[0];
+  const nearestTarget = targets.reduce(
+    (best, curr) => (curr.cpa < best.cpa ? curr : best),
+    targets[0]
+  );
+  const alerts = targets.filter((t) => t.cpa < CPA_ALERT_THRESHOLD_NM).length;
+
+  const streamHealth = useMemo(
+    () =>
+      evaluateStreamHealth({
+        aisHealth: telemetry?.trafficPower?.aisHealth,
+        gnssHealth: telemetry?.nav?.gnssHealth,
+        navHealth: telemetry?.nav?.navHealth,
+        wgs84DatumOk: telemetry?.nav?.wgs84DatumOk ?? telemetry?.wgs84DatumOk,
+        staleFeed,
+      }),
+    [telemetry, staleFeed]
+  );
+
+  const selectedGeometry = useMemo(
+    () =>
+      computeTargetCpaGeometry({
+        rangeNm: activeTarget.range,
+        bearingDeg: 255 + selectedIdx * 28,
+        targetSpeedKn: activeTarget.speed,
+        targetCourseDeg: 135 + selectedIdx * 18,
+        ownSogKn: safeNum(telemetry?.nav?.sogKn ?? telemetry?.sogKn, 5.5),
+        ownCogDeg: safeNum(telemetry?.nav?.cogDeg ?? telemetry?.cogDeg, 242),
+      }),
+    [activeTarget, selectedIdx, telemetry]
+  );
+
+  const watchState = useMemo(
+    () =>
+      classifyCpaWatchState({
+        nearestCpaNm: nearestTarget.cpa,
+        isClosing: selectedGeometry.isClosing || nearestTarget.cpa < CPA_ALERT_THRESHOLD_NM,
+        tcpaMin: selectedGeometry.tcpaMin,
+        streamHealth,
+      }),
+    [nearestTarget.cpa, selectedGeometry.isClosing, selectedGeometry.tcpaMin, streamHealth]
+  );
 
   const coords = [
     { x: 112, y: 78 },
@@ -31,9 +343,25 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
     { x: 84, y: 66 },
   ];
 
+  const badgeClass =
+    watchState.tone === 'alert'
+      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+      : watchState.tone === 'staleAis'
+      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
+      : watchState.tone === 'delayedNav'
+      ? 'border-[#F97316] bg-[#271307] text-[#FB923C]'
+      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
+
+  const statusTextClass =
+    watchState.tone === 'alert'
+      ? 'text-[#EF4444]'
+      : watchState.tone === 'staleAis' || watchState.tone === 'delayedNav'
+      ? 'text-[#F59E0B]'
+      : 'text-[#38BDF8]';
+
   return (
     <div className="flex h-full min-h-0 flex-col justify-between overflow-hidden bg-[#090A0D] p-2 text-[#F59E0B] tabular-nums">
-      <div className="flex shrink-0 items-center justify-between gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
         <div className="flex items-center gap-1.5">
           {([5, 10, 15] as const).map((nm) => {
             const active = rangeNm === nm;
@@ -53,9 +381,30 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
             );
           })}
         </div>
-        <span className="shrink-0 rounded border border-[#EF4444] bg-[#240B0E] px-2 py-0.5 text-[10px] font-bold text-[#EF4444]">
-          {alerts} CPA &lt; 1.0 NM · {rangeNm}NM
-        </span>
+
+        <div className="flex flex-wrap items-center gap-1 font-mono text-[9px] font-bold">
+          <span className={`rounded border px-1.5 py-0.5 ${badgeClass}`}>
+            {watchState.badge} · {alerts} &lt;1.0NM
+          </span>
+          <span
+            className={`rounded border px-1.5 py-0.5 ${
+              streamHealth.ais.valid
+                ? 'border-[#22C55E]/40 bg-[#09150E] text-[#22C55E]'
+                : 'border-[#F59E0B]/50 bg-[#261B0A] text-[#F59E0B]'
+            }`}
+          >
+            AIS {streamHealth.ais.valid ? 'OK' : 'STALE'} ({Math.round(streamHealth.ais.ageMs / 1000)}s)
+          </span>
+          <span
+            className={`rounded border px-1.5 py-0.5 ${
+              streamHealth.gnss.valid && streamHealth.nav.valid
+                ? 'border-[#22C55E]/40 bg-[#09150E] text-[#22C55E]'
+                : 'border-[#F97316]/50 bg-[#271307] text-[#FB923C]'
+            }`}
+          >
+            FIX/NAV {streamHealth.gnss.valid && streamHealth.nav.valid ? 'OK' : 'DELAYED'}
+          </span>
+        </div>
       </div>
 
       <div className="my-0.5 flex min-h-0 flex-1 items-center justify-center overflow-hidden">
@@ -97,9 +446,13 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
             const dy = (base.y - 102) * scale;
             const px = +(115 + dx).toFixed(1);
             const py = +(102 + dy).toFixed(1);
-            const danger = t.cpa < 1.0;
+            const danger = t.cpa < CPA_ALERT_THRESHOLD_NM;
             const selected = i === selectedIdx;
-            const color = danger ? '#EF4444' : '#22C55E';
+            const color = !streamHealth.ais.valid
+              ? '#F59E0B'
+              : danger
+              ? '#EF4444'
+              : '#22C55E';
             return (
               <g
                 key={t.name}
@@ -126,8 +479,9 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
                     y1={py}
                     x2="115"
                     y2="102"
-                    stroke="#EF4444"
+                    stroke={color}
                     strokeWidth="1.4"
+                    strokeDasharray={!streamHealth.ais.valid ? '3 2' : undefined}
                   />
                 )}
                 <text
@@ -148,7 +502,7 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
 
       <div className="grid shrink-0 grid-cols-6 gap-1 text-[9px]">
         {targets.map((t, i) => {
-          const danger = t.cpa < 1.0;
+          const danger = t.cpa < CPA_ALERT_THRESHOLD_NM;
           const selected = i === selectedIdx;
           return (
             <button
@@ -158,6 +512,8 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
               className={`min-w-0 cursor-pointer truncate rounded border px-1.5 py-1 text-left ${
                 selected
                   ? 'border-[#38BDF8] bg-[#0B1926]'
+                  : !streamHealth.ais.valid
+                  ? 'border-[#F59E0B]/50 bg-[#261B0A]/60'
                   : danger
                   ? 'border-[#EF4444]/60 bg-[#240B0E]/60'
                   : 'border-[#22C55E]/40 bg-[#09150E]/60'
@@ -165,7 +521,11 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
             >
               <div
                 className={`truncate font-bold ${
-                  danger ? 'text-[#EF4444]' : 'text-[#22C55E]'
+                  !streamHealth.ais.valid
+                    ? 'text-[#F59E0B]'
+                    : danger
+                    ? 'text-[#EF4444]'
+                    : 'text-[#22C55E]'
                 }`}
               >
                 {i + 1}·{t.name}
@@ -179,13 +539,10 @@ export function CpaPlot({ staleFeed }: { staleFeed: boolean }) {
       </div>
 
       <div
-        className={`mt-1 shrink-0 truncate border-t border-[#F59E0B]/30 pt-1 text-[10px] font-semibold ${
-          staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
-        }`}
+        className={`mt-1 shrink-0 truncate border-t border-[#F59E0B]/30 pt-1 font-mono text-[10px] font-semibold ${statusTextClass}`}
       >
-        {staleFeed
-          ? 'STALE WATCHDOG · AIS TARGETS MAY BE DELAYED'
-          : `AIS-catcher -x · ${activeTarget.name} R${activeTarget.range}nm CPA${activeTarget.cpa}nm · ${rangeNm}NM`}
+        {watchState.headline} · {activeTarget.name} R{activeTarget.range}nm CPA{activeTarget.cpa}nm ·{' '}
+        {watchState.listenOnlyNote}
       </div>
     </div>
   );
