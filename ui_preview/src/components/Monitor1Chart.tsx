@@ -6,7 +6,7 @@ import {
   loadKapDemoManifest,
   type KapDemoManifest,
   type KapZoomIndexEntry,
-} from '@/components/kapDemoManifest';
+} from './kapDemoManifest';
 
 export type { KapDemoManifest, KapZoomIndexEntry };
 export { DEFAULT_KAP_DEMO_MANIFEST, KAP_DEMO_MANIFEST_URL };
@@ -110,8 +110,8 @@ function computeTileGrid(
         z: zoom,
         leftPct: c * tileW - offsetX,
         topPct: r * tileH - offsetY,
-        widthPct: tileW + 0.15,
-        heightPct: tileH + 0.15,
+        widthPct: tileW + 0.25,
+        heightPct: tileH + 0.25,
       });
     }
   }
@@ -195,12 +195,9 @@ function isTileInZoomIndex(
   if (!zoomIndex) return false;
   const entry = zoomIndex[String(t.z)];
   if (!entry) return false;
-  return (
-    t.x >= entry.xRange[0] &&
-    t.x <= entry.xRange[1] &&
-    t.y >= entry.yRange[0] &&
-    t.y <= entry.yRange[1]
-  );
+  const xOk = !entry.xRange || (t.x >= entry.xRange[0] && t.x <= entry.xRange[1]);
+  const yOk = !entry.yRange || (t.y >= entry.yRange[0] && t.y <= entry.yRange[1]);
+  return xOk && yOk;
 }
 
 const SATELLITE_TILE_TEMPLATE =
@@ -297,10 +294,6 @@ export function DemoChartTilesContainer({
     };
   }, [activeLat, activeLon, zoom]);
 
-  // FIX: Previously, when manifest.availableTiles only listed a sparse subset (or fallback default
-  // had only 2 entries), availableTileSet.has(key) rejected 15 of the 16 tiles in the 4x4 grid!
-  // Now we check zoomIndex range OR inKapBounds so all 16 tiles in the 4x4 grid attempt to load,
-  // and only individual missing tiles are hidden via onError (kapErrors).
   const kapCandidateTiles = useMemo(() => {
     if (!showKapDemo) return [];
     return tiles.filter((t) => {
@@ -417,12 +410,9 @@ export function DemoChartTilesContainer({
     <div
       className={`relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-[#F59E0B]/40 ${surfaceBg} select-none`}
     >
-      {/* Top Control & Telemetry Strip */}
       <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-[#F59E0B]/30 bg-[#090A0D]/95 px-2 py-1 font-mono text-[9.5px]">
         <div className="flex flex-wrap items-center gap-1">
-          <span className="rounded bg-[#1E293B] px-1.5 py-0.5 font-bold text-[#38BDF8]">
-            4×4 MAP
-          </span>
+          <span className="rounded bg-[#1E293B] px-1.5 py-0.5 font-bold text-[#38BDF8]">4x4 MAP</span>
           <button
             type="button"
             onClick={() =>
@@ -487,7 +477,7 @@ export function DemoChartTilesContainer({
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#CBD5E1]'
             }`}
           >
-            10NM·SOLENT
+            10NM-SOLENT
           </button>
           <button
             type="button"
@@ -499,18 +489,10 @@ export function DemoChartTilesContainer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[9px] text-[#F8FAFC]">
-          <span>
-            COG <b className="text-[#22C55E]">{cogPad}°</b>
-          </span>
-          <span>
-            SOG <b className="text-[#38BDF8]">{safeNum(telemetry?.sogKn, 5.2).toFixed(1)}k</b>
-          </span>
-          <span>
-            HDG <b>{hdgPad}°</b>
-          </span>
-          <span>
-            UKC <b className="text-[#22C55E]">{ukcLabel}</b>
-          </span>
+          <span>COG <b className="text-[#22C55E]">{cogPad}</b></span>
+          <span>SOG <b className="text-[#38BDF8]">{safeNum(telemetry?.sogKn, 5.2).toFixed(1)}k</b></span>
+          <span>HDG <b>{hdgPad}</b></span>
+          <span>UKC <b className="text-[#22C55E]">{ukcLabel}</b></span>
           <span>HURST N (4.3nm)</span>
           {onOpenOpenCpn && (
             <button
@@ -524,16 +506,22 @@ export function DemoChartTilesContainer({
         </div>
       </div>
 
-      {/* Interactive 4x4 Tile Viewport */}
       <div
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
         onWheel={handleWheel}
-        className="relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[#0E1824] active:cursor-grabbing"
+        className="relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[#152232] active:cursor-grabbing"
       >
-        {/* Layer 1: Satellite Base Tiles (Full 4x4 coverage across right & bottom edges) */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 55% 48%, #29415c 0%, #1c2f44 58%, #152232 100%)',
+          }}
+        />
+
         {showSatellite &&
           !satAllFailed &&
           tiles.map((t) => {
@@ -558,7 +546,6 @@ export function DemoChartTilesContainer({
             );
           })}
 
-        {/* Layer 2: Local KAP-Demo Raster Chart Tiles (All 16 4x4 cells in bounds/zoomIndex) */}
         {showKapDemo &&
           kapCandidateTiles.map((t) => {
             const key = `${t.z}/${t.x}/${t.y}`;
@@ -582,7 +569,6 @@ export function DemoChartTilesContainer({
             );
           })}
 
-        {/* Layer 3: OpenSeaMap Seamark Overlay Tiles */}
         {showOpenSeaMap &&
           !osmAllFailed &&
           tiles.map((t) => {
@@ -607,7 +593,6 @@ export function DemoChartTilesContainer({
             );
           })}
 
-        {/* Layer 4: Met Office Weather Tile Overlay (when template provided) */}
         {showMetOffice &&
           moData?.tileUrlTemplate &&
           tiles.map((t) => {
@@ -634,13 +619,11 @@ export function DemoChartTilesContainer({
             );
           })}
 
-        {/* Layer 5: Vector Navigation, Range Rings, Track & Landmark Overlay */}
         <svg
           viewBox="0 0 480 256"
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
-          {/* Subtle tile grid boundary lines */}
           <line x1="120" y1="0" x2="120" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
           <line x1="240" y1="0" x2="240" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
           <line x1="360" y1="0" x2="360" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
@@ -648,7 +631,6 @@ export function DemoChartTilesContainer({
           <line x1="0" y1="128" x2="480" y2="128" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
           <line x1="0" y1="192" x2="480" y2="192" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
 
-          {/* Shoal / Safety Depth Contour */}
           <path
             d="M 48 196 Q 160 174, 270 186 T 448 180"
             fill="none"
@@ -658,83 +640,34 @@ export function DemoChartTilesContainer({
             opacity="0.85"
           />
 
-          {/* Range Rings around own-ship */}
-          <circle
-            cx="240"
-            cy="128"
-            r="44"
-            fill="none"
-            stroke={ringStroke}
-            strokeWidth="0.9"
-            strokeDasharray="3 3"
-            opacity="0.65"
-          />
-          <circle
-            cx="240"
-            cy="128"
-            r="84"
-            fill="none"
-            stroke={ringStroke}
-            strokeWidth="0.9"
-            strokeDasharray="3 3"
-            opacity="0.45"
-          />
+          <circle cx="240" cy="128" r="44" fill="none" stroke={ringStroke} strokeWidth="0.9" strokeDasharray="3 3" opacity="0.65" />
+          <circle cx="240" cy="128" r="84" fill="none" stroke={ringStroke} strokeWidth="0.9" strokeDasharray="3 3" opacity="0.45" />
 
-          {/* Solent -> Cowes / Hurst Corridor Track */}
-          <polyline
-            fill="none"
-            stroke="#22C55E"
-            strokeWidth="2.4"
-            points="92,190 175,156 240,128 335,88 395,74"
-          />
+          <polyline fill="none" stroke="#22C55E" strokeWidth="2.4" points="92,190 175,156 240,128 335,88 395,74" />
 
-          {/* Waypoints & Landmarks */}
           <circle cx="175" cy="156" r="3.5" fill="#F59E0B" stroke="#090A0D" strokeWidth="1" />
           <circle cx="335" cy="88" r="3.5" fill="#22C55E" stroke="#090A0D" strokeWidth="1" />
 
-          {/* COG & HDG Vectors */}
           <line x1="240" y1="128" x2={cogX} y2={cogY} stroke="#22C55E" strokeWidth="1.8" />
-          <line
-            x1="240"
-            y1="128"
-            x2={hdgX}
-            y2={hdgY}
-            stroke="#38BDF8"
-            strokeWidth="1.5"
-            strokeDasharray="3 2"
-          />
-          <line
-            x1="240"
-            y1="128"
-            x2={wpX}
-            y2={wpY}
-            stroke="#F59E0B"
-            strokeWidth="1.2"
-            strokeDasharray="2 2"
-          />
+          <line x1="240" y1="128" x2={hdgX} y2={hdgY} stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="3 2" />
+          <line x1="240" y1="128" x2={wpX} y2={wpY} stroke="#F59E0B" strokeWidth="1.2" strokeDasharray="2 2" />
 
-          {/* Wind Barb Indicator */}
           <circle cx="398" cy="58" r="16" fill="#090A0D" fillOpacity="0.7" stroke="#38BDF8" strokeWidth="1" />
           <line x1="398" y1="58" x2={windEndX} y2={windEndY} stroke="#FBBF24" strokeWidth="2" />
 
-          {/* Own-Ship Marker */}
           <circle cx="240" cy="128" r="5" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.5" />
         </svg>
 
-        {/* Met Office Summary Box */}
         {showMetOffice && (
           <div className="pointer-events-none absolute right-2.5 top-2.5 rounded border border-[#38BDF8]/50 bg-[#090A0D]/90 px-2.5 py-1.5 font-mono text-[9px] text-[#F8FAFC]">
-            <div className="font-bold text-[#38BDF8]">
-              {moData?.sourceLabel || 'MET OFFICE · SOLENT / WIGHT'}
-            </div>
+            <div className="font-bold text-[#38BDF8]">{moData?.sourceLabel || 'MET OFFICE - SOLENT / WIGHT'}</div>
             <div className="text-[#CBD5E1]">
-              WND {Math.round(effWindKn)}G{Math.round(effGustKn)}k · {effBaroHpa.toFixed(1)}hPa ({String(effBaro3h)})
-              {effPrecip > 0 ? ` · ${effPrecip.toFixed(1)}mm/h` : ''}
+              WND {Math.round(effWindKn)}G{Math.round(effGustKn)}k - {effBaroHpa.toFixed(1)}hPa ({String(effBaro3h)})
+              {effPrecip > 0 ? ` - ${effPrecip.toFixed(1)}mm/h` : ''}
             </div>
           </div>
         )}
 
-        {/* Chart Feature Labels */}
         <div className="pointer-events-none absolute right-12 top-16 rounded border border-[#22C55E]/60 bg-[#09150E]/90 px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-[#22C55E]">
           PORT: SOLENT
         </div>
@@ -745,23 +678,21 @@ export function DemoChartTilesContainer({
           ISLE OF WIGHT (N SHORE)
         </div>
 
-        {/* Stale Feed Warning Pill */}
         {staleFeed && (
           <div className="pointer-events-none absolute left-2.5 top-2.5 rounded border border-[#EF4444] bg-[#2A0B0E]/95 px-2 py-0.5 font-mono text-[9px] font-bold text-[#FCA5A5]">
             STALE CHART/GNSS WATCHDOG
           </div>
         )}
 
-        {/* Bottom Telemetry & Tile Coverage Strip */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 bg-[#090A0D]/95 px-2.5 py-1 font-mono text-[8.5px]">
           <span className="text-[#38BDF8]">
-            4×4 TILES · {latDeg}°{latHem} {lonDeg}°{lonHem} · {viewBounds.north.toFixed(2)}..
-            {viewBounds.south.toFixed(2)} · SAF {safetyDepth}m · UKC {ukcLabel} · {scaleLabel}
+            4x4 TILES - {latDeg}{latHem} {lonDeg}{lonHem} - {viewBounds.north.toFixed(2)}..
+            {viewBounds.south.toFixed(2)} - SAF {safetyDepth}m - UKC {ukcLabel} - {scaleLabel}
           </span>
           <span className="text-[#CBD5E1]">
-            4×4 · KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) · OSM:
-            {showOpenSeaMap && !osmAllFailed ? 'ON' : 'OFF'} · SAT:
-            {showSatellite && !satAllFailed ? 'ON' : 'OFF'} · MO:{showMetOffice ? 'DATA' : 'OFF'}
+            4x4 - KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) - OSM:
+            {showOpenSeaMap && !osmAllFailed ? 'ON' : 'OFF'} - SAT:
+            {showSatellite && !satAllFailed ? 'ON' : 'OFF'} - MO:{showMetOffice ? 'DATA' : 'OFF'}
           </span>
         </div>
       </div>
@@ -773,7 +704,7 @@ export function Chart(props: ChartProps) {
   return (
     <DemoChartTilesContainer
       night={props.night ?? true}
-      telemetryStatus={props.telemetryStatus ?? 'UDP NMEA · SIM TICK'}
+      telemetryStatus={props.telemetryStatus ?? 'UDP NMEA - SIM TICK'}
       staleFeed={props.staleFeed ?? false}
       navProfile={props.navProfile}
       telemetry={props.telemetry}
