@@ -20,7 +20,6 @@ const AIS_STALE_THRESHOLD_MS = 600000;
 const GNSS_MAX_AGE_MS = 5000;
 const NAV_MAX_AGE_MS = 2000;
 const CPA_ALERT_THRESHOLD_NM = 1.0;
-const USABLE_BANK_WH_80_DOD = 2867;
 
 type CpaWatchTone = 'alert' | 'staleAis' | 'delayedNav' | 'nominal';
 
@@ -411,27 +410,6 @@ export function WatchMainView({
   const isSquallFlag = gustSpreadKn >= 12 || gustKn >= 28 || windKn >= 22 || baroDelta3h <= -2.0;
   const isWatchFlag = !isSquallFlag && (gustSpreadKn >= 8 || baroDelta3h <= -1.5);
 
-  const batteryPct = safeNum(
-    telemetry?.trafficPower?.batteryPct ?? telemetry?.batteryPct,
-    84
-  );
-  const solarW = safeNum(telemetry?.trafficPower?.solarW ?? telemetry?.solarW, 165);
-  const freezerTempC = safeNum(
-    telemetry?.trafficPower?.freezerTempC ?? telemetry?.freezerTempC,
-    -18.0
-  );
-  const roPct = safeNum(telemetry?.trafficPower?.roPct ?? telemetry?.roPct, 0);
-  const bilgeDry = Boolean(telemetry?.trafficPower?.bilgeDry ?? telemetry?.bilgeDry ?? true);
-  const remainingWh = Math.round((batteryPct / 100) * USABLE_BANK_WH_80_DOD);
-
-  const estDailySolarWh = Math.round(280 * (2.6 + (Math.min(solarW, 300) / 300) * 0.75));
-  const estDailyLoadWh = Math.round(675 + (roPct > 0 ? 180 : 0));
-  const netDailyWh = estDailySolarWh - estDailyLoadWh;
-  const runwayLabel =
-    netDailyWh >= 0
-      ? `+${netDailyWh}Wh/d`
-      : `${Math.max(0.5, (remainingWh / Math.abs(netDailyWh)) * 24).toFixed(0)}h RUN`;
-
   const cpaRingR = (1.0 / rangeNm) * maxR;
   const activeR = Math.min(maxR, (activePreset.range / rangeNm) * maxR);
   const activePt = polarToSvg(180, 180, activeR, activePreset.bearingDeg);
@@ -450,16 +428,6 @@ export function WatchMainView({
 
   const clampedDrop = Math.max(-4, Math.min(4, baroDelta3h));
   const baroBarH = Math.max(4, (Math.abs(clampedDrop) / 4) * 52);
-
-  const socCirc = 2 * Math.PI * 96;
-  const socOffset = socCirc * (1 - Math.max(0, Math.min(100, batteryPct)) / 100);
-  const baroNeedlePt = polarToSvg(
-    120,
-    120,
-    62,
-    310 + Math.max(-35, Math.min(35, baroDelta3h * 12))
-  );
-  const windNeedlePt = polarToSvg(120, 120, 62, windBearing);
 
   const q1ToneClass =
     cpaWatch.tone === 'alert'
@@ -480,13 +448,6 @@ export function WatchMainView({
     : isWatchFlag
     ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
     : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
-
-  const q4ToneClass =
-    batteryPct < 35
-      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-      : netDailyWh < 0 || batteryPct < 60
-      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
 
   return (
     <div className="grid h-full min-h-0 w-full grid-cols-1 grid-rows-[60fr_40fr] gap-1.5 overflow-hidden bg-[#090A0D] p-1.5 text-[#F59E0B] tabular-nums sm:grid-cols-2">
@@ -817,86 +778,91 @@ export function WatchMainView({
         </div>
       </section>
 
-      {/* Q4: Autonomy Runway, Cold-Chain & Pumps */}
+      {/* Q4: Helm & Passage Diagram */}
       <section
-        aria-label="Autonomy Runway, Cold-Chain and Pumps"
+        aria-label="Helm and Passage Diagram"
         className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#22C55E]/35 bg-[#0D0E12] p-1.5"
       >
         <div className="flex shrink-0 items-center justify-between gap-1">
           <div className="flex min-w-0 items-center gap-1">
             <span className="truncate font-mono text-[11px] font-bold uppercase text-[#F8FAFC]">
-              4 · RUNWAY &amp; PUMPS
+              4 · HELM &amp; PASSAGE
             </span>
-            <span className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[9px] font-extrabold ${q4ToneClass}`}>
-              {Math.round(batteryPct)}%
+            <span className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[9px] font-extrabold ${q2ToneClass}`}>
+              {shoal.alertLevel}
             </span>
           </div>
           <button
             type="button"
-            onClick={() => onNavigateTab('Water/Pumps')}
+            onClick={() => onNavigateTab('Helm')}
             className="shrink-0 cursor-pointer rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#22C55E]"
           >
-            Water/Pumps →
+            Helm →
           </button>
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-[1.15fr_1fr] gap-1.5">
           <div className="flex min-h-0 items-center justify-center rounded-lg border border-white/10 bg-[#060910] p-1">
             <svg viewBox="0 0 240 240" className="aspect-square h-full max-h-full w-auto max-w-full overflow-visible">
-              <circle cx="120" cy="120" r="96" fill="none" stroke="#1e293b" strokeWidth="1.5" />
-              <circle
-                cx="120"
-                cy="120"
-                r="96"
-                fill="none"
-                stroke={batteryPct < 35 ? '#EF4444' : netDailyWh < 0 ? '#F59E0B' : '#22C55E'}
-                strokeWidth="2.5"
-                strokeDasharray={socCirc}
-                strokeDashoffset={socOffset.toFixed(1)}
-                strokeLinecap="round"
-                transform="rotate(-90 120 120)"
-              />
-              <circle cx="120" cy="120" r="68" fill="none" stroke="#334155" strokeWidth="1" strokeDasharray="3 4" />
-              <line x1="120" y1="120" x2={baroNeedlePt.x.toFixed(1)} y2={baroNeedlePt.y.toFixed(1)} stroke="#38BDF8" strokeWidth="1.6" />
-              <line x1="120" y1="120" x2={windNeedlePt.x.toFixed(1)} y2={windNeedlePt.y.toFixed(1)} stroke="#F59E0B" strokeWidth="1.4" strokeDasharray="4 2" />
-              <text x="120" y="106" textAnchor="middle" fill="#94A3B8" fontSize="9.5" fontWeight="700">
-                2,867Wh @80%
+              <circle cx="120" cy="120" r="96" fill="none" stroke="#1e293b" strokeWidth="1.4" />
+              <circle cx="120" cy="120" r="64" fill="none" stroke="#334155" strokeWidth="1" strokeDasharray="3 4" />
+              <line x1="120" y1="24" x2="120" y2="216" stroke="#1e293b" strokeWidth="0.9" />
+              <line x1="24" y1="120" x2="216" y2="120" stroke="#1e293b" strokeWidth="0.9" />
+              {(() => {
+                const pHdg = polarToSvg(120, 120, 88, hdg);
+                const pCog = polarToSvg(120, 120, 80, ownCog);
+                const pSet = polarToSvg(120, 120, Math.min(72, Math.max(20, setDrift.driftKn * 20)), setDrift.setDeg);
+                return (
+                  <>
+                    <line x1="120" y1="120" x2={pHdg.x.toFixed(1)} y2={pHdg.y.toFixed(1)} stroke="#38BDF8" strokeWidth="1.6" />
+                    <circle cx={pHdg.x.toFixed(1)} cy={pHdg.y.toFixed(1)} r="3.5" fill="#38BDF8" />
+                    <line x1="120" y1="120" x2={pCog.x.toFixed(1)} y2={pCog.y.toFixed(1)} stroke="#22C55E" strokeWidth="1.5" strokeDasharray="4 2" />
+                    <circle cx={pCog.x.toFixed(1)} cy={pCog.y.toFixed(1)} r="3.5" fill="#22C55E" />
+                    <line x1="120" y1="120" x2={pSet.x.toFixed(1)} y2={pSet.y.toFixed(1)} stroke="#F59E0B" strokeWidth="1.8" />
+                    <circle cx={pSet.x.toFixed(1)} cy={pSet.y.toFixed(1)} r="3.5" fill="#F59E0B" />
+                  </>
+                );
+              })()}
+              <text x="120" y="109" textAnchor="middle" fill="#38BDF8" fontSize="9.5" fontWeight="700">
+                HDG {String(Math.round(hdg)).padStart(3, '0')}°
               </text>
-              <text x="120" y="121" textAnchor="middle" fill="#22C55E" fontSize="11" fontWeight="700">
-                {runwayLabel}
+              <text x="120" y="123" textAnchor="middle" fill="#22C55E" fontSize="10.5" fontWeight="700">
+                COG {String(Math.round(ownCog)).padStart(3, '0')}°
               </text>
-              <text x="120" y="136" textAnchor="middle" fill="#F8FAFC" fontSize="10.5" fontWeight="700">
-                {Math.round(batteryPct)}% · {remainingWh.toLocaleString()}Wh
+              <text x="120" y="137" textAnchor="middle" fill="#F8FAFC" fontSize="9.5" fontWeight="700">
+                SOG {ownSog.toFixed(1)}k · {depthM.toFixed(1)}m
               </text>
             </svg>
           </div>
 
           <div className="grid min-h-0 grid-rows-5 gap-0.5 font-mono text-[9px]">
             <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8.5px] text-[#94A3B8]">RUNWAY</span>
-              <span className="truncate font-bold text-[#22C55E]">{runwayLabel}</span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8.5px] text-[#94A3B8]">SOL/65L</span>
-              <span className="truncate font-bold text-[#38BDF8]">
-                {Math.round(solarW)}W · {freezerTempC.toFixed(1)}°C
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8.5px] text-[#94A3B8]">INHIBIT</span>
-              <span className="truncate font-bold text-[#F59E0B]">
-                {roPct > 0 ? 'RO INHIBIT ON' : 'ARMED STBY'}
-              </span>
-            </div>
-            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8.5px] text-[#94A3B8]">BILGE/RO</span>
+              <span className="text-[8.5px] text-[#94A3B8]">HDG/COG</span>
               <span className="truncate font-bold text-[#F8FAFC]">
-                {bilgeDry ? 'DRY' : 'WET'} · RO {Math.round(roPct)}%
+                {String(Math.round(hdg)).padStart(3, '0')}°/{String(Math.round(ownCog)).padStart(3, '0')}°
               </span>
             </div>
             <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
-              <span className="text-[8.5px] text-[#94A3B8]">BANK</span>
-              <span className="truncate font-bold text-[#22C55E]">{remainingWh}Wh</span>
+              <span className="text-[8.5px] text-[#94A3B8]">STW/SOG</span>
+              <span className="truncate font-bold text-[#38BDF8]">
+                {stw.toFixed(1)}/{ownSog.toFixed(1)}k
+              </span>
+            </div>
+            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
+              <span className="text-[8.5px] text-[#94A3B8]">SET/DRF</span>
+              <span className="truncate font-bold text-[#F59E0B]">
+                {String(Math.round(setDrift.setDeg)).padStart(3, '0')}°·{setDrift.driftKn.toFixed(1)}k
+              </span>
+            </div>
+            <div className="flex min-h-0 items-center justify-between rounded border border-white/10 bg-[#060910] px-1.5">
+              <span className="text-[8.5px] text-[#94A3B8]">UKC</span>
+              <span className={`truncate font-bold ${ukcM < 1.5 ? 'text-[#EF4444]' : 'text-[#22C55E]'}`}>
+                {ukcM >= 0 ? `+${ukcM.toFixed(1)}m` : `${ukcM.toFixed(1)}m`}
+              </span>
+            </div>
+            <div className={`flex min-h-0 items-center justify-between rounded border px-1.5 text-[8.5px] font-bold ${q2ToneClass}`}>
+              <span>SHOAL</span>
+              <span className="truncate">{shoal.alertLevel}</span>
             </div>
           </div>
         </div>
