@@ -27,45 +27,68 @@ export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
   name: 'OSM-OpenCPN2-KAP-Channel Demo BBox',
   schemaVersion: 1,
   bounds: {
-    north: 51.1,
-    south: 48.0,
-    west: -6.5,
-    east: 3.9,
+    north: 50.9,
+    south: 43.1,
+    west: -1.65,
+    east: 5.6,
   },
-  zooms: [8, 10, 16],
+  zooms: [8, 10],
   tileUrlTemplate: './charts/kap-demo/{z}/{x}/{y}.png',
+  kapSheetsDetected: 1426,
   availableTiles: [],
 };
 
-export function normalizeKapManifest(raw: Partial<KapDemoManifest> | null | undefined): KapDemoManifest {
+export function normalizeKapManifest(
+  raw: Partial<KapDemoManifest> | null | undefined
+): KapDemoManifest {
   if (!raw) return DEFAULT_KAP_DEMO_MANIFEST;
   const b = raw.bounds;
   const validBounds =
     b &&
     typeof b.north === 'number' &&
+    Number.isFinite(b.north) &&
     typeof b.south === 'number' &&
+    Number.isFinite(b.south) &&
     typeof b.west === 'number' &&
-    typeof b.east === 'number';
+    Number.isFinite(b.west) &&
+    typeof b.east === 'number' &&
+    Number.isFinite(b.east);
+
+  const zooms =
+    Array.isArray(raw.zooms) && raw.zooms.length > 0
+      ? raw.zooms.filter((z): z is number => typeof z === 'number' && Number.isFinite(z))
+      : DEFAULT_KAP_DEMO_MANIFEST.zooms;
+
+  const availableTiles = Array.isArray(raw.availableTiles)
+    ? Array.from(
+        new Set(
+          raw.availableTiles
+            .filter((k): k is string => typeof k === 'string')
+            .map((k) => k.trim())
+            .filter((k) => k.split('/').length === 3)
+        )
+      )
+    : [];
 
   return {
-    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : DEFAULT_KAP_DEMO_MANIFEST.name,
+    name:
+      typeof raw.name === 'string' && raw.name.trim()
+        ? raw.name.trim()
+        : DEFAULT_KAP_DEMO_MANIFEST.name,
     schemaVersion: typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1,
     bounds: validBounds
       ? { north: b.north, south: b.south, west: b.west, east: b.east }
       : DEFAULT_KAP_DEMO_MANIFEST.bounds,
-    zooms:
-      Array.isArray(raw.zooms) && raw.zooms.length > 0
-        ? raw.zooms.filter((z): z is number => typeof z === 'number' && Number.isFinite(z))
-        : DEFAULT_KAP_DEMO_MANIFEST.zooms,
+    zooms,
     tileUrlTemplate:
       typeof raw.tileUrlTemplate === 'string' && raw.tileUrlTemplate.trim()
         ? raw.tileUrlTemplate.trim()
         : DEFAULT_KAP_DEMO_MANIFEST.tileUrlTemplate,
-    kapSheetsDetected: typeof raw.kapSheetsDetected === 'number' ? raw.kapSheetsDetected : undefined,
-    zoomIndex: raw.zoomIndex && typeof raw.zoomIndex === 'object' ? raw.zoomIndex : undefined,
-    availableTiles: Array.isArray(raw.availableTiles)
-      ? raw.availableTiles.filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
-      : [],
+    kapSheetsDetected:
+      typeof raw.kapSheetsDetected === 'number' ? raw.kapSheetsDetected : undefined,
+    zoomIndex:
+      raw.zoomIndex && typeof raw.zoomIndex === 'object' ? raw.zoomIndex : undefined,
+    availableTiles,
   };
 }
 
