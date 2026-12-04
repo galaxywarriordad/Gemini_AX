@@ -1,12 +1,27 @@
 import { useState } from 'react';
 import {
-  monitor1SatelliteImages,
+  monitor1SatelliteImages as externalSatImages,
   type NavProfile,
   type TelemetryState,
 } from '@/types/marineUi';
 
 const OPEN_SEA_MAP_EMBED_URL =
   'https://map.openseamap.org/?zoom=12&lat=50.74&lon=-1.38&layers=BFTFFFTFFTF0FFFFFFFF';
+
+const FALLBACK_SATELLITE_IMAGES = [
+  {
+    src: './wmsMap_2026-12-03T0730.png',
+    label: '07:30 UTC · WMS Overlay',
+  },
+  {
+    src: './wmsMap_2026-12-03T0730_base.png',
+    label: '07:30 UTC · Base Layer',
+  },
+  {
+    src: './wmsMap_2026-12-03T0745.png',
+    label: '07:45 UTC · WMS Overlay',
+  },
+];
 
 const SAT_SHORT_LABELS = ['1 · 07:30', '2 · Base', '3 · 07:45'];
 
@@ -23,6 +38,11 @@ export function Chart({
   navProfile: NavProfile;
   telemetry: TelemetryState;
 }) {
+  const satelliteImages =
+    Array.isArray(externalSatImages) && externalSatImages.length > 0
+      ? externalSatImages
+      : FALLBACK_SATELLITE_IMAGES;
+
   const [viewKind, setViewKind] = useState<'chart' | 'satellite'>('chart');
   const [satIndex, setSatIndex] = useState(0);
   const [nightBoost, setNightBoost] = useState(true);
@@ -31,15 +51,16 @@ export function Chart({
   const safetyDepth = (
     (Number(navProfile?.draftM) || 2.0) + (Number(navProfile?.bufferM) || 0.8)
   ).toFixed(1);
-  const activeSat = monitor1SatelliteImages[satIndex] ?? monitor1SatelliteImages[0];
+  const safeSatIndex =
+    ((satIndex % satelliteImages.length) + satelliteImages.length) % satelliteImages.length;
+  const activeSat = satelliteImages[safeSatIndex] ?? FALLBACK_SATELLITE_IMAGES[0];
   const hdg3 = String(Math.round(Number(telemetry?.hdgDeg) || 0)).padStart(3, '0');
   const cog3 = String(Math.round(Number(telemetry?.cogDeg) || 0)).padStart(3, '0');
 
   const selectSatellite = (idx: number) => {
-    const safeIdx =
-      ((idx % monitor1SatelliteImages.length) + monitor1SatelliteImages.length) %
-      monitor1SatelliteImages.length;
-    setSatIndex(safeIdx);
+    const nextIdx =
+      ((idx % satelliteImages.length) + satelliteImages.length) % satelliteImages.length;
+    setSatIndex(nextIdx);
     setViewKind('satellite');
   };
 
@@ -60,7 +81,7 @@ export function Chart({
       <div className="flex h-6 shrink-0 items-center justify-between gap-1.5 overflow-hidden whitespace-nowrap border-b border-[#38BDF8]/30 bg-[#090D14] px-2 font-mono text-[8px]">
         <span className="min-w-0 truncate font-bold text-[#38BDF8]">
           {viewKind === 'satellite'
-            ? `SAT ${satIndex + 1}/${monitor1SatelliteImages.length} · ${activeSat.label}`
+            ? `SAT ${safeSatIndex + 1}/${satelliteImages.length} · ${activeSat.label}`
             : `OPENSEAMAP · ${(navProfile?.orientation ?? 'North-Up').toUpperCase()} · SAFE ${safetyDepth}M · HDG ${hdg3}° · COG ${cog3}°`}
         </span>
 
@@ -75,8 +96,8 @@ export function Chart({
             </button>
           )}
 
-          {monitor1SatelliteImages.map((img, idx) => {
-            const active = viewKind === 'satellite' && satIndex === idx;
+          {satelliteImages.map((img, idx) => {
+            const active = viewKind === 'satellite' && safeSatIndex === idx;
             const shortLabel = SAT_SHORT_LABELS[idx] ?? `Sat ${idx + 1}`;
             return (
               <button
@@ -133,7 +154,7 @@ export function Chart({
             />
             <div className="pointer-events-none absolute inset-x-1.5 bottom-1 flex items-center justify-between font-mono text-[8px] font-bold text-[#F8FAFC]">
               <span className="rounded bg-[#090A0D]/85 px-1.5 py-0.5 text-[#38BDF8]">
-                {activeSat.label} ({satIndex + 1}/{monitor1SatelliteImages.length})
+                {activeSat.label} ({safeSatIndex + 1}/{satelliteImages.length})
               </span>
               <span className="rounded bg-[#090A0D]/85 px-1.5 py-0.5 text-[#22C55E]">
                 {staleFeed ? 'STALE' : telemetryStatus}
