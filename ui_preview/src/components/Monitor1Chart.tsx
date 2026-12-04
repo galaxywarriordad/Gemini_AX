@@ -174,21 +174,6 @@ function scaleToZoom(chartScaleK: number): number {
   return 8;
 }
 
-function resolveAvailableZoom(desiredZoom: number, availableZooms: number[]): number {
-  if (!availableZooms.length) return desiredZoom;
-  const sorted = [...availableZooms].sort((a, b) => a - b);
-  let best = sorted[0];
-  let bestDiff = Math.abs(best - desiredZoom);
-  for (const z of sorted) {
-    const diff = Math.abs(z - desiredZoom);
-    if (diff < bestDiff || (diff === bestDiff && z < best)) {
-      best = z;
-      bestDiff = diff;
-    }
-  }
-  return best;
-}
-
 function buildTileUrl(template: string, t: TileCoord): string {
   const n = Math.pow(2, t.z);
   return template
@@ -245,31 +230,6 @@ function buildMetOfficeTileUrl(
     );
 }
 
-function findNearestParsedTile(
-  t: TileCoord,
-  entries: ParsedKapTileEntry[],
-  blockedKeys: Set<string>
-): ParsedKapTileEntry | null {
-  if (!entries.length) return null;
-  const sameZoom = entries.filter((e) => e.z === t.z && !blockedKeys.has(e.key));
-  const candidates = sameZoom.length
-    ? sameZoom
-    : entries.filter((e) => !blockedKeys.has(e.key));
-  if (!candidates.length) return null;
-
-  let best: ParsedKapTileEntry | null = null;
-  let bestDist = Number.POSITIVE_INFINITY;
-  for (const e of candidates) {
-    const scale = e.z === t.z ? 1 : Math.pow(2, t.z - e.z);
-    const dist = Math.hypot(e.x * scale - t.x, e.y * scale - t.y);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = e;
-    }
-  }
-  return best;
-}
-
 export function DemoChartTilesContainer({
   night,
   staleFeed,
@@ -292,7 +252,7 @@ export function DemoChartTilesContainer({
   });
   const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
   const [manifestLoaded, setManifestLoaded] = useState(false);
-  const [showKapDemo, setShowKapDemo] = useState(true);
+  const [showKapDemo, setShowKapDemo] = useState(false);
   const [showOpenSeaMap, setShowOpenSeaMap] = useState(true);
   const [showSatellite, setShowSatellite] = useState(true);
   const [showMetOffice, setShowMetOffice] = useState(true);
@@ -379,11 +339,10 @@ export function DemoChartTilesContainer({
   const activeLat = Math.max(-85, Math.min(85, baseLat + mapOffset.dLat));
   const activeLon = Math.max(-180, Math.min(180, baseLon + mapOffset.dLon));
 
-  const desiredZoom = Math.max(
+  const zoom = Math.max(
     8,
     Math.min(16, scaleToZoom(telScaleK) + mapOffset.zoomOffset)
   );
-  const zoom = showKapDemo ? resolveAvailableZoom(desiredZoom, manifest.zooms) : desiredZoom;
 
   const tiles = useMemo(
     () =>
@@ -399,24 +358,16 @@ export function DemoChartTilesContainer({
     [activeLat, activeLon, zoom, canvasSize.width, canvasSize.height]
   );
 
-  const parsedKapEntries = useMemo(() => {
-    const list: ParsedKapTileEntry[] = [];
-    for (const raw of manifest.availableTiles || []) {
-      const parsed = parseKapTileEntry(raw);
-      if (parsed) list.push(parsed);
-    }
-    return list;
-  }, [manifest.availableTiles]);
-
   const exactKapByKey = useMemo(() => {
     const map = new Map<string, ParsedKapTileEntry>();
-    for (const entry of parsedKapEntries) {
-      if (!map.has(entry.key)) {
-        map.set(entry.key, entry);
+    for (const raw of manifest.availableTiles || []) {
+      const parsed = parseKapTileEntry(raw);
+      if (parsed && !map.has(parsed.key)) {
+        map.set(parsed.key, parsed);
       }
     }
     return map;
-  }, [parsedKapEntries]);
+  }, [manifest.availableTiles]);
 
   const viewBounds = useMemo(() => {
     const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
@@ -430,56 +381,20 @@ export function DemoChartTilesContainer({
     };
   }, [activeLat, activeLon, zoom]);
 
-  const kapGridEntries = useMemo(() => {
+  const kapExactEntries = useMemo(() => {
     void errorTick;
-    if (!showKapDemo || !parsedKapEntries.length) return [];
-    const blockedKeys = new Set<string>();
-    for (const entry of parsedKapEntries) {
-      const url = buildKapEntryUrl(manifest.tileUrlTemplate, entry);
-      if (failedUrlsRef.current.has(url)) {
-        blockedKeys.add(entry.key);
-      }
+    if (!showKapDemo) return [];
+    const matched: Array<{ tile: TileCoord; key: string; src: string }> = [];
+    for (const t of tiles) {
+      const key = `${t.z}/${t.x}/${t.y}`;
+      const entry = exactKapByKey.get(key);
+      if (!entry) continue;
+      const src = buildKapEntryUrl(manifest.tileUrlTemplate, entry);
+      if (failedUrlsRef.current.has(src)) continue;
+      matched.push({ tile: t, key, src });
     }
-
-    return tiles.map((t) => {
-      const exactKey = `${t.z}/${t.x}/${t.y}`;
-      const exactEntry = exactKapByKey.get(exactKey);
-      const exactUrl = exactEntry
-        ? buildKapEntryUrl(manifest.tileUrlTemplate, exactEntry)
-        : null;
-      const hasExact = Boolean(
-        exactEntry && exactUrl && !failedUrlsRef.current.has(exactUrl)
-      );
-      const chosen = hasExact
-        ? exactEntry!
-        : findNearestParsedTile(t, parsedKapEntries, blockedKeys);
-      const chosenUrl = chosen
-        ? buildKapEntryUrl(manifest.tileUrlTemplate, chosen)
-        : null;
-      const src =
-        chosenUrl && !failedUrlsRef.current.has(chosenUrl) ? chosenUrl : null;
-
-      return {
-        tile: t,
-        exactKey,
-        resolvedKey: chosen?.key ?? exactKey,
-        isExact: hasExact,
-        src,
-      };
-    });
-  }, [
-    errorTick,
-    showKapDemo,
-    parsedKapEntries,
-    tiles,
-    exactKapByKey,
-    manifest.tileUrlTemplate,
-  ]);
-
-  const kapCandidateTiles = useMemo(
-    () => kapGridEntries.filter((e) => e.isExact).map((e) => e.tile),
-    [kapGridEntries]
-  );
+    return matched;
+  }, [errorTick, showKapDemo, tiles, exactKapByKey, manifest.tileUrlTemplate]);
 
   const satAllFailed = useMemo(() => {
     void errorTick;
@@ -589,7 +504,7 @@ export function DemoChartTilesContainer({
     setUseSolentCorridor(true);
   };
 
-  const activeKapCount = kapCandidateTiles.length;
+  const activeKapCount = kapExactEntries.length;
 
   return (
     <div
@@ -748,35 +663,25 @@ export function DemoChartTilesContainer({
           })}
 
         {showKapDemo &&
-          kapGridEntries.map(({ tile: t, exactKey, src }) => {
-            const cellKey = `kap-${t.z}-${t.x}-${t.y}-${exactKey}`;
-            const failed = Boolean(src && failedUrlsRef.current.has(src));
-            return (
-              <div
-                key={cellKey}
-                style={{
-                  position: 'absolute',
-                  left: `${t.leftPx}px`,
-                  top: `${t.topPx}px`,
-                  width: `${t.widthPx}px`,
-                  height: `${t.heightPx}px`,
-                  transform: 'translateZ(0)',
-                }}
-                className="pointer-events-none overflow-hidden border border-[#38BDF8]/15 bg-[#1b2e44]/60"
-              >
-                {src && !failed && (
-                  <img
-                    src={src}
-                    alt=""
-                    draggable={false}
-                    decoding="async"
-                    onError={() => markUrlFailed(src)}
-                    className="h-full w-full object-cover opacity-90"
-                  />
-                )}
-              </div>
-            );
-          })}
+          kapExactEntries.map(({ tile: t, key, src }) => (
+            <img
+              key={`kap-${key}-${t.leftPx}-${t.topPx}`}
+              src={src}
+              alt=""
+              draggable={false}
+              decoding="async"
+              onError={() => markUrlFailed(src)}
+              style={{
+                position: 'absolute',
+                left: `${t.leftPx}px`,
+                top: `${t.topPx}px`,
+                width: `${t.widthPx}px`,
+                height: `${t.heightPx}px`,
+                transform: 'translateZ(0)',
+              }}
+              className="pointer-events-none object-cover opacity-90"
+            />
+          ))}
 
         {showOpenSeaMap &&
           !osmAllFailed &&
@@ -1004,6 +909,10 @@ export function DemoChartTilesContainer({
           />
         </svg>
 
+        <div className="pointer-events-none absolute left-2.5 top-2.5 rounded border border-[#F59E0B]/70 bg-[#261B0A]/95 px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#FBBF24]">
+          UI PREVIEW ONLY — NOT FOR NAVIGATION
+        </div>
+
         {showMetOffice && (
           <div className="pointer-events-none absolute right-2.5 top-2.5 rounded border border-[#38BDF8]/50 bg-[#090A0D]/90 px-2.5 py-1.5 font-mono text-[9px] text-[#F8FAFC]">
             <div className="font-bold text-[#38BDF8]">{moSourceLabel}</div>
@@ -1026,7 +935,7 @@ export function DemoChartTilesContainer({
         </div>
 
         {staleFeed && (
-          <div className="pointer-events-none absolute left-2.5 top-2.5 rounded border border-[#EF4444] bg-[#2A0B0E]/95 px-2 py-0.5 font-mono text-[9px] font-bold text-[#FCA5A5]">
+          <div className="pointer-events-none absolute left-2.5 top-9 rounded border border-[#EF4444] bg-[#2A0B0E]/95 px-2 py-0.5 font-mono text-[9px] font-bold text-[#FCA5A5]">
             STALE CHART/GNSS WATCHDOG
           </div>
         )}
