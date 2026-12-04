@@ -163,7 +163,7 @@ function App() {
     ? ['3A · Games', '3B · Now playing', '3C · Desktop']
     : [
         'AIS traffic',
-        'Charts (Swipe)',
+        'Charts',
         '2A · Instruments',
         '2B · Weather / MSI',
         '2C · Pumps & Water',
@@ -670,7 +670,7 @@ function App() {
                       <div className="h-[410px] w-full overflow-hidden sm:h-[450px]">
                         {second && secondary === 'AIS traffic' ? (
                           <CpaPlot staleFeed={staleFeed} telemetry={telemetry} />
-                        ) : second && secondary === 'Charts (Swipe)' && !docked ? (
+                        ) : second && secondary === 'Charts' && !docked ? (
                           <SwipeChartDeck
                             chartIndex={chartIndex}
                             onChangeChart={setChartIndex}
