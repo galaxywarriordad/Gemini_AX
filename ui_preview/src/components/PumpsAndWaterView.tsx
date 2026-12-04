@@ -136,7 +136,6 @@ export function PumpsAndWaterView({
         </div>
       </div>
 
-      {/* Runway & House-Bank Polar Dial */}
       <div className="my-1.5 grid shrink-0 grid-cols-1 gap-2 rounded-xl border border-[#22C55E]/35 bg-[#0D0E12] p-2 sm:grid-cols-[165px_1fr]">
         <div className="flex items-center justify-center rounded-lg border border-white/10 bg-[#060910] p-1">
           <svg viewBox="0 0 240 240" className="h-[148px] w-[148px] overflow-visible">
