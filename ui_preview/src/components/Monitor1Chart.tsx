@@ -11,8 +11,10 @@ import {
   DEFAULT_KAP_DEMO_MANIFEST,
   KAP_DEMO_MANIFEST_URL,
   loadKapDemoManifest,
+  parseKapTileEntry,
   type KapDemoManifest,
   type KapZoomIndexEntry,
+  type ParsedKapTileEntry,
 } from './kapDemoManifest';
 
 export type { KapDemoManifest, KapZoomIndexEntry };
@@ -185,6 +187,17 @@ function buildTileUrl(template: string, t: TileCoord): string {
     .replaceAll('{-y}', String(n - 1 - t.y));
 }
 
+function buildKapEntryUrl(template: string, entry: ParsedKapTileEntry): string {
+  const n = Math.pow(2, entry.z);
+  return template
+    .replaceAll('{file}', entry.fileName)
+    .replaceAll('{raw}', entry.raw)
+    .replaceAll('{z}', String(entry.z))
+    .replaceAll('{x}', String(entry.x))
+    .replaceAll('{y}', String(entry.y))
+    .replaceAll('{-y}', String(n - 1 - entry.y));
+}
+
 function buildMetOfficeTileUrl(
   template: string | null | undefined,
   t: TileCoord,
@@ -221,38 +234,29 @@ function buildMetOfficeTileUrl(
     );
 }
 
-function findNearestAvailableKey(
+function findNearestParsedTile(
   t: TileCoord,
-  availableTiles: string[],
+  entries: ParsedKapTileEntry[],
   blockedKeys?: Record<string, boolean>
-): string | null {
-  if (!availableTiles.length) return null;
-  const prefix = `${t.z}/`;
-  const sameZoom = availableTiles.filter(
-    (k) => k.startsWith(prefix) && !blockedKeys?.[k]
-  );
+): ParsedKapTileEntry | null {
+  if (!entries.length) return null;
+  const sameZoom = entries.filter((e) => e.z === t.z && !blockedKeys?.[e.key]);
   const candidates = sameZoom.length
     ? sameZoom
-    : availableTiles.filter((k) => !blockedKeys?.[k]);
+    : entries.filter((e) => !blockedKeys?.[e.key]);
   if (!candidates.length) return null;
 
-  let bestKey: string | null = null;
+  let best: ParsedKapTileEntry | null = null;
   let bestDist = Number.POSITIVE_INFINITY;
-  for (const k of candidates) {
-    const parts = k.split('/');
-    if (parts.length !== 3) continue;
-    const kz = Number(parts[0]);
-    const kx = Number(parts[1]);
-    const ky = Number(parts[2]);
-    if (!Number.isFinite(kz) || !Number.isFinite(kx) || !Number.isFinite(ky)) continue;
-    const scale = kz === t.z ? 1 : Math.pow(2, t.z - kz);
-    const dist = Math.hypot(kx * scale - t.x, ky * scale - t.y);
+  for (const e of candidates) {
+    const scale = e.z === t.z ? 1 : Math.pow(2, t.z - e.z);
+    const dist = Math.hypot(e.x * scale - t.x, e.y * scale - t.y);
     if (dist < bestDist) {
       bestDist = dist;
-      bestKey = k;
+      best = e;
     }
   }
-  return bestKey;
+  return best;
 }
 
 function safeNum(val: unknown, fallback: number): number {
@@ -375,10 +379,24 @@ export function DemoChartTilesContainer({
     [activeLat, activeLon, zoom, canvasSize.width, canvasSize.height]
   );
 
-  const availableTileSet = useMemo(
-    () => new Set(manifest.availableTiles || []),
-    [manifest.availableTiles]
-  );
+  const parsedKapEntries = useMemo(() => {
+    const list: ParsedKapTileEntry[] = [];
+    for (const raw of manifest.availableTiles || []) {
+      const parsed = parseKapTileEntry(raw);
+      if (parsed) list.push(parsed);
+    }
+    return list;
+  }, [manifest.availableTiles]);
+
+  const exactKapByKey = useMemo(() => {
+    const map = new Map<string, ParsedKapTileEntry>();
+    for (const entry of parsedKapEntries) {
+      if (!map.has(entry.key)) {
+        map.set(entry.key, entry);
+      }
+    }
+    return map;
+  }, [parsedKapEntries]);
 
   const viewBounds = useMemo(() => {
     const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
@@ -393,36 +411,33 @@ export function DemoChartTilesContainer({
   }, [activeLat, activeLon, zoom]);
 
   const kapGridEntries = useMemo(() => {
-    if (!showKapDemo) return [];
+    if (!showKapDemo || !parsedKapEntries.length) return [];
     return tiles.map((t) => {
       const exactKey = `${t.z}/${t.x}/${t.y}`;
-      const hasExact = availableTileSet.has(exactKey) && !kapErrors[exactKey];
-      const fallbackKey = hasExact
-        ? exactKey
-        : findNearestAvailableKey(t, manifest.availableTiles || [], kapErrors);
-      const resolvedKey = hasExact ? exactKey : fallbackKey;
-      let src: string | null = null;
-      if (resolvedKey && !kapErrors[resolvedKey]) {
-        const [rz, rx, ry] = resolvedKey.split('/');
-        src = manifest.tileUrlTemplate
-          .replaceAll('{z}', rz || String(t.z))
-          .replaceAll('{x}', rx || String(t.x))
-          .replaceAll('{y}', ry || String(t.y));
-      }
+      const exactEntry = exactKapByKey.get(exactKey);
+      const hasExact = Boolean(exactEntry && !kapErrors[exactEntry.key]);
+      const chosen = hasExact
+        ? exactEntry!
+        : findNearestParsedTile(t, parsedKapEntries, kapErrors);
+      const src =
+        chosen && !kapErrors[chosen.key]
+          ? buildKapEntryUrl(manifest.tileUrlTemplate, chosen)
+          : null;
+
       return {
         tile: t,
         exactKey,
-        resolvedKey,
+        resolvedKey: chosen?.key ?? exactKey,
         isExact: hasExact,
         src,
       };
     });
   }, [
     showKapDemo,
+    parsedKapEntries,
     tiles,
-    availableTileSet,
+    exactKapByKey,
     kapErrors,
-    manifest.availableTiles,
     manifest.tileUrlTemplate,
   ]);
 
@@ -728,7 +743,7 @@ export function DemoChartTilesContainer({
                 {src && !failed && (
                   <img
                     src={src}
-                    alt={`KAP ${resolvedKey || exactKey}`}
+                    alt=""
                     draggable={false}
                     decoding="async"
                     onError={() => {
