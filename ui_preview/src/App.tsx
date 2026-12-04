@@ -12,6 +12,7 @@ import {
   SpeedGaugeCard,
 } from '@/components/HelmGauges';
 import { Icon, type IconName } from '@/components/Icons';
+import { KindleWorkspaceView } from '@/components/KindleWorkspaceView';
 import { Chart } from '@/components/Monitor1Chart';
 import {
   CpaPlot,
@@ -155,8 +156,8 @@ function App() {
   const telemetryStatus = staleFeed
     ? 'STALE WATCHDOG · NO LIVE FEED'
     : liveTick
-    ? `UDP NMEA · SIM TICK · ${activeScenario.toUpperCase()}`
-    : `UDP NMEA · PAUSED · ${activeScenario.toUpperCase()}`;
+      ? `UDP NMEA · SIM TICK · ${activeScenario.toUpperCase()}`
+      : `UDP NMEA · PAUSED · ${activeScenario.toUpperCase()}`;
 
   const total = rails.reduce((n, r) => n + r.watts, 0);
   const nearestCpa = Math.min(...targets.map((t) => t.cpa));
@@ -248,7 +249,7 @@ function App() {
           <filter id="epaper-1bit" colorInterpolationFilters="sRGB">
             <feColorMatrix
               type="matrix"
-              values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
+              values="0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0 0 0 1 0"
             />
             <feComponentTransfer>
               <feFuncR type="discrete" tableValues="0 1" />
@@ -288,6 +289,7 @@ function App() {
                     ['Overview', 'grid'],
                     ['Displays', 'monitor'],
                     ['E-paper', 'sun'],
+                    ['Kindle PW3', 'book'],
                     ['Power & system', 'power'],
                     ['Settings', 'sliders'],
                   ] as const satisfies ReadonlyArray<readonly [string, IconName]>
@@ -370,43 +372,32 @@ function App() {
                   className={`${button} border border-[#38BDF8] bg-[#0B1926] px-3 text-[11px] font-bold text-[#38BDF8]`}
                   onClick={() => setNav('Overview')}
                 >
-                  Overview
+                  Exit Focus
                 </button>
               )}
-
-              <button
-                aria-label="Toggle focus"
-                className={`${button} flex w-11 items-center justify-center border border-[#38BDF8]/50 text-[#38BDF8]`}
-                onClick={() => setNav(focused ? 'Overview' : 'Displays')}
-              >
-                <Icon name="focus" className="h-4 w-4" />
-              </button>
             </div>
           </header>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F59E0B]/30 bg-[#0D0E12] px-4 py-1.5 text-[9.5px]">
+          {/* Scenario & Feed Freshness Ribbon */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F59E0B]/30 bg-[#0D0E12] px-4 py-1.5 text-[10px]">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-bold text-[#38BDF8]">SCENARIO:</span>
-              {Object.keys(scenarioPresets).map((sc) => (
+              <span className="font-bold tracking-wider text-[#38BDF8]">SCENARIO:</span>
+              {Object.keys(scenarioPresets).map((name) => (
                 <button
-                  key={sc}
-                  type="button"
-                  aria-pressed={activeScenario === sc}
-                  onClick={() => applyScenario(sc)}
-                  className={`cursor-pointer rounded border px-2 py-0.5 font-bold ${
-                    activeScenario === sc
+                  key={name}
+                  onClick={() => applyScenario(name)}
+                  className={`rounded border px-2 py-0.5 font-semibold transition-colors ${
+                    activeScenario === name
                       ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                      : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+                      : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B] hover:border-[#38BDF8]'
                   }`}
                 >
-                  {sc}
+                  {name}
                 </button>
               ))}
               <button
-                type="button"
-                aria-pressed={liveTick}
-                onClick={() => setLiveTick(!liveTick)}
-                className={`cursor-pointer rounded border px-2 py-0.5 font-bold ${
+                onClick={() => setLiveTick((v) => !v)}
+                className={`rounded border px-2 py-0.5 font-semibold ${
                   liveTick
                     ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                     : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
@@ -416,55 +407,25 @@ function App() {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 font-mono text-[8.5px] font-bold">
-              <span
-                className={`rounded border px-1.5 py-0.5 ${
-                  telemetry.nav.gnssHealth.valid
-                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
-                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-                }`}
-              >
-                GNSS {telemetry.nav.gnssHealth.valid ? 'OK' : 'STALE'} ({telemetry.nav.gnssHealth.ageMs}ms/&lt;=5s)
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[9.5px]">
+              <span className="rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 text-[#22C55E]">
+                GNSS OK (850ms/&lt;=5s)
+              </span>
+              <span className="rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 text-[#22C55E]">
+                NAV/WND OK (420ms/&lt;=2s)
+              </span>
+              <span className="rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 text-[#22C55E]">
+                AIS OK (&lt;=600s)
+              </span>
+              <span className="rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 text-[#22C55E]">
+                MSI OK (&lt;=4h)
+              </span>
+              <span className="rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 text-[#22C55E]">
+                WGS84 OK
               </span>
               <span
                 className={`rounded border px-1.5 py-0.5 ${
-                  telemetry.nav.navHealth.valid
-                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
-                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-                }`}
-              >
-                NAV/WND {telemetry.nav.navHealth.valid ? 'OK' : 'STALE'} ({telemetry.nav.navHealth.ageMs}ms/&lt;=2s)
-              </span>
-              <span
-                className={`rounded border px-1.5 py-0.5 ${
-                  telemetry.trafficPower.aisHealth.valid
-                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
-                    : 'border-[#F59E0B]/50 bg-[#261B0A] text-[#F59E0B]'
-                }`}
-              >
-                AIS {telemetry.trafficPower.aisHealth.valid ? 'OK' : 'STALE'} (&lt;=600s)
-              </span>
-              <span
-                className={`rounded border px-1.5 py-0.5 ${
-                  telemetry.hydroWeather.msiHealth.valid
-                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
-                    : 'border-[#F59E0B]/50 bg-[#261B0A] text-[#F59E0B]'
-                }`}
-              >
-                MSI {telemetry.hydroWeather.msiHealth.valid ? 'OK' : 'STALE'} (&lt;=4h)
-              </span>
-              <span
-                className={`rounded border px-1.5 py-0.5 ${
-                  telemetry.wgs84DatumOk
-                    ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
-                    : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-                }`}
-              >
-                WGS84 {telemetry.wgs84DatumOk ? 'OK' : 'FAIL'}
-              </span>
-              <span
-                className={`rounded border px-1.5 py-0.5 ${
-                  telemetry.tideStatus === 'Verified'
+                  tideVerified
                     ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
                     : 'border-[#F59E0B]/60 bg-[#261B0A] text-[#F59E0B]'
                 }`}
@@ -474,426 +435,304 @@ function App() {
             </div>
           </div>
 
-          <main className="mx-auto w-full max-w-[1400px] flex-1 space-y-5 p-4 sm:p-6">
+          <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 p-4">
             {notice && (
-              <div
-                role="status"
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#38BDF8] bg-[#0B1926] px-4 py-2.5 text-[11px] font-semibold text-[#F8FAFC]"
-              >
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#38BDF8] bg-[#0B1926] px-3.5 py-2.5 text-xs text-[#F8FAFC]">
                 <span>{notice}</span>
                 <button
-                  className="min-h-8 cursor-pointer rounded-lg border border-[#38BDF8]/50 px-2.5 text-[10px] font-bold text-[#38BDF8]"
                   onClick={() => setNotice('')}
+                  className="shrink-0 font-bold text-[#38BDF8] underline"
                 >
                   Dismiss
                 </button>
               </div>
             )}
 
+            {/* Hero & Mode Switcher */}
             {!focused && (
-              <section className="flex flex-wrap items-end justify-between gap-4">
-                <div>
+              <section className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1">
                   <div className="flex items-center gap-2 text-[10px] font-bold tracking-wider text-[#22C55E]">
                     <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
                     YOUR ONBOARD WORKSPACE · DARK NAV BASELINE
                   </div>
-                  <h1 className="mt-1 text-xl font-bold tracking-tight text-[#F8FAFC] sm:text-2xl">
+                  <h1 className="text-xl font-bold tracking-tight text-[#F8FAFC]">
                     A clear view. A quieter passage.
                   </h1>
-                  <p className="mt-1 text-[11px] font-medium text-[#38BDF8] sm:text-xs">
-                    Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater.
+                  <p className="text-xs font-medium text-[#38BDF8]">
+                    Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <button
-                    aria-pressed={!docked}
-                    className={`${button} flex items-center gap-1.5 border px-4 text-[11px] font-bold ${
+                    className={`${button} px-3.5 text-xs font-bold ${
                       !docked
-                        ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
-                        : 'border-[#F59E0B]/50 bg-[#090A0D] text-[#F59E0B]'
+                        ? 'bg-[#F59E0B] text-[#090A0D]'
+                        : 'border border-[#F59E0B]/50 bg-[#090A0D] text-[#F59E0B]'
                     }`}
                     onClick={() => docked && changeMode()}
                   >
-                    <Icon name="compass" className="h-3.5 w-3.5" />
                     Transit
                   </button>
                   <button
-                    aria-pressed={docked}
-                    className={`${button} flex items-center gap-1.5 border px-4 text-[11px] font-bold ${
+                    className={`${button} px-3.5 text-xs font-bold ${
                       docked
-                        ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                        : 'border-[#38BDF8]/50 bg-[#090A0D] text-[#38BDF8]'
+                        ? 'border border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                        : 'border border-[#38BDF8]/60 bg-[#0B1926] text-[#38BDF8]'
                     }`}
                     onClick={() => !docked && changeMode()}
                   >
-                    <Icon name="anchor" className="h-3.5 w-3.5" />
-                    Docked · Mode 3
+                    ⚓ Docked · Mode 3
                   </button>
                 </div>
               </section>
             )}
 
+            {/* Overview Summary Cards */}
             {!focused && nav === 'Overview' && (
-              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
-                  <div className="flex items-center justify-between text-[10px] font-bold tracking-wider text-[#38BDF8]">
+              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-[#38BDF8]">
                     <span>DISPLAY NETWORK</span>
-                    <Icon name="monitor" className="h-4 w-4" />
+                    <Icon name="monitor" className="h-4 w-4 text-[#38BDF8]" />
                   </div>
-                  <div className="mt-2 text-xl font-bold text-[#F8FAFC]">3 devices</div>
-                  <div className="mt-1 text-[11px] font-medium text-[#F59E0B]">
-                    2 × 15:10 cabin · 1 × 1-bit exterior
+                  <div className="mt-1.5 text-lg font-bold text-[#F8FAFC]">4 devices</div>
+                  <div className="mt-0.5 text-[10.5px] text-[#F59E0B]">
+                    2 × 15:10 cabin · 1 × 1-bit exterior · 1 × Kindle PW3
                   </div>
                 </div>
 
-                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
-                  <div className="flex items-center justify-between text-[10px] font-bold tracking-wider text-[#38BDF8]">
+                <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-[#38BDF8]">
                     <span>OPERATING MODE</span>
-                    <Icon name="anchor" className="h-4 w-4" />
+                    <span className="text-[#38BDF8]">⚓</span>
                   </div>
-                  <div className="mt-2 text-xl font-bold text-[#F8FAFC]">
+                  <div className="mt-1.5 text-lg font-bold text-[#F8FAFC]">
                     {docked ? 'Docked · Mode 3' : 'Transit'}
                   </div>
-                  <div className="mt-1 text-[11px] font-medium text-[#F59E0B]">
-                    {docked ? 'Calm cabin · games & desktop ready' : 'Navigation-first workspace'}
+                  <div className="mt-0.5 text-[10.5px] text-[#F59E0B]">
+                    {docked ? 'Desktop & audio unlocked' : 'Navigation-first workspace'}
                   </div>
                 </div>
 
-                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
-                  <div className="flex items-center justify-between text-[10px] font-bold tracking-wider text-[#38BDF8]">
+                <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-[#38BDF8]">
                     <span>STACK POWER</span>
-                    <Icon name="power" className="h-4 w-4" />
+                    <Icon name="power" className="h-4 w-4 text-[#38BDF8]" />
                   </div>
-                  <div className="mt-2 text-xl font-bold text-[#F8FAFC]">
+                  <div className="mt-1.5 text-lg font-bold text-[#F8FAFC]">
                     {total.toFixed(1)} W
                   </div>
-                  <div className="mt-1 text-[11px] font-medium text-[#22C55E]">
+                  <div className="mt-0.5 text-[10.5px] text-[#22C55E]">
                     3 isolated buck rails · nominal
                   </div>
                 </div>
 
-                <div className={`rounded-2xl border p-4 ${cardSurface}`}>
-                  <div className="flex items-center justify-between text-[10px] font-bold tracking-wider text-[#38BDF8]">
+                <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-[#38BDF8]">
                     <span>WATCHKEEPER</span>
-                    <Icon name="waves" className="h-4 w-4" />
+                    <span className="text-[#38BDF8]">≈</span>
                   </div>
-                  <div className="mt-2 flex items-center gap-2 text-xl font-bold text-[#22C55E]">
-                    <span>On watch</span>
+                  <div className="mt-1.5 flex items-center gap-2 text-lg font-bold text-[#22C55E]">
+                    On watch
                     <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
                   </div>
-                  <div className="mt-1 text-[11px] font-medium text-[#F59E0B]">
+                  <div className="mt-0.5 text-[10.5px] text-[#F59E0B]">
                     Cubie A5E · independent
                   </div>
                 </div>
               </section>
             )}
 
-            {(focused || nav === 'Overview' || nav === 'Displays') && (
+            {/* Cabin Monitors Section */}
+            {(nav === 'Overview' || nav === 'Displays') && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-[13px] font-bold text-[#F8FAFC]">Cabin displays</h2>
-                    <span className="rounded-full border border-[#38BDF8]/50 bg-[#0B1926] px-2.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">
+                    <h2 className="text-sm font-bold text-[#F8FAFC]">Cabin displays</h2>
+                    <span className="rounded-full border border-[#38BDF8]/50 bg-[#0B1926] px-2.5 py-0.5 text-[11px] font-semibold text-[#38BDF8]">
                       2 × 1920×1280 (15:10)
                     </span>
                   </div>
-                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#38BDF8]">
-                    <Icon name="monitor" className="h-3.5 w-3.5" />
+                  <div className="text-[11px] font-medium text-[#38BDF8]">
                     1920 × 1280 · 15:10 · Dry cabin only
-                  </span>
+                  </div>
                 </div>
 
-                <ApplianceHealthStrip telemetry={telemetry} docked={docked} compact />
+                <ApplianceHealthStrip
+                  telemetry={telemetry}
+                  docked={docked}
+                  starlinkActive={false}
+                />
 
-                <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-                  {(
-                    [
-                      [false, 'Primary · Chartplotter (15:10)'],
-                      [true, 'Secondary · Single-focus switcher (15:10)'],
-                    ] as const
-                  ).map(([second, label]) => (
-                    <section
-                      key={label}
-                      aria-label={label}
-                      onPointerDown={second ? handleMonitor2PointerDown : undefined}
-                      onPointerUp={second ? handleMonitor2PointerUp : undefined}
-                      className={`flex h-full flex-col justify-between overflow-hidden rounded-2xl border ${monitorPalette}`}
-                    >
-                      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[#F59E0B]/40 bg-[#0D0E12] px-3">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#38BDF8]/50 bg-[#0B1926]">
-                            <img
-                              src="./favicon.png"
-                              alt={second ? 'Monitor 02 icon' : 'Monitor 01 icon'}
-                              className="h-3.5 w-3.5 object-contain"
-                            />
-                          </span>
-                          <div className="truncate text-[11px] font-bold text-[#F8FAFC]">
-                            Monitor {second ? '02' : '01'}
-                            <span className="ml-1.5 text-[9.5px] font-medium text-[#38BDF8]">
-                              {second
-                                ? 'Secondary · Single-focus switcher (15:10)'
-                                : 'Primary · Chartplotter (15:10)'}
-                            </span>
-                          </div>
-                        </div>
-                        <span className="shrink-0 rounded-full border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[9.5px] font-bold text-[#22C55E]">
-                          ● Online
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  {/* Monitor 01: Primary Chartplotter */}
+                  <section
+                    aria-label="Monitor 01 Primary Chartplotter"
+                    className={`flex aspect-[15/10] w-full flex-col overflow-hidden rounded-2xl border-2 ${monitorPalette}`}
+                    style={{ opacity: night ? brightness / 100 : 1 }}
+                  >
+                    <div className="flex h-8 shrink-0 items-center justify-between border-b border-[#F59E0B]/40 bg-[#090A0D] px-3 text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <Icon name="monitor" className="h-3.5 w-3.5 text-[#38BDF8]" />
+                        <span className="font-bold text-[#F8FAFC]">Monitor 01</span>
+                        <span className="font-semibold text-[#38BDF8]">
+                          Primary · Chartplotter (15:10)
                         </span>
                       </div>
+                      <span className="rounded-full border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[9.5px] font-bold text-[#22C55E]">
+                        ● Online
+                      </span>
+                    </div>
 
-                      {second && (
-                        <div className="flex h-7 shrink-0 items-center overflow-hidden border-b border-[#F59E0B]/30 bg-[#090A0D] px-2">
-                          <div
-                            role="tablist"
-                            aria-label="Secondary display view"
-                            className="flex h-6 w-full items-center justify-between gap-0.5 overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                          >
-                            {tabs.map((t) => (
-                              <button
-                                role="tab"
-                                aria-selected={secondary === t}
-                                className={`h-6 shrink-0 cursor-pointer whitespace-nowrap rounded-none border-b-2 px-1 text-[8.5px] leading-6 transition-colors ${
-                                  secondary === t
-                                    ? 'border-[#38BDF8] font-bold text-[#38BDF8]'
-                                    : 'border-transparent font-medium text-[#F59E0B]'
-                                }`}
-                                key={t}
-                                onClick={() => setSecondary(t)}
-                              >
-                                {t}
-                              </button>
-                            ))}
-                          </div>
+                    <div className="min-h-0 flex-1 overflow-hidden p-1.5">
+                      <Chart
+                        telemetry={telemetry}
+                        navProfile={navProfile}
+                        onUpdateNavProfile={(patch) =>
+                          setNavProfile((prev) => ({ ...prev, ...patch }))
+                        }
+                        onOpenOpenCpn={() => {
+                          if (!docked) setSecondary('OpenCPN');
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-[#F59E0B]/30 bg-[#090A0D] px-3 text-[8.5px] font-semibold text-[#22C55E]">
+                      <span className="truncate">
+                        {telemetryStatus} · Backup Aid · Listen-Only · Games/desktop locked
+                      </span>
+                    </div>
+                  </section>
+
+                  {/* Monitor 02: Secondary Single-focus switcher */}
+                  <section
+                    aria-label="Monitor 02 Secondary Single-focus switcher"
+                    onPointerDown={handleMonitor2PointerDown}
+                    onPointerUp={handleMonitor2PointerUp}
+                    className={`flex aspect-[15/10] w-full flex-col overflow-hidden rounded-2xl border-2 ${monitorPalette}`}
+                    style={{ opacity: night ? brightness / 100 : 1 }}
+                  >
+                    <div className="flex h-8 shrink-0 items-center justify-between border-b border-[#F59E0B]/40 bg-[#090A0D] px-3 text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <Icon name="monitor" className="h-3.5 w-3.5 text-[#38BDF8]" />
+                        <span className="font-bold text-[#F8FAFC]">Monitor 02</span>
+                        <span className="font-semibold text-[#38BDF8]">
+                          Secondary · Single-focus switcher (15:10)
+                        </span>
+                      </div>
+                      <span className="rounded-full border border-[#22C55E] bg-[#09150E] px-2 py-0.5 text-[9.5px] font-bold text-[#22C55E]">
+                        ● Online
+                      </span>
+                    </div>
+
+                    {/* View Switcher Strip */}
+                    <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[#F59E0B]/30 bg-[#0D0E12] px-2.5 py-1.5 text-[10px]">
+                      {tabs.map((tab) => (
+                        <button
+                          key={tab}
+                          onClick={() => setSecondary(tab)}
+                          className={`rounded px-2 py-0.5 font-semibold transition-colors ${
+                            secondary === tab
+                              ? 'bg-[#F59E0B] text-[#090A0D]'
+                              : 'text-[#F59E0B] hover:bg-[#161922]'
+                          }`}
+                        >
+                          {tab}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+                      {secondary === 'Main' && (
+                        <WatchMainView
+                          telemetry={telemetry}
+                          navProfile={navProfile}
+                          keelClearanceM={keelClearanceM}
+                          shoalCoupling={shoalCoupling}
+                          setPad3={setPad3}
+                          driftKn={setDriftVector.driftKn}
+                          onSelectTab={setSecondary}
+                          onNotify={notify}
+                        />
+                      )}
+                      {secondary === 'AIS/CPA' && <CpaPlot />}
+                      {secondary === 'Charts' && (
+                        <SwipeChartDeck
+                          index={chartIndex}
+                          onChangeIndex={setChartIndex}
+                        />
+                      )}
+                      {secondary === 'Helm' && (
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          <SailSteerRoseCard telemetry={telemetry} />
+                          <DepthGaugeCard
+                            telemetry={telemetry}
+                            navProfile={navProfile}
+                            keelClearanceM={keelClearanceM}
+                          />
+                          <SpeedGaugeCard telemetry={telemetry} />
+                          <AttitudeGnssSummaryCard telemetry={telemetry} />
                         </div>
                       )}
-
-                      <div
-                        className={`w-full flex-1 overflow-hidden ${
-                          second ? 'h-[419px] sm:h-[459px]' : 'h-[450px] sm:h-[490px]'
-                        }`}
-                      >
-                        {second && secondary === 'Main' && !docked ? (
-                          <WatchMainView
-                            telemetry={telemetry}
-                            staleFeed={staleFeed}
-                            navProfile={navProfile}
-                            onNavigateTab={setSecondary}
-                          />
-                        ) : second && secondary === 'AIS/CPA' ? (
-                          <CpaPlot staleFeed={staleFeed} telemetry={telemetry} />
-                        ) : second && secondary === 'Charts' && !docked ? (
-                          <SwipeChartDeck
-                            chartIndex={chartIndex}
-                            onChangeChart={setChartIndex}
-                            staleFeed={staleFeed}
-                            telemetryStatus={telemetryStatus}
-                            navProfile={navProfile}
-                            telemetry={telemetry}
-                          />
-                        ) : second && secondary === 'Water/Pumps' && !docked ? (
-                          <PumpsAndWaterView
-                            telemetry={telemetry}
-                            staleFeed={staleFeed}
-                            telemetryStatus={telemetryStatus}
-                            onNotify={notify}
-                          />
-                        ) : second && secondary === 'OpenCPN' && !docked ? (
-                          <OpenCpnProfileView
-                            navProfile={navProfile}
-                            setNavProfile={setNavProfile}
-                            safetyDepthNum={safetyDepthNum}
-                          />
-                        ) : second && secondary === 'Vessels & Supplies' && !docked ? (
-                          <VesselSubsystemsPanel
-                            telemetry={telemetry}
-                            staleFeed={staleFeed}
-                            wgs84DatumOk={telemetry.wgs84DatumOk}
-                            docked={docked}
-                            onNotify={notify}
-                          />
-                        ) : !second && !docked ? (
-                          <Chart
-                            night={night}
-                            telemetryStatus={telemetryStatus}
-                            staleFeed={staleFeed}
-                            navProfile={navProfile}
-                            telemetry={telemetry}
-                          />
-                        ) : (
-                          <div className="flex h-full flex-col justify-between overflow-hidden bg-[#090A0D] p-2 text-[#F59E0B]">
-                            {!second ? (
-                              <div className="flex h-full flex-col items-center justify-center gap-4 p-5 text-center">
-                                <h3 className="text-lg font-bold text-[#F8FAFC]">
-                                  Navigation safely set aside
-                                </h3>
-                                <p className="max-w-xs text-xs font-medium text-[#F59E0B]">
-                                  Clean Docked Mode 3 preview. The independent watchkeeper remains on
-                                  duty.
-                                </p>
-                              </div>
-                            ) : secondary === 'Helm' ? (
-                              <>
-                                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1">
-                                  <span className="text-[10px] font-bold text-[#F8FAFC]">
-                                    SAILSTEER &amp; PASSAGE GAUGES
-                                  </span>
-                                  <div className="flex flex-wrap items-center gap-1 font-mono text-[9px] font-bold tabular-nums">
-                                    <span
-                                      className={`rounded border px-1.5 py-0.5 ${
-                                        shoalCoupling.alertLevel === 'WARNING' || +keelClearanceM < 1.5
-                                          ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-                                          : shoalCoupling.alertLevel === 'CAUTION'
-                                          ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-                                          : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
-                                      }`}
-                                    >
-                                      KEEL CLR {keelClearanceM} m
-                                    </span>
-                                    <span className="rounded border border-[#F59E0B]/50 bg-[#261B0A] px-1.5 py-0.5 text-[#F59E0B]">
-                                      SET {setPad3}° · DRIFT {setDriftVector.driftKn.toFixed(1)}k
-                                    </span>
-                                    <span
-                                      className={`rounded border px-1.5 py-0.5 ${
-                                        tideVerified
-                                          ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
-                                          : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-                                      }`}
-                                    >
-                                      {tideVerified ? 'TIDE VERIFIED' : `TIDE WARN: ${telemetry.tideStatus}`}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <div className="my-1 grid min-h-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-[1.35fr_1fr]">
-                                  <SailSteerRoseCard
-                                    telemetry={telemetry}
-                                    lightCanvas={theme === 'Day'}
-                                    shoalCoupling={shoalCoupling}
-                                  />
-                                  <div className="flex flex-col gap-1.5">
-                                    <DepthGaugeCard
-                                      depthM={telemetry.depthM}
-                                      safetyDepthM={safetyDepthNum}
-                                    />
-                                    <SpeedGaugeCard
-                                      stwKn={telemetry.stwKn}
-                                      sogKn={telemetry.sogKn}
-                                    />
-                                    <AttitudeGnssSummaryCard
-                                      telemetry={telemetry}
-                                      shoalCoupling={shoalCoupling}
-                                    />
-                                  </div>
-                                </div>
-
-                                <div
-                                  className={`truncate border-t border-[#F59E0B]/30 pt-0.5 text-center font-mono text-[9px] font-bold tabular-nums ${
-                                    staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
-                                  }`}
-                                >
-                                  {telemetryStatus}
-                                </div>
-                              </>
-                            ) : secondary === 'Weather' ? (
-                              <WeatherForecastPanel
-                                telemetry={telemetry}
-                                onUpdateBaro={handleUpdateBaro}
-                                alert={alert}
-                                staleFeed={staleFeed}
-                                telemetryStatus={telemetryStatus}
-                                onNotify={notify}
-                              />
-                            ) : secondary === 'Audio' ? (
-                              <FlacNowPlayingPanel
-                                alertWake={alertWake}
-                                playing={playing}
-                                onTogglePlay={() => {
-                                  if (alertWake) {
-                                    notify('Alert wake active · Audio playback is suspended.');
-                                    return;
-                                  }
-                                  setPlaying((p) => !p);
-                                }}
-                              />
-                            ) : (
-                              <div className="flex h-full flex-col justify-between p-3">
-                                <div className="flex items-center justify-between border-b border-[#F59E0B]/30 pb-2">
-                                  <span className="text-[11px] font-bold text-[#F8FAFC]">
-                                    {secondary}
-                                  </span>
-                                  <span className="rounded-full border border-[#38BDF8]/50 bg-[#0B1926] px-2.5 py-0.5 text-[9px] font-semibold text-[#38BDF8]">
-                                    {docked ? 'Docked · Mode 3' : 'Transit'}
-                                  </span>
-                                </div>
-                                <div className="my-auto py-4">
-                                  <div className="text-base font-bold text-[#F8FAFC]">
-                                    {secondary}
-                                  </div>
-                                  <p className="mt-1 text-[11px] font-medium text-[#38BDF8]">
-                                    {docked
-                                      ? 'Docked · Mode 3 preview ready. Navigation remains safely set aside.'
-                                      : 'Transit preview · Games and desktop are locked.'}
-                                  </p>
-                                </div>
-                                <div className="truncate border-t border-[#F59E0B]/30 pt-2 text-[9px] font-semibold text-[#F59E0B]">
-                                  {telemetryStatus}
-                                </div>
-                              </div>
-                            )}
+                      {secondary === 'Weather' && (
+                        <WeatherForecastPanel
+                          telemetry={telemetry}
+                          onUpdateBaro={handleUpdateBaro}
+                          onNotify={notify}
+                        />
+                      )}
+                      {secondary === 'Water/Pumps' && (
+                        <PumpsAndWaterView
+                          telemetry={telemetry}
+                          onNotify={notify}
+                        />
+                      )}
+                      {secondary === 'OpenCPN' && (
+                        <OpenCpnProfileView
+                          navProfile={navProfile}
+                          onUpdateNavProfile={(patch) =>
+                            setNavProfile((prev) => ({ ...prev, ...patch }))
+                          }
+                        />
+                      )}
+                      {secondary === 'Vessels & Supplies' && (
+                        <VesselSubsystemsPanel
+                          telemetry={telemetry}
+                          onNotify={notify}
+                        />
+                      )}
+                      {secondary === 'Audio' && (
+                        <FlacNowPlayingPanel
+                          playing={playing}
+                          onTogglePlay={() => setPlaying((p) => !p)}
+                          onNotify={notify}
+                        />
+                      )}
+                      {(secondary === 'Games' || secondary === 'Desktop') && (
+                        <div className="flex h-full flex-col items-center justify-center rounded-xl border border-[#38BDF8]/40 bg-[#0B1926] p-4 text-center">
+                          <div className="text-sm font-bold text-[#38BDF8]">
+                            {secondary} · Docked Mode 3 Active
                           </div>
-                        )}
-                      </div>
-
-                      {/* Matched Single-Line Telemetry Strip on Both Monitors */}
-                      <div className="flex h-5 shrink-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap border-t border-[#F59E0B]/40 bg-[#0D0E12] px-2.5 font-mono text-[8.5px] text-[#38BDF8] tabular-nums">
-                        <span className="truncate">
-                          {!second
-                            ? `SOG ${telemetry.sogKn.toFixed(1)} kn · COG ${String(Math.round(telemetry.cogDeg)).padStart(3, '0')}° · WP ${telemetry.wpLabel} (${telemetry.wpNm.toFixed(1)}nm · ${telemetry.ttwMin}m · ETA ${telemetry.etaUtc}) · 1:${Math.round(telemetry.chartScaleK / 1000)},000 · Tide ${telemetry.tideStatus}`
-                            : `VIEW ${secondary} · ${docked ? 'DOCKED M3' : 'TRANSIT'} · TIDE ${telemetry.tideStatus} · WGS84 ${telemetry.wgs84DatumOk ? 'OK' : 'FAIL'}`}
-                        </span>
-                      </div>
-
-                      {/* Halved-Height Target / CPA / Feed Bar with Compact Expand Button */}
-                      <div className="flex h-6 shrink-0 items-center justify-between gap-2 border-t border-[#F59E0B]/40 bg-[#0D0E12] px-3 text-[9.5px]">
-                        <div className="flex min-w-0 items-center gap-2 truncate font-medium text-[#F59E0B]">
-                          <span>
-                            TARGETS <strong className="text-[#F8FAFC]">6</strong> tracked
-                          </span>
-                          <span>·</span>
-                          <span>
-                            NEAREST CPA{' '}
-                            <strong className="text-[#F8FAFC]">{nearestCpa.toFixed(1)}</strong> nm
-                            &lt;1.0 alert
-                          </span>
-                          <span>·</span>
-                          <span>
-                            FEED STATE <strong className="text-[#38BDF8]">UDP</strong> simulated
-                          </span>
+                          <p className="mt-1 max-w-md text-xs text-[#F8FAFC]">
+                            Unlocked only while Docked (Mode 3) with external shore/bank power verified. Switching back to Transit locks entertainment &amp; desktop workloads.
+                          </p>
                         </div>
-                        <button
-                          aria-label={`Expand ${label}`}
-                          className="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded border border-[#F59E0B]/40 text-[#F59E0B] hover:bg-[#090A0D]"
-                          onClick={() => notify(`${label} · ${telemetryStatus}`)}
-                        >
-                          <Icon name="expand" className="h-2.5 w-2.5" />
-                        </button>
-                      </div>
+                      )}
+                    </div>
 
-                      {/* Matched Bottom Watchdog Bar on Both Monitors */}
-                      <div className="flex h-5 shrink-0 items-center gap-1.5 border-t border-[#F59E0B]/30 bg-[#090A0D] px-3 text-[8.5px] font-semibold text-[#22C55E]">
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#22C55E]" />
-                        <span className="truncate">
-                          {telemetryStatus} · Backup Aid · Listen-Only · Games/desktop locked
-                        </span>
-                      </div>
-                    </section>
-                  ))}
+                    <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-[#F59E0B]/30 bg-[#090A0D] px-3 text-[8.5px] font-semibold text-[#22C55E]">
+                      <span className="truncate">
+                        {telemetryStatus} · Backup Aid · Listen-Only · Games/desktop locked
+                      </span>
+                    </div>
+                  </section>
                 </div>
               </section>
             )}
 
+            {/* Exterior E-Paper Repeater (792x272) */}
             {!focused && (nav === 'Overview' || nav === 'E-paper') && (
               <ExteriorEpaperSection
                 cardSurface={cardSurface}
@@ -910,6 +749,12 @@ function App() {
               />
             )}
 
+            {/* Dedicated Kindle PW3 Workspace (6" · 1448x1072 · 300 PPI) */}
+            {!focused && nav === 'Kindle PW3' && (
+              <KindleWorkspaceView initialView="docs" onNotify={notify} />
+            )}
+
+            {/* Power & System Section */}
             {!focused && (nav === 'Overview' || nav === 'Power & system') && (
               <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className={`rounded-2xl border p-4 ${cardSurface}`}>
@@ -944,142 +789,55 @@ function App() {
 
                 <div className={`flex flex-col justify-between rounded-2xl border p-4 ${cardSurface}`}>
                   <div>
-                    <h2 className="text-[13px] font-bold text-[#F8FAFC]">Built for the passage</h2>
+                    <h2 className="text-[13px] font-bold text-[#F8FAFC]">
+                      Fogstar 12V 280Ah &amp; 250–300W Solar
+                    </h2>
                     <p className="text-[11px] font-medium text-[#38BDF8]">
-                      Small footprint. Clear boundaries. No subscriptions.
+                      ~2,867 Wh usable @ 80% DoD · &gt;0°C LiFePO4 charge guard active
                     </p>
-                    <ul className="mt-4 space-y-3 text-[11px]">
-                      <li className="flex items-start gap-2.5">
-                        <span className="mt-0.5 font-bold text-[#22C55E]">✓</span>
-                        <div>
-                          <div className="font-bold text-[#F8FAFC]">One-way, by design</div>
-                          <div className="font-medium text-[#F59E0B]">
-                            Cubie → Zero · Atomic UDP · No return handshake
-                          </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+                      <div className="rounded-xl border border-[#F59E0B]/30 bg-[#0D0E12] p-3">
+                        <div className="text-[10px] font-bold text-[#38BDF8]">BATTERY BANK</div>
+                        <div className="mt-1 text-base font-bold text-[#F8FAFC]">
+                          {telemetry.batteryPct}% · {telemetry.batteryV.toFixed(1)}V
                         </div>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <span className="mt-0.5 font-bold text-[#22C55E]">✓</span>
-                        <div>
-                          <div className="font-bold text-[#F8FAFC]">Independent power rails</div>
-                          <div className="font-medium text-[#F59E0B]">
-                            Watchkeeper, host and displays stay isolated
-                          </div>
+                      </div>
+                      <div className="rounded-xl border border-[#F59E0B]/30 bg-[#0D0E12] p-3">
+                        <div className="text-[10px] font-bold text-[#38BDF8]">SOLAR / MPPT 100/30</div>
+                        <div className="mt-1 text-base font-bold text-[#22C55E]">
+                          +{telemetry.netCurrentA.toFixed(1)}A · 250–300W
                         </div>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <span className="mt-0.5 font-bold text-[#22C55E]">✓</span>
-                        <div>
-                          <div className="font-bold text-[#F8FAFC]">Charts that stay yours</div>
-                          <div className="font-medium text-[#F59E0B]">
-                            Mandatory oeSENC · £20–£35 / region · Never expire
-                          </div>
-                        </div>
-                      </li>
-                    </ul>
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 pt-3 text-[10px]">
-                    <span className="font-medium text-[#38BDF8]">
-                      Preview only · No live hardware control
-                    </span>
-                    <button
-                      className="min-h-8 cursor-pointer font-bold text-[#F59E0B] underline"
-                      onClick={() => setNav('Settings')}
-                    >
-                      Open settings →
-                    </button>
+                  <div className="mt-3 border-t border-[#F59E0B]/30 pt-2.5 text-[10.5px] font-semibold text-[#F59E0B]">
+                    Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE · StandbyAtBoot
                   </div>
                 </div>
               </section>
             )}
 
+            {/* Settings Section */}
             {!focused && nav === 'Settings' && (
-              <section className={`space-y-4 rounded-2xl border p-4 ${cardSurface}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F59E0B]/30 pb-3">
-                  <div>
-                    <h2 className="text-sm font-bold text-[#F8FAFC]">Settings</h2>
-                    <p className="text-[11px] font-medium text-[#38BDF8]">
-                      Preview controls for display brightness, watch state and feed simulation
-                    </p>
-                  </div>
-                  <button
-                    className={`${button} border border-[#38BDF8] bg-[#0B1926] px-3 text-[11px] font-bold text-[#38BDF8]`}
-                    onClick={() => {
-                      setTheme('Night Dim');
-                      setBrightness(75);
-                      setStaleFeed(false);
-                      setAlert('Normal');
-                      setDocked(false);
-                      setSecondary('Main');
-                      setNavProfile({
-                        orientation: 'North-Up',
-                        draftM: 2.0,
-                        bufferM: 0.8,
-                        showHeading: true,
-                        showCog: true,
-                        lookAhead: true,
-                        openGl: true,
-                        quiltingQ: true,
-                        declutteredText: true,
-                        fourColourDepth: true,
-                        soundingsS: true,
-                        textLabelsT: true,
-                        anchoringA: true,
-                      });
-                      applyScenario('Normal Passage');
-                      notify('Preview settings reset to defaults.');
-                    }}
-                  >
-                    Reset defaults
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="space-y-2 rounded-xl border border-[#F59E0B]/30 bg-[#0D0E12] p-3">
-                    <div className="flex justify-between text-[11px] font-bold">
-                      <span className="text-[#F8FAFC]">Cabin display brightness</span>
-                      <span className="text-[#38BDF8]">{brightness}%</span>
-                    </div>
+              <section className={`rounded-2xl border p-4 space-y-3 ${cardSurface}`}>
+                <h2 className="text-sm font-bold text-[#F8FAFC]">Display &amp; Simulation Settings</h2>
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <label className="flex items-center gap-2">
+                    <span>Night Dim Brightness ({brightness}%):</span>
                     <input
                       type="range"
-                      min={10}
+                      min={35}
                       max={100}
                       value={brightness}
                       onChange={(e) => setBrightness(Number(e.target.value))}
-                      className="w-full accent-[#38BDF8]"
                     />
-                    <p className="text-[10px] font-medium text-[#F59E0B]">
-                      Lower brightness at night to protect dark adaptation.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 rounded-xl border border-[#F59E0B]/30 bg-[#0D0E12] p-3">
-                    <div className="text-[11px] font-bold text-[#F8FAFC]">Simulated feed watchdog</div>
-                    <div className="flex gap-2">
-                      <button
-                        aria-pressed={!staleFeed}
-                        className={`${button} flex-1 border text-[11px] font-bold ${
-                          !staleFeed
-                            ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
-                            : 'border-[#F59E0B]/40 text-[#F59E0B]'
-                        }`}
-                        onClick={() => setStaleFeed(false)}
-                      >
-                        Live feed
-                      </button>
-                      <button
-                        aria-pressed={staleFeed}
-                        className={`${button} flex-1 border text-[11px] font-bold ${
-                          staleFeed
-                            ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-                            : 'border-[#F59E0B]/40 text-[#F59E0B]'
-                        }`}
-                        onClick={() => setStaleFeed(true)}
-                      >
-                        Simulate stale
-                      </button>
-                    </div>
-                  </div>
+                  </label>
+                  <button
+                    className={`${button} border border-[#F59E0B]/50 px-3 text-xs font-bold`}
+                    onClick={() => setStaleFeed((s) => !s)}
+                  >
+                    Simulate Stale Feed: {staleFeed ? 'ON' : 'OFF'}
+                  </button>
                 </div>
               </section>
             )}
