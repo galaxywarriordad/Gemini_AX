@@ -52,10 +52,10 @@ interface TileCoord {
   x: number;
   y: number;
   z: number;
-  leftPct: number;
-  topPct: number;
-  widthPct: number;
-  heightPct: number;
+  leftPx: number;
+  topPx: number;
+  widthPx: number;
+  heightPx: number;
 }
 
 interface MapOffset {
@@ -93,17 +93,22 @@ function computeTileGrid(
   lat: number,
   lon: number,
   zoom: number,
+  width: number,
+  height: number,
   cols = GRID_COLS,
   rows = GRID_ROWS
 ): TileCoord[] {
   const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
   const { xFloat, yFloat, n } = latLonToTileFloat(clampedLat, lon, zoom);
 
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  const tileW = safeW / cols;
+  const tileH = safeH / rows;
+
   let startX = Math.floor(xFloat - cols / 2);
   let startY = Math.floor(yFloat - rows / 2);
 
-  const tileW = 100 / cols;
-  const tileH = 100 / rows;
   let offsetX = (xFloat - (startX + cols / 2)) * tileW;
   let offsetY = (yFloat - (startY + rows / 2)) * tileH;
 
@@ -117,11 +122,14 @@ function computeTileGrid(
   }
 
   const tiles: TileCoord[] = [];
-  for (let r = 0; r < rows + 1; r++) {
-    for (let c = 0; c < cols + 1; c++) {
-      const leftPct = c * tileW - offsetX;
-      const topPct = r * tileH - offsetY;
-      if (leftPct >= 100 || topPct >= 100) continue;
+  for (let r = 0; r <= rows; r++) {
+    for (let c = 0; c <= cols; c++) {
+      const leftPx = Math.round(c * tileW - offsetX);
+      const topPx = Math.round(r * tileH - offsetY);
+      const nextLeftPx = Math.round((c + 1) * tileW - offsetX);
+      const nextTopPx = Math.round((r + 1) * tileH - offsetY);
+
+      if (leftPx >= safeW || topPx >= safeH) continue;
 
       const rawX = startX + c;
       const rawY = startY + r;
@@ -132,10 +140,10 @@ function computeTileGrid(
         x: wrappedX,
         y: rawY,
         z: zoom,
-        leftPct,
-        topPct,
-        widthPct: tileW + 0.5,
-        heightPct: tileH + 0.5,
+        leftPx,
+        topPx,
+        widthPx: Math.max(1, nextLeftPx - leftPx + 1),
+        heightPx: Math.max(1, nextTopPx - topPx + 1),
       });
     }
   }
@@ -269,6 +277,9 @@ export function DemoChartTilesContainer({
   onOpenOpenCpn?: () => void;
 }) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const pendingPanRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
     width: 640,
     height: 420,
@@ -296,8 +307,14 @@ export function DemoChartTilesContainer({
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setCanvasSize({ width: rect.width, height: rect.height });
+      const nextW = Math.round(rect.width);
+      const nextH = Math.round(rect.height);
+      if (nextW > 0 && nextH > 0) {
+        setCanvasSize((prev) =>
+          prev.width === nextW && prev.height === nextH
+            ? prev
+            : { width: nextW, height: nextH }
+        );
       }
     };
     updateSize();
@@ -321,6 +338,7 @@ export function DemoChartTilesContainer({
     );
     return () => {
       controller.abort();
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
@@ -344,8 +362,17 @@ export function DemoChartTilesContainer({
   const zoom = showKapDemo ? resolveAvailableZoom(desiredZoom, manifest.zooms) : desiredZoom;
 
   const tiles = useMemo(
-    () => computeTileGrid(activeLat, activeLon, zoom, GRID_COLS, GRID_ROWS),
-    [activeLat, activeLon, zoom]
+    () =>
+      computeTileGrid(
+        activeLat,
+        activeLon,
+        zoom,
+        canvasSize.width,
+        canvasSize.height,
+        GRID_COLS,
+        GRID_ROWS
+      ),
+    [activeLat, activeLon, zoom, canvasSize.width, canvasSize.height]
   );
 
   const availableTileSet = useMemo(
@@ -469,21 +496,34 @@ export function DemoChartTilesContainer({
     if (!dragStart) return;
     const dx = e.clientX - dragStart.x;
     const dy = e.clientY - dragStart.y;
-    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     setDragStart({ x: e.clientX, y: e.clientY });
+    pendingPanRef.current.dx += dx;
+    pendingPanRef.current.dy += dy;
 
-    const tilePxW = Math.max(1, canvasSize.width / GRID_COLS);
-    const tilePxH = Math.max(1, canvasSize.height / GRID_ROWS);
-    const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
-    const nextXFloat = xFloat - dx / tilePxW;
-    const nextYFloat = yFloat - dy / tilePxH;
-    const nextPos = tileToLatLon(nextXFloat, nextYFloat, zoom);
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const accDx = pendingPanRef.current.dx;
+      const accDy = pendingPanRef.current.dy;
+      pendingPanRef.current.dx = 0;
+      pendingPanRef.current.dy = 0;
+      if (Math.abs(accDx) < 1 && Math.abs(accDy) < 1) return;
 
-    setMapOffset((prev) => ({
-      ...prev,
-      dLat: Math.max(-15, Math.min(15, prev.dLat + (nextPos.lat - activeLat))),
-      dLon: Math.max(-25, Math.min(25, prev.dLon + (nextPos.lon - activeLon))),
-    }));
+      const tilePxW = Math.max(1, canvasSize.width / GRID_COLS);
+      const tilePxH = Math.max(1, canvasSize.height / GRID_ROWS);
+      const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
+      const nextPos = tileToLatLon(
+        xFloat - accDx / tilePxW,
+        yFloat - accDy / tilePxH,
+        zoom
+      );
+
+      setMapOffset((prev) => ({
+        ...prev,
+        dLat: Math.max(-15, Math.min(15, prev.dLat + (nextPos.lat - activeLat))),
+        dLon: Math.max(-25, Math.min(25, prev.dLon + (nextPos.lon - activeLon))),
+      }));
+    });
   };
 
   const handlePointerUp = () => {
@@ -642,20 +682,23 @@ export function DemoChartTilesContainer({
           !satAllFailed &&
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
-            if (satErrors[k]) return null;
+            const failed = Boolean(satErrors[k]);
             return (
               <img
                 key={`sat-${k}`}
                 src={buildTileUrl(SATELLITE_TILE_TEMPLATE, t)}
                 alt=""
                 draggable={false}
-                onError={() => setSatErrors((prev) => ({ ...prev, [k]: true }))}
+                decoding="async"
+                onError={() => setSatErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))}
                 style={{
                   position: 'absolute',
-                  left: `${t.leftPct}%`,
-                  top: `${t.topPct}%`,
-                  width: `${t.widthPct}%`,
-                  height: `${t.heightPct}%`,
+                  left: `${t.leftPx}px`,
+                  top: `${t.topPx}px`,
+                  width: `${t.widthPx}px`,
+                  height: `${t.heightPx}px`,
+                  visibility: failed ? 'hidden' : 'visible',
+                  transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none object-cover opacity-85"
               />
@@ -665,15 +708,18 @@ export function DemoChartTilesContainer({
         {showKapDemo &&
           kapGridEntries.map(({ tile: t, exactKey, resolvedKey, src }) => {
             const cellKey = `kap-${t.z}-${t.x}-${t.y}-${exactKey}`;
+            const errKey = resolvedKey || exactKey;
+            const failed = Boolean(errKey && kapErrors[errKey]);
             return (
               <div
                 key={cellKey}
                 style={{
                   position: 'absolute',
-                  left: `${t.leftPct}%`,
-                  top: `${t.topPct}%`,
-                  width: `${t.widthPct}%`,
-                  height: `${t.heightPct}%`,
+                  left: `${t.leftPx}px`,
+                  top: `${t.topPx}px`,
+                  width: `${t.widthPx}px`,
+                  height: `${t.heightPx}px`,
+                  transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none overflow-hidden border border-[#38BDF8]/15 bg-[#1b2e44]/60"
               >
@@ -682,11 +728,15 @@ export function DemoChartTilesContainer({
                     src={src}
                     alt={`KAP ${resolvedKey || exactKey}`}
                     draggable={false}
+                    decoding="async"
                     onError={() => {
-                      const errKey = resolvedKey || exactKey;
-                      setKapErrors((prev) => ({ ...prev, [errKey]: true }));
+                      if (!errKey) return;
+                      setKapErrors((prev) =>
+                        prev[errKey] ? prev : { ...prev, [errKey]: true }
+                      );
                     }}
-                    className="h-full w-full object-cover opacity-90 mix-blend-lighten"
+                    style={{ visibility: failed ? 'hidden' : 'visible' }}
+                    className="h-full w-full object-cover opacity-90"
                   />
                 )}
               </div>
@@ -697,20 +747,23 @@ export function DemoChartTilesContainer({
           !osmAllFailed &&
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
-            if (osmErrors[k]) return null;
+            const failed = Boolean(osmErrors[k]);
             return (
               <img
                 key={`osm-${k}`}
                 src={buildTileUrl(OPENSEAMAP_TILE_TEMPLATE, t)}
                 alt=""
                 draggable={false}
-                onError={() => setOsmErrors((prev) => ({ ...prev, [k]: true }))}
+                decoding="async"
+                onError={() => setOsmErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))}
                 style={{
                   position: 'absolute',
-                  left: `${t.leftPct}%`,
-                  top: `${t.topPct}%`,
-                  width: `${t.widthPct}%`,
-                  height: `${t.heightPct}%`,
+                  left: `${t.leftPx}px`,
+                  top: `${t.topPx}px`,
+                  width: `${t.widthPx}px`,
+                  height: `${t.heightPx}px`,
+                  visibility: failed ? 'hidden' : 'visible',
+                  transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none object-cover opacity-95"
               />
@@ -721,7 +774,7 @@ export function DemoChartTilesContainer({
           moData?.tileUrlTemplate &&
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
-            if (moErrors[k]) return null;
+            const failed = Boolean(moErrors[k]);
             const url = buildMetOfficeTileUrl(
               moData.tileUrlTemplate,
               t,
@@ -735,13 +788,16 @@ export function DemoChartTilesContainer({
                 src={url}
                 alt=""
                 draggable={false}
-                onError={() => setMoErrors((prev) => ({ ...prev, [k]: true }))}
+                decoding="async"
+                onError={() => setMoErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))}
                 style={{
                   position: 'absolute',
-                  left: `${t.leftPct}%`,
-                  top: `${t.topPct}%`,
-                  width: `${t.widthPct}%`,
-                  height: `${t.heightPct}%`,
+                  left: `${t.leftPx}px`,
+                  top: `${t.topPx}px`,
+                  width: `${t.widthPx}px`,
+                  height: `${t.heightPx}px`,
+                  visibility: failed ? 'hidden' : 'visible',
+                  transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none object-cover opacity-60"
               />
