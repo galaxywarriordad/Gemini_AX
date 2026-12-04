@@ -41,7 +41,7 @@ export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
     west: -1.65,
     east: 5.6,
   },
-  zooms: [10, 16],
+  zooms: [],
   tileUrlTemplate: './charts/{file}',
   kapSheetsDetected: 1426,
   availableTiles: [],
@@ -101,11 +101,7 @@ export function parseKapTileEntry(entry: string): ParsedKapTileEntry | null {
 function sanitizeTileTemplate(tpl: string | undefined): string {
   const fallback = DEFAULT_KAP_DEMO_MANIFEST.tileUrlTemplate;
   if (!tpl || !tpl.trim()) return fallback;
-  const cleaned = tpl
-    .trim()
-    .replace(/kap\.mo\/10\/kap-demo\//gi, '')
-    .replace(/kap\.mo\//gi, '');
-  return cleaned || fallback;
+  return tpl.trim();
 }
 
 export function normalizeKapManifest(
@@ -140,16 +136,13 @@ export function normalizeKapManifest(
   const zooms =
     Array.isArray(raw.zooms) && raw.zooms.length > 0
       ? Array.from(
-          new Set([
-            ...raw.zooms.filter(
+          new Set(
+            raw.zooms.filter(
               (z): z is number => typeof z === 'number' && Number.isFinite(z)
-            ),
-            ...derivedZooms,
-          ])
+            )
+          )
         )
-      : derivedZooms.length > 0
-      ? derivedZooms
-      : DEFAULT_KAP_DEMO_MANIFEST.zooms;
+      : derivedZooms;
 
   const hasFlatFiles = parsedEntries.some((p) => FLAT_L_TILE_RE.test(p.fileName));
   const rawTemplate = sanitizeTileTemplate(raw.tileUrlTemplate);
