@@ -280,6 +280,78 @@ export function classifyCpaWatchState({
   };
 }
 
+function RollingCpaNewsTicker({
+  items,
+  textClass,
+}: {
+  items: string[];
+  textClass: string;
+}) {
+  const safeItems = items.length > 0 ? items : ['AIS WATCH ACTIVE · LISTEN-ONLY ADVISORY'];
+  const durationSec = Math.max(24, safeItems.join('  ///  ').length * 0.24);
+
+  return (
+    <div
+      role="region"
+      aria-label="AIS and CPA watchkeeping news ticker"
+      className="ais-cpa-ticker-wrap mt-1 h-5 w-full shrink-0 overflow-hidden border-t border-[#F59E0B]/30 pt-0.5 select-none"
+    >
+      <style>{`
+        @keyframes ais-cpa-ticker-scroll {
+          0% {
+            transform: translate3d(0, 0, 0);
+          }
+          100% {
+            transform: translate3d(-50%, 0, 0);
+          }
+        }
+        .ais-cpa-ticker-track {
+          display: flex;
+          width: max-content;
+          will-change: transform;
+          animation: ais-cpa-ticker-scroll ${durationSec}s linear infinite;
+        }
+        .ais-cpa-ticker-wrap:hover .ais-cpa-ticker-track,
+        .ais-cpa-ticker-wrap:focus-within .ais-cpa-ticker-track {
+          animation-play-state: paused;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ais-cpa-ticker-track {
+            animation: none;
+            width: 100%;
+            overflow-x: auto;
+          }
+          .ais-cpa-ticker-copy[aria-hidden="true"] {
+            display: none;
+          }
+        }
+      `}</style>
+
+      <div className={`ais-cpa-ticker-track font-mono text-[10px] font-semibold leading-4 ${textClass}`}>
+        <div className="ais-cpa-ticker-copy flex shrink-0 items-center whitespace-nowrap pr-8">
+          {safeItems.map((entry, i) => (
+            <span key={`a-${i}`} className="inline-flex items-center">
+              <span>{entry}</span>
+              <span className="mx-3 text-[#F59E0B]/70">///</span>
+            </span>
+          ))}
+        </div>
+        <div
+          aria-hidden="true"
+          className="ais-cpa-ticker-copy flex shrink-0 items-center whitespace-nowrap pr-8"
+        >
+          {safeItems.map((entry, i) => (
+            <span key={`b-${i}`} className="inline-flex items-center">
+              <span>{entry}</span>
+              <span className="mx-3 text-[#F59E0B]/70">///</span>
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function CpaPlot({
   staleFeed,
   telemetry,
@@ -333,6 +405,24 @@ export function CpaPlot({
       }),
     [nearestTarget.cpa, selectedGeometry.isClosing, selectedGeometry.tcpaMin, streamHealth]
   );
+
+  const tickerItems = useMemo(() => {
+    const tcpaPart =
+      selectedGeometry.tcpaMin !== null && Number.isFinite(selectedGeometry.tcpaMin)
+        ? `TCPA ${selectedGeometry.tcpaMin.toFixed(1)}m`
+        : 'CPA STEADY';
+    const targetSummary = targets
+      .map((t, idx) => `#${idx + 1} ${t.name} R${t.range}nm CPA${t.cpa}nm ${t.speed}kn`)
+      .join(' · ');
+
+    return [
+      watchState.headline,
+      `SEL: ${activeTarget.name} R${activeTarget.range}nm CPA${activeTarget.cpa}nm ${tcpaPart}`,
+      watchState.detail,
+      watchState.listenOnlyNote,
+      `ALL AIS: ${targetSummary}`,
+    ];
+  }, [activeTarget, selectedGeometry.tcpaMin, watchState]);
 
   const coords = [
     { x: 112, y: 78 },
@@ -538,12 +628,7 @@ export function CpaPlot({
         })}
       </div>
 
-      <div
-        className={`mt-1 shrink-0 truncate border-t border-[#F59E0B]/30 pt-1 font-mono text-[10px] font-semibold ${statusTextClass}`}
-      >
-        {watchState.headline} · {activeTarget.name} R{activeTarget.range}nm CPA{activeTarget.cpa}nm ·{' '}
-        {watchState.listenOnlyNote}
-      </div>
+      <RollingCpaNewsTicker items={tickerItems} textClass={statusTextClass} />
     </div>
   );
 }
@@ -609,7 +694,7 @@ export function SwipeChartDeck({
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 rounded border border-[#38BDF8] bg-[#0B1926] px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]">
-            CHART {safeIndex + 1}/{chartDeck.length} · SWIPE CHART L/R
+            CHART {safeIndex + 1}/{chartDeck.length} · CHART L/R
           </span>
           <span className="truncate text-[10px] font-semibold text-[#22C55E]">
             {active.scale} · {orientation} · Safe {safetyDepth}m
