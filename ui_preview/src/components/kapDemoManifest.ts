@@ -21,6 +21,15 @@ export interface KapDemoManifest {
   availableTiles: string[];
 }
 
+export interface ParsedKapTileEntry {
+  raw: string;
+  key: string; // normalized "z/x/y"
+  z: number;
+  x: number;
+  y: number;
+  fileName: string; // e.g. "L16-21968-32912-8-8_16.png" or "88.png"
+}
+
 export const KAP_DEMO_MANIFEST_URL = './charts/manifest.json';
 
 export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
@@ -32,11 +41,65 @@ export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
     west: -1.65,
     east: 5.6,
   },
-  zooms: [8, 10],
-  tileUrlTemplate: './charts/{z}/{x}/{y}.png',
+  zooms: [8, 10, 16],
+  tileUrlTemplate: './charts/{file}',
   kapSheetsDetected: 1426,
   availableTiles: [],
 };
+
+// Matches flat filenames like:
+// L16-21968-32912-8-8_16.png
+// L10-336-504-16-16_10.jpg
+const FLAT_L_TILE_RE =
+  /^(?:.*\/)?L(\d+)-(\d+)-(\d+)-(\d+-\d+)(?:_\d+)?\.(png|jpe?g|webp)$/i;
+
+export function parseKapTileEntry(entry: string): ParsedKapTileEntry | null {
+  const trimmed = entry.trim();
+  if (!trimmed) return null;
+
+  const flatMatch = trimmed.match(FLAT_L_TILE_RE);
+  if (flatMatch) {
+    const z = Number(flatMatch[1]);
+    const y = Number(flatMatch[2]);
+    const x = Number(flatMatch[3]);
+    if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) {
+      return null;
+    }
+    const parts = trimmed.split('/');
+    const fileName = parts[parts.length - 1];
+    return {
+      raw: trimmed,
+      key: `${z}/${x}/${y}`,
+      z,
+      x,
+      y,
+      fileName,
+    };
+  }
+
+  const slashParts = trimmed.split('/').filter(Boolean);
+  if (slashParts.length >= 3) {
+    const yPart = slashParts[slashParts.length - 1].replace(/\.(png|jpe?g|webp)$/i, '');
+    const xPart = slashParts[slashParts.length - 2];
+    const zPart = slashParts[slashParts.length - 3];
+    const z = Number(zPart);
+    const x = Number(xPart);
+    const y = Number(yPart);
+    if (Number.isFinite(z) && Number.isFinite(x) && Number.isFinite(y)) {
+      const fileName = slashParts[slashParts.length - 1];
+      return {
+        raw: trimmed,
+        key: `${z}/${x}/${y}`,
+        z,
+        x,
+        y,
+        fileName,
+      };
+    }
+  }
+
+  return null;
+}
 
 function sanitizeTileTemplate(tpl: string | undefined): string {
   const fallback = DEFAULT_KAP_DEMO_MANIFEST.tileUrlTemplate;
@@ -64,21 +127,39 @@ export function normalizeKapManifest(
     typeof b.east === 'number' &&
     Number.isFinite(b.east);
 
+  const parsedEntries = Array.isArray(raw.availableTiles)
+    ? raw.availableTiles
+        .filter((k): k is string => typeof k === 'string')
+        .map((k) => parseKapTileEntry(k))
+        .filter((p): p is ParsedKapTileEntry => p !== null)
+    : [];
+
+  const availableTiles = Array.from(new Set(parsedEntries.map((p) => p.raw)));
+
+  const derivedZooms = Array.from(new Set(parsedEntries.map((p) => p.z))).sort(
+    (a, bZoom) => a - bZoom
+  );
+
   const zooms =
     Array.isArray(raw.zooms) && raw.zooms.length > 0
-      ? raw.zooms.filter((z): z is number => typeof z === 'number' && Number.isFinite(z))
+      ? Array.from(
+          new Set([
+            ...raw.zooms.filter(
+              (z): z is number => typeof z === 'number' && Number.isFinite(z)
+            ),
+            ...derivedZooms,
+          ])
+        )
+      : derivedZooms.length > 0
+      ? derivedZooms
       : DEFAULT_KAP_DEMO_MANIFEST.zooms;
 
-  const availableTiles = Array.isArray(raw.availableTiles)
-    ? Array.from(
-        new Set(
-          raw.availableTiles
-            .filter((k): k is string => typeof k === 'string')
-            .map((k) => k.trim())
-            .filter((k) => k.split('/').length === 3)
-        )
-      )
-    : [];
+  const hasFlatFiles = parsedEntries.some((p) => FLAT_L_TILE_RE.test(p.fileName));
+  const rawTemplate = sanitizeTileTemplate(raw.tileUrlTemplate);
+  const tileUrlTemplate =
+    hasFlatFiles && !rawTemplate.includes('{file}')
+      ? './charts/{file}'
+      : rawTemplate;
 
   return {
     name:
@@ -90,7 +171,7 @@ export function normalizeKapManifest(
       ? { north: b.north, south: b.south, west: b.west, east: b.east }
       : DEFAULT_KAP_DEMO_MANIFEST.bounds,
     zooms,
-    tileUrlTemplate: sanitizeTileTemplate(raw.tileUrlTemplate),
+    tileUrlTemplate,
     kapSheetsDetected:
       typeof raw.kapSheetsDetected === 'number' ? raw.kapSheetsDetected : undefined,
     zoomIndex:
