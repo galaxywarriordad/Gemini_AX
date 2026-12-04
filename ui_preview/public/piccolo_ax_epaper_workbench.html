@@ -156,6 +156,7 @@
     }
     .sub-tab.active { background: #e2e8f0; color: #090d16; border-color: #e2e8f0; }
 
+    /* Kindle PW3 6-inch frame */
     .kindle-bezel {
       width: 100%;
       max-width: 492px;
@@ -325,6 +326,7 @@
 
     .map-canvas { width: 100%; height: 220px; display: block; border: 2px solid #000000; background: var(--paper-sea); }
 
+    /* 792x272 E-Paper Repeater Frame */
     .repeater-shell { width: 100%; max-width: 820px; background: #151b26; border: 2px solid var(--border); border-radius: 12px; padding: 14px; }
     .epd-792x272 {
       width: 100%;
@@ -590,7 +592,7 @@
                 <button id="btnRouteSnap" type="button" class="pw-btn">Static Snap</button>
               </div>
 
-              <canvas id="routeCanvas" class="map-canvas" width="456" height="220"></canvas>
+              <canvas id="routeCanvas" class="map-canvas" width="420" height="220"></canvas>
 
               <div class="pw-sec-title">Route Legs · ~10.0 NM @ 5.5 kn (~1.8h)</div>
               <table class="pw-table">
@@ -811,6 +813,271 @@
       { nav: "222°T · 5.8kn · +1.9m", wx: "21G29kt · 1006.4hPa", pwr: "64% · 250-300W MPPT", cold: "65L -18.0°C · RO_INH: ON", stamp: "14:40:00Z" }
     ];
 
+    /* Separated Kindle Namespace */
+    const KindleApp = (() => {
+      function applyTypography(state) {
+        const root = document.documentElement;
+        const screen = document.getElementById("pwScreen");
+        const bezel = document.getElementById("kindleBezel");
+        if (!screen || !bezel) return;
+
+        const bodyPx = state.typeScale === "compact" ? 13.5 : state.typeScale === "large" ? 16.5 : 15;
+        const monoPx = state.typeScale === "compact" ? 9.8 : state.typeScale === "large" ? 11.5 : 10.5;
+        const lineVal = state.leading === "tight" ? 1.30 : state.leading === "airy" ? 1.56 : 1.42;
+
+        root.style.setProperty("--paper-size-body", `${bodyPx}px`);
+        root.style.setProperty("--paper-size-mono", `${monoPx}px`);
+        root.style.setProperty("--paper-line-body", `${lineVal}`);
+
+        screen.classList.toggle("sans-mode", state.fontStyle === "sans");
+        screen.classList.toggle("compact-mode", state.density === "dense");
+        bezel.classList.toggle("wide", state.typeScale === "large");
+      }
+
+      function applyHardening(state) {
+        if (state.browserGuard === "fallback_strict" && state.routeZoom !== 10 && state.routeZoom !== 8) {
+          state.routeZoom = 10;
+        }
+        const netTag = state.netMode === "offline_lan" ? "WIFI_NO_NET_PROBE" : "AIRGAPPED_USB";
+        const awakeTag = state.keepAwake === "armed" ? "~ds AWAKE" : "SLEEP_STD";
+        const modeTag = state.refreshMode === "manual_only" ? "MANUAL_ONLY (NO AUTO-POLL)" : "60S_REPEATER";
+        const guardNote = document.getElementById("kindleGuardNote");
+        const hardLine = document.getElementById("kHardeningLine");
+        if (guardNote) guardNote.textContent = `${netTag} · ${awakeTag} · ${modeTag} · No live chart pan`;
+        if (hardLine) hardLine.textContent = `KINDLE GUARD: ${netTag} · ${awakeTag} · ${modeTag} · STATIC SNAPSHOT`;
+      }
+
+      function drawRouteCanvas(state) {
+        const canvas = document.getElementById("routeCanvas");
+        if (!canvas || !canvas.getContext) return;
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width;
+        const h = canvas.height;
+        const isZ10 = state.routeZoom === 10;
+
+        ctx.fillStyle = "#e6e9ee";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.strokeStyle = "#8a94a6";
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1;
+        const cols = isZ10 ? 2 : 3;
+        const rows = isZ10 ? 2 : 3;
+        for (let c = 1; c < cols; c++) {
+          const x = (w / cols) * c;
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let r = 1; r < rows; r++) {
+          const y = (h / rows) * r;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = "#1f242d";
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 1.5;
+
+        if (isZ10) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 42);
+          ctx.lineTo(310, 52); ctx.lineTo(220, 44); ctx.lineTo(115, 36); ctx.lineTo(0, 56);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(0, 148); ctx.lineTo(100, 136); ctx.lineTo(158, 155);
+          ctx.lineTo(270, 182); ctx.lineTo(w, 196); ctx.lineTo(w, h); ctx.lineTo(0, h);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 70);
+          ctx.lineTo(290, 78); ctx.lineTo(175, 68); ctx.lineTo(0, 90);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(0, 130); ctx.lineTo(125, 124); ctx.lineTo(208, 148);
+          ctx.lineTo(328, 165); ctx.lineTo(w, 172); ctx.lineTo(w, h); ctx.lineTo(0, h);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+
+        const pts = isZ10
+          ? [
+              { x: 362, y: 58, lbl: "DEP" },
+              { x: 256, y: 108, lbl: "WP01" },
+              { x: 172, y: 135, lbl: "WP02" },
+              { x: 118, y: 100, lbl: "WP03" },
+              { x: 132, y: 141, lbl: "ARR" }
+            ]
+          : [
+              { x: 304, y: 84, lbl: "DEP" },
+              { x: 234, y: 114, lbl: "WP01" },
+              { x: 184, y: 130, lbl: "WP02" },
+              { x: 150, y: 110, lbl: "WP03" },
+              { x: 160, y: 135, lbl: "ARR" }
+            ];
+
+        ctx.save();
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        pts.forEach((p, i) => {
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#000000";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          const tx = p.x + (i % 2 === 0 ? 8 : -38);
+          const ty = p.y - 8;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(tx - 2, ty - 10, 34, 13);
+          ctx.strokeRect(tx - 2, ty - 10, 34, 13);
+          ctx.fillStyle = "#000000";
+          ctx.font = "bold 9px monospace";
+          ctx.fillText(p.lbl, tx, ty);
+        });
+
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(8, h - 26, 130, 18);
+        ctx.strokeRect(8, h - 26, 130, 18);
+        ctx.fillStyle = "#000000";
+        ctx.font = "bold 9.5px monospace";
+        ctx.fillText(isZ10 ? "SCALE ~0.8 NM (Z10)" : "SCALE ~3.2 NM (Z8)", 13, h - 14);
+      }
+
+      function renderChecklist(state, onToggle) {
+        const list = document.getElementById("kChecklistList");
+        if (!list) return;
+        const items = state.checkMode === "pre" ? PRE_ITEMS : POST_ITEMS;
+        const arr = state.checkMode === "pre" ? state.preDone : state.postDone;
+        list.innerHTML = "";
+
+        items.forEach((txt, idx) => {
+          const done = Boolean(arr[idx]);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = done ? "pw-chk-item done" : "pw-chk-item";
+
+          const box = document.createElement("span");
+          box.className = "pw-box";
+          box.textContent = done ? "X" : "";
+
+          const span = document.createElement("span");
+          span.textContent = txt;
+
+          btn.appendChild(box);
+          btn.appendChild(span);
+          btn.addEventListener("click", () => {
+            arr[idx] = !arr[idx];
+            onToggle();
+          });
+          list.appendChild(btn);
+        });
+      }
+
+      function renderWater(state, waterSeries) {
+        const w = waterSeries;
+        const sumTag = document.getElementById("kWaterSummaryTag");
+        const banner = document.getElementById("kWaterBanner");
+        const tbody = document.getElementById("kWaterBody");
+        if (sumTag) sumTag.textContent = `${state.days}D·${state.crew}C · ${w.totalReqL.toFixed(1)}L`;
+        if (banner) {
+          const kickTxt = w.kickInDay
+            ? `RO KICKS IN: DAY ${w.kickInDay} (<50% / <${w.triggerL.toFixed(1)}L)`
+            : `RO NOT TRIGGERED (<${w.triggerL.toFixed(1)}L not reached)`;
+          banner.textContent = `0L CREW BASE · ${w.bufferedCrewDays} BUF DAYS (${state.bufferPct}%) · USE ${w.dailyUseL.toFixed(1)}L/D · ${kickTxt}`;
+        }
+        if (!tbody) return;
+        tbody.innerHTML = "";
+        w.rows.forEach((r) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>D${r.day}</td>
+            <td>${r.start}</td>
+            <td>${r.use}</td>
+            <td>${r.roAdd}</td>
+            <td>${r.end}</td>
+            <td>${r.triggered ? '<span class="pw-ro-kick">RO &lt;50%</span>' : "OK"}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderDocs(state) {
+        const wrap = document.getElementById("kDocCards");
+        if (!wrap) return;
+        wrap.innerHTML = "";
+        const cards = DOC_CARDS.filter((c) => state.docFilter === "all" || c.cat === state.docFilter);
+        const countTag = document.getElementById("kDocCountTag");
+        if (countTag) {
+          countTag.textContent = state.docFilter === "partA"
+            ? "PART A · 16 FILES"
+            : state.docFilter === "partB"
+              ? "PART B · 10 FILES"
+              : state.docFilter === "tweaks"
+                ? "USB & ~DS"
+                : "26 FILES (A+B)";
+        }
+        cards.forEach((c) => {
+          const el = document.createElement("div");
+          el.className = "doc-card";
+          const filesHtml = c.files
+            ? `<ul class="doc-file-list">${c.files.map((f) => `<li>${f}</li>`).join("")}</ul>`
+            : "";
+          el.innerHTML = `
+            <div class="doc-card-head">
+              <span>${c.title}</span>
+              <span class="doc-badge">${c.badge || c.ref}</span>
+            </div>
+            <div class="doc-card-body">
+              <div>${c.summary}</div>
+              ${filesHtml}
+              <div class="doc-fix-box">${c.fix}</div>
+            </div>
+          `;
+          wrap.appendChild(el);
+        });
+      }
+
+      return { applyTypography, applyHardening, drawRouteCanvas, renderChecklist, renderWater, renderDocs };
+    })();
+
+    /* Separated 792x272 ePaper Repeater Namespace */
+    const RepeaterApp = (() => {
+      function render(state, waterSeries) {
+        const snap = SNAPSHOTS[state.snapIdx % SNAPSHOTS.length];
+        const mapTitle = { v2: "VIEW 2 BASIC", v1: "VIEW 1 ADVANCE", v3: "VIEW 3 MENU & ROT" };
+        const hdrLeft = document.getElementById("rHeaderLeft");
+        const navEl = document.getElementById("rNav");
+        const pwrEl = document.getElementById("rPwr");
+        const waterEl = document.getElementById("rWater");
+
+        if (hdrLeft) hdrLeft.textContent = `CROWPANEL 5.79" (792×272) · ${mapTitle[state.rView]}`;
+        if (navEl) navEl.textContent = snap.nav;
+        if (pwrEl) pwrEl.textContent = snap.pwr;
+        if (waterEl) {
+          const kickShort = waterSeries.kickInDay ? `RO D${waterSeries.kickInDay}` : "RO OK";
+          waterEl.textContent = `${waterSeries.startL.toFixed(0)}L · ${kickShort} · -18.0°C`;
+        }
+      }
+      return { render };
+    })();
+
     let state = {
       crew: 4,
       days: 4,
@@ -842,40 +1109,6 @@
     function $(id) { return document.getElementById(id); }
     function onClick(id, fn) { const el = $(id); if (el) el.addEventListener("click", fn); }
     function toast(msg) { const el = $("statusToast"); if (el) el.textContent = msg; }
-
-    function applyTypography() {
-      const root = document.documentElement;
-      const screen = $("pwScreen");
-      const bezel = $("kindleBezel");
-      if (!screen || !bezel) return;
-
-      const bodyPx = state.typeScale === "compact" ? 13.5 : state.typeScale === "large" ? 16.5 : 15;
-      const monoPx = state.typeScale === "compact" ? 9.8 : state.typeScale === "large" ? 11.5 : 10.5;
-      const lineVal = state.leading === "tight" ? 1.30 : state.leading === "airy" ? 1.56 : 1.42;
-
-      root.style.setProperty("--paper-size-body", `${bodyPx}px`);
-      root.style.setProperty("--paper-size-mono", `${monoPx}px`);
-      root.style.setProperty("--paper-line-body", `${lineVal}`);
-
-      screen.classList.toggle("sans-mode", state.fontStyle === "sans");
-      screen.classList.toggle("compact-mode", state.density === "dense");
-      bezel.classList.toggle("wide", state.typeScale === "large");
-    }
-
-    function applyKindleHardening() {
-      if (state.browserGuard === "fallback_strict" && state.routeZoom !== 10 && state.routeZoom !== 8) {
-        state.routeZoom = 10;
-      }
-      const netTag = state.netMode === "offline_lan" ? "WIFI_NO_NET_PROBE" : "AIRGAPPED_USB";
-      const awakeTag = state.keepAwake === "armed" ? "~ds AWAKE" : "SLEEP_STD";
-      const modeTag = state.refreshMode === "manual_only" ? "MANUAL_ONLY (NO AUTO-POLL)" : "60S_REPEATER";
-      if ($("kindleGuardNote")) {
-        $("kindleGuardNote").textContent = `${netTag} · ${awakeTag} · ${modeTag} · No live chart pan`;
-      }
-      if ($("kHardeningLine")) {
-        $("kHardeningLine").textContent = `KINDLE GUARD: ${netTag} · ${awakeTag} · ${modeTag} · STATIC SNAPSHOT`;
-      }
-    }
 
     function computeWaterSeries() {
       const crew = Math.max(1, Number(state.crew) || 1);
@@ -926,229 +1159,11 @@
       return { bufferedCrewDays, totalReqL, dailyUseL, startL, triggerL, kickInDay, rows };
     }
 
-    function drawRouteCanvas() {
-      const canvas = $("routeCanvas");
-      if (!canvas || !canvas.getContext) return;
-      const ctx = canvas.getContext("2d");
-      const w = canvas.width;
-      const h = canvas.height;
-      const isZ10 = state.routeZoom === 10;
-
-      ctx.fillStyle = "#e6e9ee";
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.save();
-      ctx.strokeStyle = "#8a94a6";
-      ctx.setLineDash([4, 3]);
-      ctx.lineWidth = 1;
-      const cols = isZ10 ? 2 : 3;
-      const rows = isZ10 ? 2 : 3;
-      for (let c = 1; c < cols; c++) {
-        const x = (w / cols) * c;
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-      }
-      for (let r = 1; r < rows; r++) {
-        const y = (h / rows) * r;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-      }
-      ctx.restore();
-
-      ctx.fillStyle = "#1f242d";
-      ctx.strokeStyle = "#000000";
-      ctx.lineWidth = 1.5;
-
-      if (isZ10) {
-        ctx.beginPath();
-        ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 42);
-        ctx.lineTo(340, 52); ctx.lineTo(240, 44); ctx.lineTo(125, 36); ctx.lineTo(0, 56);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(0, 148); ctx.lineTo(108, 136); ctx.lineTo(172, 155);
-        ctx.lineTo(295, 182); ctx.lineTo(w, 196); ctx.lineTo(w, h); ctx.lineTo(0, h);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, 70);
-        ctx.lineTo(315, 78); ctx.lineTo(190, 68); ctx.lineTo(0, 90);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(0, 130); ctx.lineTo(136, 124); ctx.lineTo(226, 148);
-        ctx.lineTo(356, 165); ctx.lineTo(w, 172); ctx.lineTo(w, h); ctx.lineTo(0, h);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-      }
-
-      const pts = isZ10
-        ? [
-            { x: 394, y: 58, lbl: "DEP" },
-            { x: 280, y: 108, lbl: "WP01" },
-            { x: 188, y: 135, lbl: "WP02" },
-            { x: 130, y: 100, lbl: "WP03" },
-            { x: 144, y: 141, lbl: "ARR" }
-          ]
-        : [
-            { x: 332, y: 84, lbl: "DEP" },
-            { x: 254, y: 114, lbl: "WP01" },
-            { x: 200, y: 130, lbl: "WP02" },
-            { x: 162, y: 110, lbl: "WP03" },
-            { x: 174, y: 135, lbl: "ARR" }
-          ];
-
-      ctx.save();
-      ctx.strokeStyle = "#000000";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      pts.forEach((p, idx) => {
-        if (idx === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      });
-      ctx.stroke();
-      ctx.restore();
-
-      pts.forEach((p, i) => {
-        ctx.fillStyle = "#ffffff";
-        ctx.strokeStyle = "#000000";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        const tx = p.x + (i % 2 === 0 ? 8 : -38);
-        const ty = p.y - 8;
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(tx - 2, ty - 10, 34, 13);
-        ctx.strokeRect(tx - 2, ty - 10, 34, 13);
-        ctx.fillStyle = "#000000";
-        ctx.font = "bold 9px monospace";
-        ctx.fillText(p.lbl, tx, ty);
-      });
-
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#000000";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(8, h - 26, 130, 18);
-      ctx.strokeRect(8, h - 26, 130, 18);
-      ctx.fillStyle = "#000000";
-      ctx.font = "bold 9.5px monospace";
-      ctx.fillText(isZ10 ? "SCALE ~0.8 NM (Z10)" : "SCALE ~3.2 NM (Z8)", 13, h - 14);
-    }
-
-    function renderChecklist() {
-      const list = $("kChecklistList");
-      if (!list) return;
-      const items = state.checkMode === "pre" ? PRE_ITEMS : POST_ITEMS;
-      const arr = state.checkMode === "pre" ? state.preDone : state.postDone;
-      list.innerHTML = "";
-
-      items.forEach((txt, idx) => {
-        const done = Boolean(arr[idx]);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = done ? "pw-chk-item done" : "pw-chk-item";
-
-        const box = document.createElement("span");
-        box.className = "pw-box";
-        box.textContent = done ? "X" : "";
-
-        const span = document.createElement("span");
-        span.textContent = txt;
-
-        btn.appendChild(box);
-        btn.appendChild(span);
-        btn.addEventListener("click", () => {
-          arr[idx] = !arr[idx];
-          renderChecklist();
-        });
-        list.appendChild(btn);
-      });
-    }
-
-    function renderWater() {
-      const w = computeWaterSeries();
-      if ($("kWaterSummaryTag")) {
-        $("kWaterSummaryTag").textContent = `${state.days}D·${state.crew}C · ${w.totalReqL.toFixed(1)}L`;
-      }
-      if ($("kWaterBanner")) {
-        const kickTxt = w.kickInDay
-          ? `RO KICKS IN: DAY ${w.kickInDay} (<50% / <${w.triggerL.toFixed(1)}L)`
-          : `RO NOT TRIGGERED (<${w.triggerL.toFixed(1)}L not reached)`;
-        $("kWaterBanner").textContent =
-          `0L CREW BASE · ${w.bufferedCrewDays} BUF DAYS (${state.bufferPct}%) · USE ${w.dailyUseL.toFixed(1)}L/D · ${kickTxt}`;
-      }
-      const tbody = $("kWaterBody");
-      if (!tbody) return;
-      tbody.innerHTML = "";
-      w.rows.forEach((r) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td>D${r.day}</td>
-          <td>${r.start}</td>
-          <td>${r.use}</td>
-          <td>${r.roAdd}</td>
-          <td>${r.end}</td>
-          <td>${r.triggered ? '<span class="pw-ro-kick">RO &lt;50%</span>' : "OK"}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-
-    function renderDocs() {
-      const wrap = $("kDocCards");
-      if (!wrap) return;
-      wrap.innerHTML = "";
-      const cards = DOC_CARDS.filter((c) => state.docFilter === "all" || c.cat === state.docFilter);
-      if ($("kDocCountTag")) {
-        $("kDocCountTag").textContent = state.docFilter === "partA"
-          ? "PART A · 16 FILES"
-          : state.docFilter === "partB"
-            ? "PART B · 10 FILES"
-            : state.docFilter === "tweaks"
-              ? "USB & ~DS"
-              : "26 FILES (A+B)";
-      }
-      cards.forEach((c) => {
-        const el = document.createElement("div");
-        el.className = "doc-card";
-        const filesHtml = c.files
-          ? `<ul class="doc-file-list">${c.files.map((f) => `<li>${f}</li>`).join("")}</ul>`
-          : "";
-        el.innerHTML = `
-          <div class="doc-card-head">
-            <span>${c.title}</span>
-            <span class="doc-badge">${c.badge || c.ref}</span>
-          </div>
-          <div class="doc-card-body">
-            <div>${c.summary}</div>
-            ${filesHtml}
-            <div class="doc-fix-box">${c.fix}</div>
-          </div>
-        `;
-        wrap.appendChild(el);
-      });
-    }
-
-    function renderRepeater() {
-      const snap = SNAPSHOTS[state.snapIdx % SNAPSHOTS.length];
-      const w = computeWaterSeries();
-      const mapTitle = { v2: "VIEW 2 BASIC", v1: "VIEW 1 ADVANCE", v3: "VIEW 3 MENU & ROT" };
-      if ($("rHeaderLeft")) $("rHeaderLeft").textContent = `CROWPANEL 5.79" (792×272) · ${mapTitle[state.rView]}`;
-      if ($("rNav")) $("rNav").textContent = snap.nav;
-      if ($("rPwr")) $("rPwr").textContent = snap.pwr;
-      if ($("rWater")) {
-        const kickShort = w.kickInDay ? `RO D${w.kickInDay}` : "RO OK";
-        $("rWater").textContent = `${w.startL.toFixed(0)}L · ${kickShort} · -18.0°C`;
-      }
-    }
-
     function renderAll() {
-      applyTypography();
-      applyKindleHardening();
+      const w = computeWaterSeries();
+      KindleApp.applyTypography(state);
+      KindleApp.applyHardening(state);
+
       $("kPaneChecklist").classList.toggle("hidden", state.kView !== "checklist");
       $("kPaneRoute").classList.toggle("hidden", state.kView !== "route");
       $("kPaneMeals").classList.toggle("hidden", state.kView !== "meals");
@@ -1167,10 +1182,8 @@
           : (titles[state.kView] || "KINDLE EPAPER").toUpperCase();
       }
       if ($("kStatusLine")) {
-        $("kStatusLine").textContent =
-          `WORST-CASE 0L CREW · RO TRIGGER: <50% · PULL: ${state.lastPull}`;
+        $("kStatusLine").textContent = `WORST-CASE 0L CREW · RO TRIGGER: <50% · PULL: ${state.lastPull}`;
       }
-
       if ($("kRouteZoomTag")) {
         $("kRouteZoomTag").textContent = state.routeZoom === 10 ? "Z10 · WGS84 (~0.8 NM)" : "Z8 · WGS84 (~3.2 NM)";
       }
@@ -1180,11 +1193,11 @@
           : "Z8 GRID 126..127 / 85..86 · ~3.2 NM SCALE · L10-336-504-16-16-10.jpg + L16-*.png";
       }
 
-      renderChecklist();
-      renderWater();
-      renderDocs();
-      drawRouteCanvas();
-      renderRepeater();
+      KindleApp.renderChecklist(state, () => KindleApp.renderChecklist(state, renderAll));
+      KindleApp.renderWater(state, w);
+      KindleApp.renderDocs(state);
+      KindleApp.drawRouteCanvas(state);
+      RepeaterApp.render(state, w);
     }
 
     function pullOnce() {
@@ -1248,7 +1261,7 @@
       $("mainTabRepeater").classList.remove("active");
       $("suiteKindle").classList.remove("hidden");
       $("suiteRepeater").classList.add("hidden");
-      drawRouteCanvas();
+      KindleApp.drawRouteCanvas(state);
     });
 
     onClick("mainTabRepeater", () => {
@@ -1256,7 +1269,7 @@
       $("mainTabKindle").classList.remove("active");
       $("suiteRepeater").classList.remove("hidden");
       $("suiteKindle").classList.add("hidden");
-      renderRepeater();
+      RepeaterApp.render(state, computeWaterSeries());
     });
 
     document.querySelectorAll("[data-kview]").forEach((btn) => {
@@ -1273,7 +1286,7 @@
         state.rView = btn.dataset.rview;
         document.querySelectorAll("[data-rview]").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        renderRepeater();
+        RepeaterApp.render(state, computeWaterSeries());
       });
     });
 
@@ -1282,7 +1295,7 @@
         state.docFilter = btn.dataset.doc;
         document.querySelectorAll(".doc-pill").forEach((b) => b.classList.remove("selected"));
         btn.classList.add("selected");
-        renderDocs();
+        KindleApp.renderDocs(state);
       });
     });
 
@@ -1300,18 +1313,13 @@
         ...(c.files || [])
       ]).join("
 ");
-      const box = $("usbManifestBox");
-      if (box) {
-        box.textContent = txt;
-        box.classList.toggle("hidden");
-      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).then(
-          () => toast("Copied Part A & B USB file list & toggled manifest"),
-          () => toast("Toggled Part A & B USB manifest below")
+          () => toast("Copied Part A & B Kindle USB file list to clipboard"),
+          () => toast("Clipboard blocked — see Doc Hub for Part A & B files")
         );
       } else {
-        toast("Toggled Part A & B USB manifest below");
+        toast("See Doc Hub for Part A & B files");
       }
     });
 
@@ -1319,14 +1327,14 @@
       state.checkMode = "pre";
       $("btnModePre").classList.add("active");
       $("btnModePost").classList.remove("active");
-      renderChecklist();
+      KindleApp.renderChecklist(state, () => KindleApp.renderChecklist(state, renderAll));
     });
 
     onClick("btnModePost", () => {
       state.checkMode = "post";
       $("btnModePost").classList.add("active");
       $("btnModePre").classList.remove("active");
-      renderChecklist();
+      KindleApp.renderChecklist(state, () => KindleApp.renderChecklist(state, renderAll));
     });
 
     onClick("btnZoom10", () => {
@@ -1349,7 +1357,7 @@
     onClick("btnResetChecks", () => {
       state.preDone.fill(false);
       state.postDone.fill(false);
-      renderChecklist();
+      KindleApp.renderChecklist(state, () => KindleApp.renderChecklist(state, renderAll));
       toast("Checkmarks cleared");
     });
 
