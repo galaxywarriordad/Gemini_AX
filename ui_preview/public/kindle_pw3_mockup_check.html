@@ -144,6 +144,20 @@
       font-size: 16px;
       text-transform: uppercase;
     }
+    .pw-tagline {
+      margin-top: 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .pw-subline {
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9.8px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
     .mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 10px;
@@ -253,8 +267,8 @@
 <body>
   <div class="bar">
     <div>
-      <div class="title">Kindle Paperwhite 3 (6" · 1448×1072 · 300 PPI) Mockup Check</div>
-      <div class="sub">Path: ui_preview/public/kindle_pw3_mockup_check.html · Worst-Case 0L Crew · &lt;50% RO Kick-In · Solent -&gt; Cowes</div>
+      <div class="title">A clear view. A quieter passage.</div>
+      <div class="sub">Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display. · ui_preview/public/kindle_pw3_mockup_check.html</div>
     </div>
     <div class="btn-row">
       <button type="button" class="btn active" data-view="checklist">1. Checklist &amp; Water</button>
@@ -303,10 +317,11 @@
       </div>
 
       <div class="box">
-        <div class="box-h">Repository Placement</div>
+        <div class="box-h">Display Topology &amp; File Path</div>
         <div class="sub" style="line-height:1.45;">
-          Save at: <b>ui_preview/public/kindle_pw3_mockup_check.html</b><br/>
-          Sibling to <b>ui_preview/public/charts/manifest.json</b> and <b>./charts/kap-demo/{z}/{x}/{y}.png</b>.
+          <b>A clear view. A quieter passage.</b><br/>
+          Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.<br/><br/>
+          Path: <b>ui_preview/public/kindle_pw3_mockup_check.html</b>
         </div>
       </div>
     </aside>
@@ -320,7 +335,9 @@
         <div class="pw">
           <div class="pw-hdr">
             <h2 id="pwTitle">Pre-Departure &amp; Water Plan</h2>
-            <div class="mono">DOCKED / OFFLINE REF · BACKUP AID · LISTEN-ONLY · NO_AUTOPILOT_WRITE · STANDBYATBOOT</div>
+            <div class="pw-tagline">A clear view. A quieter passage.</div>
+            <div class="pw-subline">Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.</div>
+            <div class="mono" style="margin-top:3px;">DOCKED / OFFLINE REF · BACKUP AID · LISTEN-ONLY · NO_AUTOPILOT_WRITE · STANDBYATBOOT</div>
           </div>
 
           <div id="paneChecklist">
