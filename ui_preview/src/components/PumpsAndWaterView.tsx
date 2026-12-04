@@ -2,262 +2,28 @@ import { useMemo, useState } from 'react';
 import type { TelemetryState } from '@/types/marineUi';
 
 const USABLE_BANK_WH_80_DOD = 2867;
-const RO_BATCH_POWER_W = 245;
-const FREEZER_ECO_POWER_W = 45;
-const BASELINE_HOUSE_DRAW_W = 32;
-
-type PumpSubSection = 'both' | 'cold_ro' | 'pumps_bilge';
-
-export interface WatermakerColdChainState {
-  tankPct: number;
-  roPct: number;
-  freezerTempC: number;
-  batteryV: number;
-  solarW: number;
-  estSocPct: number;
-  remainingWh: number;
-  coldChainDrawW: number;
-  surplusAfterRoW: number;
-  freezerInhibitedNow: boolean;
-  mode:
-    | 'FAVOR_CHUBBY_BATCH'
-    | 'RO_BATCH_IN_PROGRESS'
-    | 'PROTECT_COLD_CHAIN'
-    | 'TANKS_FULL'
-    | 'CONSERVE_POWER';
-  badge: string;
-  tone: 'surplus' | 'protect' | 'conserve' | 'nominal';
-  recommendation: string;
-}
-
-export interface PumpDiagnosticsState {
-  bilgeCurrentA: number;
-  roCurrentA: number;
-  bilgeWatts: number;
-  roWatts: number;
-  totalPumpWatts: number;
-  bilgeStatus: string;
-  bilgeTone: 'nominal' | 'watch' | 'alert';
-  roStatus: string;
-  summaryNote: string;
-}
+const FREEZER_ECO_W = 45;
+const COOLBOX_W = 0;
 
 function safeNum(val: unknown, fallback: number): number {
   const n = Number(val);
   return Number.isFinite(n) ? n : fallback;
 }
 
-function clamp(val: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, val));
+function normalize360(deg: number): number {
+  const res = safeNum(deg, 0) % 360;
+  return res < 0 ? res + 360 : res;
 }
 
-function formatDuration(seconds: unknown): string {
-  const safeSec = Math.max(0, Math.round(safeNum(seconds, 0)));
-  const mins = Math.floor(safeSec / 60);
-  const secs = safeSec % 60;
-  if (mins >= 60) {
-    const hrs = Math.floor(mins / 60);
-    const remMins = mins % 60;
-    return `${hrs}h ${remMins}m`;
-  }
-  if (mins > 0) {
-    return `${mins}m ${String(secs).padStart(2, '0')}s`;
-  }
-  return `${secs}s`;
+function degToRad(deg: number): number {
+  return (deg * Math.PI) / 180;
 }
 
-export function evaluateWatermakerColdChain({
-  tankPct,
-  roPct,
-  freezerTempC,
-  batteryV,
-  solarW,
-  roRunning,
-  freezerInhibitEnabled,
-}: {
-  tankPct: number;
-  roPct: number;
-  freezerTempC: number;
-  batteryV: number;
-  solarW: number;
-  roRunning: boolean;
-  freezerInhibitEnabled: boolean;
-}): WatermakerColdChainState {
-  const safeTankPct = clamp(safeNum(tankPct, 78), 0, 100);
-  const safeRoPct = clamp(safeNum(roPct, 0), 0, 100);
-  const safeFreezerC = safeNum(freezerTempC, -18.0);
-  const safeBatteryV = safeNum(batteryV, 13.2);
-  const safeSolarW = Math.max(0, safeNum(solarW, 145));
-
-  const estSocPct = clamp(((safeBatteryV - 12.2) / 1.3) * 100, 5, 100);
-  const remainingWh = (estSocPct / 100) * USABLE_BANK_WH_80_DOD;
-
-  const coldChainDrawW =
-    roRunning && freezerInhibitEnabled ? 0 : FREEZER_ECO_POWER_W;
-  const effectiveLoadWithRoW =
-    BASELINE_HOUSE_DRAW_W +
-    RO_BATCH_POWER_W +
-    (freezerInhibitEnabled ? 0 : FREEZER_ECO_POWER_W);
-  const surplusAfterRoW = +(safeSolarW - effectiveLoadWithRoW).toFixed(0);
-
-  const coldChainWarm = safeFreezerC > -16.5;
-  const coldChainVeryWarm = safeFreezerC > -15.0;
-  const bankLow = safeBatteryV < 12.7 || estSocPct < 35;
-  const tankNeedModerateOrHigh = safeTankPct < 75;
-  const highSolarSurplus =
-    safeSolarW >= RO_BATCH_POWER_W + 40 || surplusAfterRoW >= 20;
-
-  const freezerInhibitedNow = Boolean(roRunning && freezerInhibitEnabled);
-
-  let mode: WatermakerColdChainState['mode'] = 'CONSERVE_POWER';
-  let badge = 'CONSERVE POWER';
-  let tone: WatermakerColdChainState['tone'] = 'conserve';
-  let recommendation =
-    'Solar surplus is below Chubby RO batch demand; hold water batch or wait for stronger sun.';
-
-  if (coldChainVeryWarm || (coldChainWarm && bankLow)) {
-    mode = 'PROTECT_COLD_CHAIN';
-    badge = 'COLD-CHAIN PRIORITY';
-    tone = 'protect';
-    recommendation = `65L freezer at ${safeFreezerC.toFixed(
-      1
-    )}°C with tight bank (${safeBatteryV.toFixed(
-      1
-    )}V) — prioritize cold-chain recovery before an RO batch.`;
-  } else if (safeTankPct >= 90 && !roRunning) {
-    mode = 'TANKS_FULL';
-    badge = 'TANKS NEAR FULL';
-    tone = 'nominal';
-    recommendation = `Freshwater tank at ${safeTankPct.toFixed(
-      0
-    )}% — no immediate Chubby batch needed; let solar replenish bank & hold -18.0°C.`;
-  } else if (highSolarSurplus && !bankLow && tankNeedModerateOrHigh) {
-    mode = 'FAVOR_CHUBBY_BATCH';
-    badge = 'FAVOR CHUBBY BATCH';
-    tone = 'surplus';
-    recommendation = `Solar (${safeSolarW.toFixed(0)}W) & ${safeBatteryV.toFixed(
-      1
-    )}V bank support a Chubby batch (~${RO_BATCH_POWER_W}W); freezer_inhibit_during_ro sheds ${FREEZER_ECO_POWER_W}W while ${safeFreezerC.toFixed(
-      1
-    )}°C holds.`;
-  } else if (roRunning) {
-    mode = 'RO_BATCH_IN_PROGRESS';
-    badge = freezerInhibitedNow
-      ? 'RO ACTIVE · FREEZER INHIBITED'
-      : 'RO ACTIVE · UNINHIBITED';
-    tone = bankLow ? 'conserve' : 'surplus';
-    recommendation = freezerInhibitedNow
-      ? `Chubby RO batch at ${safeRoPct.toFixed(
-          0
-        )}% with freezer_inhibit_during_ro holding 65L freezer (${safeFreezerC.toFixed(1)}°C).`
-      : `Chubby RO batch at ${safeRoPct.toFixed(
-          0
-        )}% while 65L freezer remains eligible (${safeFreezerC.toFixed(1)}°C).`;
-  }
-
+function polarToSvg(cx: number, cy: number, r: number, bearingDeg: number) {
+  const rad = degToRad(normalize360(bearingDeg) - 90);
   return {
-    tankPct: safeTankPct,
-    roPct: safeRoPct,
-    freezerTempC: safeFreezerC,
-    batteryV: safeBatteryV,
-    solarW: safeSolarW,
-    estSocPct,
-    remainingWh,
-    coldChainDrawW,
-    surplusAfterRoW,
-    freezerInhibitedNow,
-    mode,
-    badge,
-    tone,
-    recommendation,
-  };
-}
-
-export function evaluatePumpDiagnostics({
-  bilgeWet,
-  bilgeRunning,
-  bilgeCurrentA,
-  bilgeCycles24h,
-  bilgeLastDurationSec,
-  bilgeTotalRunSec,
-  roRunning,
-  roCurrentA,
-  roCycles24h,
-  busVolts,
-}: {
-  bilgeWet: boolean;
-  bilgeRunning: boolean;
-  bilgeCurrentA: number;
-  bilgeCycles24h: number;
-  bilgeLastDurationSec: number;
-  bilgeTotalRunSec: number;
-  roRunning: boolean;
-  roCurrentA: number;
-  roCycles24h: number;
-  busVolts: number;
-}): PumpDiagnosticsState {
-  const safeBusV = safeNum(busVolts, 12.8);
-  const bCurrent = bilgeRunning ? Math.max(0.2, safeNum(bilgeCurrentA, 4.2)) : 0;
-  const rCurrent = roRunning ? Math.max(0.5, safeNum(roCurrentA, 19.0)) : 0;
-
-  const bilgeWatts = +(bCurrent * safeBusV).toFixed(0);
-  const roWatts = +(rCurrent * safeBusV).toFixed(0);
-  const totalPumpWatts = bilgeWatts + roWatts;
-
-  const cycles24h = Math.max(0, Math.round(safeNum(bilgeCycles24h, 0)));
-  const lastDurSec = Math.max(0, safeNum(bilgeLastDurationSec, 0));
-  const totalRunSec = Math.max(0, safeNum(bilgeTotalRunSec, 0));
-
-  const frequentCycling = cycles24h >= 12;
-  const prolongedLastCycle = lastDurSec >= 45;
-  const dryRunWithCurrent = !bilgeWet && bilgeRunning && bCurrent < 1.2;
-
-  let bilgeStatus = 'DRY · STANDBY';
-  let bilgeTone: PumpDiagnosticsState['bilgeTone'] = 'nominal';
-
-  if (bilgeWet && frequentCycling) {
-    bilgeStatus = 'WET · FREQUENT CYCLES';
-    bilgeTone = 'alert';
-  } else if (bilgeWet || prolongedLastCycle) {
-    bilgeStatus = bilgeWet ? 'WET · INFLOW ACTIVE' : 'LONG LAST CYCLE';
-    bilgeTone = 'watch';
-  } else if (bilgeRunning) {
-    bilgeStatus = dryRunWithCurrent ? 'RUNNING · LOW DRAW' : 'PUMPING · CLEAR';
-    bilgeTone = dryRunWithCurrent ? 'watch' : 'nominal';
-  } else if (frequentCycling) {
-    bilgeStatus = 'HIGH CYCLE COUNT (24H)';
-    bilgeTone = 'watch';
-  }
-
-  const roStatus = roRunning
-    ? 'RO MEMBRANE ACTIVE'
-    : roCycles24h > 0
-    ? 'RO STANDBY · LOGGED'
-    : 'RO IDLE';
-
-  const summaryNote =
-    bilgeTone === 'alert'
-      ? `Frequent bilge cycling (${cycles24h}x/24h, last ${formatDuration(
-          lastDurSec
-        )}, total ${formatDuration(totalRunSec)}) while wet — inspect hull/shaft & float switch.`
-      : bilgeTone === 'watch'
-      ? `Monitor bilge run (${formatDuration(lastDurSec)} last / ${formatDuration(
-          totalRunSec
-        )} total) and confirm dry-well shutoff.`
-      : `Bilge ${cycles24h}x/24h (last ${formatDuration(lastDurSec)}, tot ${formatDuration(
-          totalRunSec
-        )}) & RO pump telemetry nominal.`;
-
-  return {
-    bilgeCurrentA: bCurrent,
-    roCurrentA: rCurrent,
-    bilgeWatts,
-    roWatts,
-    totalPumpWatts,
-    bilgeStatus,
-    bilgeTone,
-    roStatus,
-    summaryNote,
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
   };
 }
 
@@ -272,280 +38,206 @@ export function PumpsAndWaterView({
   telemetryStatus: string;
   onNotify: (msg: string) => void;
 }) {
-  const [subView, setSubView] = useState<PumpSubSection>('both');
-  const [roRunningSim, setRoRunningSim] = useState(false);
-  const [freezerInhibitEnabled, setFreezerInhibitEnabled] = useState(true);
-  const [bilgeCycles24h, setBilgeCycles24h] = useState(3);
-  const [bilgeLastSec, setBilgeLastSec] = useState(11);
-  const [bilgeTotalSec, setBilgeTotalSec] = useState(38);
-  const [roRuns24h, setRoRuns24h] = useState(2);
+  const [subTab, setSubTab] = useState<'ro' | 'bilge'>('ro');
 
-  const tp = telemetry?.trafficPower;
-  const tankPct = safeNum(tp?.tankPct ?? telemetry?.tankPct, 78);
-  const roPct = safeNum(tp?.roPct ?? telemetry?.roPct, 0);
-  const freezerTempC = safeNum(tp?.freezerTempC ?? telemetry?.freezerTempC, -18.0);
-  const batteryV = safeNum(tp?.batteryV ?? telemetry?.batteryV, 13.2);
-  const solarW = safeNum(tp?.solarW ?? telemetry?.solarW, 145);
-  const bilgeDry = Boolean(tp?.bilgeDry ?? telemetry?.bilgeDry ?? true);
-  const bilgeWet = !bilgeDry;
-  const roRunning = roRunningSim || roPct > 0;
-
-  const coldRo = useMemo(
-    () =>
-      evaluateWatermakerColdChain({
-        tankPct,
-        roPct,
-        freezerTempC,
-        batteryV,
-        solarW,
-        roRunning,
-        freezerInhibitEnabled,
-      }),
-    [tankPct, roPct, freezerTempC, batteryV, solarW, roRunning, freezerInhibitEnabled]
+  const batteryPct = safeNum(
+    telemetry?.trafficPower?.batteryPct ?? telemetry?.batteryPct,
+    84
   );
-
-  const pumpDiag = useMemo(
-    () =>
-      evaluatePumpDiagnostics({
-        bilgeWet,
-        bilgeRunning: bilgeWet,
-        bilgeCurrentA: 4.2,
-        bilgeCycles24h,
-        bilgeLastDurationSec: bilgeLastSec,
-        bilgeTotalRunSec: bilgeTotalSec,
-        roRunning,
-        roCurrentA: 19.0,
-        roCycles24h: roRuns24h,
-        busVolts: batteryV,
-      }),
-    [bilgeWet, bilgeCycles24h, bilgeLastSec, bilgeTotalSec, roRunning, roRuns24h, batteryV]
+  const solarW = safeNum(telemetry?.trafficPower?.solarW ?? telemetry?.solarW, 165);
+  const freezerTempC = safeNum(
+    telemetry?.trafficPower?.freezerTempC ?? telemetry?.freezerTempC,
+    -18.0
   );
+  const roPct = safeNum(telemetry?.trafficPower?.roPct ?? telemetry?.roPct, 0);
+  const bilgeDry = Boolean(telemetry?.trafficPower?.bilgeDry ?? telemetry?.bilgeDry ?? true);
+  const hdg = safeNum(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg, 252);
+  const windAngleDeg = safeNum(
+    telemetry?.hydroWeather?.windAngleDeg ?? telemetry?.windAngleDeg,
+    -35
+  );
+  const baroHpa = safeNum(telemetry?.hydroWeather?.baroHpa ?? telemetry?.baroHpa, 1016);
+  const hist3h = Array.isArray(telemetry?.hydroWeather?.baroHistory3h)
+    ? telemetry.hydroWeather.baroHistory3h
+    : Array.isArray(telemetry?.baroHistory3h)
+    ? telemetry.baroHistory3h
+    : [baroHpa, baroHpa];
+  const baroDelta3h = +(baroHpa - safeNum(hist3h[0], baroHpa)).toFixed(1);
 
-  const coldBadgeClass =
-    coldRo.tone === 'surplus'
-      ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
-      : coldRo.tone === 'protect'
-      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-      : coldRo.tone === 'conserve'
-      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-      : 'border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]';
+  const remainingWh = Math.round((batteryPct / 100) * USABLE_BANK_WH_80_DOD);
+  const estDailySolarWh = Math.round(280 * (2.6 + (Math.min(solarW, 300) / 300) * 0.75));
+  const roDrawW = roPct > 0 ? Math.round((roPct / 100) * 245) : 0;
+  const estDailyLoadWh = Math.round(675 + (roPct > 0 ? 180 : 0));
+  const netDailyWh = estDailySolarWh - estDailyLoadWh;
+  const runwayText =
+    netDailyWh >= 0
+      ? `+${netDailyWh} Wh/d SURPLUS`
+      : `${Math.max(0.5, (remainingWh / Math.abs(netDailyWh)) * 24).toFixed(1)} h RUNWAY`;
 
-  const bilgeBadgeClass =
-    pumpDiag.bilgeTone === 'alert'
-      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-      : pumpDiag.bilgeTone === 'watch'
-      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
+  const freezerInhibitRo = roPct > 0;
+  const socCirc = 2 * Math.PI * 96;
+  const socOffset = socCirc * (1 - Math.max(0, Math.min(100, batteryPct)) / 100);
+  const windBearing = normalize360(hdg + windAngleDeg);
+  const baroNeedlePt = polarToSvg(
+    120,
+    120,
+    62,
+    310 + Math.max(-35, Math.min(35, baroDelta3h * 12))
+  );
+  const windNeedlePt = polarToSvg(120, 120, 62, windBearing);
 
-  const showColdRo = subView === 'both' || subView === 'cold_ro';
-  const showPumpsBilge = subView === 'both' || subView === 'pumps_bilge';
+  const runwayMetrics = useMemo(
+    () => [
+      { label: 'HOUSE BANK', value: `${Math.round(batteryPct)}% · ${remainingWh}Wh` },
+      { label: 'SOLAR / 65L', value: `${Math.round(solarW)}W · ${freezerTempC.toFixed(1)}°C` },
+      { label: 'RO INHIBIT', value: freezerInhibitRo ? 'ACTIVE' : 'ARMED' },
+      { label: 'BILGE / RO', value: `${bilgeDry ? 'DRY' : 'WET'} · ${roDrawW}W` },
+    ],
+    [batteryPct, remainingWh, solarW, freezerTempC, freezerInhibitRo, bilgeDry, roDrawW]
+  );
 
   return (
-    <div className="flex h-full flex-col justify-between gap-1.5 overflow-y-auto bg-[#090A0D] p-2 text-[#F59E0B] tabular-nums">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1">
-        <div className="flex flex-wrap items-center gap-1">
-          {(
-            [
-              ['both', 'Both Sub-Screens'],
-              ['cold_ro', '1 · Cold & RO Surplus'],
-              ['pumps_bilge', '2 · Bilge & Pump Cycles'],
-            ] as const
-          ).map(([key, label]) => {
-            const active = subView === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSubView(key)}
-                className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] font-bold ${
-                  active
-                    ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                    : 'border-[#38BDF8]/40 bg-[#0B1926] text-[#38BDF8]'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+    <div className="flex h-full min-h-0 flex-col justify-between overflow-y-auto bg-[#090A0D] p-2.5 text-[#F59E0B] tabular-nums">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1.5">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold text-[#F8FAFC]">
+            WATER/PUMPS · RUNWAY, RO, COLD-CHAIN &amp; BILGE
+          </span>
+          <span className="rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#22C55E]">
+            {runwayText}
+          </span>
         </div>
 
-        <div className="flex items-center gap-1 font-mono text-[9px]">
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => {
-              const nextRo = !roRunningSim;
-              setRoRunningSim(nextRo);
-              if (nextRo) setRoRuns24h((n) => n + 1);
-              onNotify(
-                `RO watermaker preview ${nextRo ? 'active' : 'idle'} · freezer_inhibit_during_ro ${
-                  freezerInhibitEnabled ? 'armed' : 'off'
-                }.`
-              );
-            }}
-            className={`cursor-pointer rounded border px-1.5 py-0.5 font-bold ${
-              roRunning
+            aria-pressed={subTab === 'ro'}
+            onClick={() => setSubTab('ro')}
+            className={`cursor-pointer rounded border px-2 py-0.5 font-mono text-[9.5px] font-bold ${
+              subTab === 'ro'
                 ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                : 'border-[#F59E0B]/40 bg-[#0D0E12] text-[#F59E0B]'
+                : 'border-white/20 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
-            RO {roRunning ? 'ON' : 'OFF'}
+            Cold &amp; RO Surplus
           </button>
           <button
             type="button"
-            onClick={() => {
-              const nextSec = clamp(bilgeLastSec + 5, 5, 120);
-              setBilgeCycles24h((c) => c + 1);
-              setBilgeLastSec(nextSec);
-              setBilgeTotalSec((t) => t + nextSec);
-            }}
-            className="cursor-pointer rounded border border-[#22C55E]/50 bg-[#09150E] px-1.5 py-0.5 font-bold text-[#22C55E]"
+            aria-pressed={subTab === 'bilge'}
+            onClick={() => setSubTab('bilge')}
+            className={`cursor-pointer rounded border px-2 py-0.5 font-mono text-[9.5px] font-bold ${
+              subTab === 'bilge'
+                ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
+                : 'border-white/20 bg-[#0D0E12] text-[#94A3B8]'
+            }`}
           >
-            +1 Bilge Cycle
+            Bilge &amp; Pump Cycles
           </button>
         </div>
       </div>
 
-      <div
-        className={`grid min-h-0 flex-1 gap-2 ${
-          showColdRo && showPumpsBilge ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-        }`}
-      >
-        {showColdRo && (
-          <section
-            aria-label="Cold and RO Surplus"
-            className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0D0E12] p-2 font-mono text-[10px]"
-          >
-            <div className="flex items-center justify-between gap-1 border-b border-white/10 pb-1">
-              <span className="font-sans text-[10px] font-bold text-[#F8FAFC]">
-                COLD &amp; RO SURPLUS
-              </span>
-              <span className={`rounded border px-1.5 py-0.5 text-[8px] font-bold ${coldBadgeClass}`}>
-                {coldRo.badge}
-              </span>
+      {/* Runway & House-Bank Polar Dial */}
+      <div className="my-1.5 grid shrink-0 grid-cols-1 gap-2 rounded-xl border border-[#22C55E]/35 bg-[#0D0E12] p-2 sm:grid-cols-[165px_1fr]">
+        <div className="flex items-center justify-center rounded-lg border border-white/10 bg-[#060910] p-1">
+          <svg viewBox="0 0 240 240" className="h-[148px] w-[148px] overflow-visible">
+            <circle cx="120" cy="120" r="96" fill="none" stroke="#1e293b" strokeWidth="1.4" />
+            <circle
+              cx="120"
+              cy="120"
+              r="96"
+              fill="none"
+              stroke={batteryPct < 35 ? '#EF4444' : netDailyWh < 0 ? '#F59E0B' : '#22C55E'}
+              strokeWidth="2.4"
+              strokeDasharray={socCirc}
+              strokeDashoffset={socOffset.toFixed(1)}
+              strokeLinecap="round"
+              transform="rotate(-90 120 120)"
+            />
+            <circle cx="120" cy="120" r="68" fill="none" stroke="#334155" strokeWidth="1" strokeDasharray="3 4" />
+            <line x1="120" y1="120" x2={baroNeedlePt.x.toFixed(1)} y2={baroNeedlePt.y.toFixed(1)} stroke="#38BDF8" strokeWidth="1.5" />
+            <line x1="120" y1="120" x2={windNeedlePt.x.toFixed(1)} y2={windNeedlePt.y.toFixed(1)} stroke="#F59E0B" strokeWidth="1.4" strokeDasharray="4 2" />
+            <text x="120" y="106" textAnchor="middle" fill="#94A3B8" fontSize="9.5" fontWeight="700">
+              2,867Wh @80%
+            </text>
+            <text x="120" y="121" textAnchor="middle" fill="#22C55E" fontSize="10.5" fontWeight="700">
+              {runwayText}
+            </text>
+            <text x="120" y="135" textAnchor="middle" fill="#F8FAFC" fontSize="10" fontWeight="700">
+              {Math.round(batteryPct)}% · {remainingWh}Wh
+            </text>
+          </svg>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+          {runwayMetrics.map((m) => (
+            <div key={m.label} className="flex flex-col justify-between rounded-lg border border-white/10 bg-[#060910] p-2">
+              <span className="text-[9px] text-[#94A3B8]">{m.label}</span>
+              <span className="truncate font-bold text-[#F8FAFC]">{m.value}</span>
             </div>
-
-            <div className="my-1 grid grid-cols-3 gap-1 text-[9px]">
-              <div className="rounded bg-[#090A0D] p-1">
-                <span className="block text-[8px] text-[#94A3B8]">TNK / RO</span>
-                <span className="font-bold text-[#38BDF8]">
-                  {Math.round(tankPct)}% / {Math.round(roPct)}%
-                </span>
-              </div>
-              <div className="rounded bg-[#090A0D] p-1">
-                <span className="block text-[8px] text-[#94A3B8]">65L FRZ</span>
-                <span
-                  className={`font-bold ${
-                    freezerTempC > -16.5 ? 'text-[#EF4444]' : 'text-[#22C55E]'
-                  }`}
-                >
-                  {freezerTempC.toFixed(1)}°C
-                </span>
-              </div>
-              <div className="rounded bg-[#090A0D] p-1">
-                <span className="block text-[8px] text-[#94A3B8]">BAT / SOLAR</span>
-                <span className="font-bold text-[#F8FAFC]">
-                  {batteryV.toFixed(1)}V · {Math.round(solarW)}W
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-1 rounded border border-white/10 bg-[#090A0D] p-1.5 text-[9px]">
-              <div className="flex items-center justify-between">
-                <span className="text-[#94A3B8]">freezer_inhibit_during_ro</span>
-                <button
-                  type="button"
-                  onClick={() => setFreezerInhibitEnabled((v) => !v)}
-                  className={`cursor-pointer rounded border px-1.5 py-0.2 text-[8px] font-bold ${
-                    coldRo.freezerInhibitedNow
-                      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-                      : freezerInhibitEnabled
-                      ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
-                      : 'border-white/20 bg-[#0D0E12] text-[#94A3B8]'
-                  }`}
-                >
-                  {coldRo.freezerInhibitedNow
-                    ? 'ACTIVE (-45W)'
-                    : freezerInhibitEnabled
-                    ? 'ARMED'
-                    : 'OFF'}
-                </button>
-              </div>
-              <div className="flex justify-between text-[#38BDF8]">
-                <span>Est. Net w/ ~{RO_BATCH_POWER_W}W RO</span>
-                <span className="font-bold text-[#F8FAFC]">
-                  {coldRo.surplusAfterRoW >= 0
-                    ? `+${coldRo.surplusAfterRoW}W`
-                    : `${coldRo.surplusAfterRoW}W`}{' '}
-                  · ~{Math.round(coldRo.remainingWh)}Wh
-                </span>
-              </div>
-            </div>
-
-            <p className="mt-1 text-[9px] leading-snug text-[#F59E0B]">
-              {coldRo.recommendation}
-            </p>
-          </section>
-        )}
-
-        {showPumpsBilge && (
-          <section
-            aria-label="Bilge and Pump Cycles"
-            className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2 font-mono text-[10px]"
-          >
-            <div className="flex items-center justify-between gap-1 border-b border-white/10 pb-1">
-              <span className="font-sans text-[10px] font-bold text-[#F8FAFC]">
-                BILGE &amp; PUMP CYCLES
-              </span>
-              <span className={`rounded border px-1.5 py-0.5 text-[8px] font-bold ${bilgeBadgeClass}`}>
-                {pumpDiag.bilgeStatus}
-              </span>
-            </div>
-
-            <div className="my-1 grid grid-cols-3 gap-1 text-[9px]">
-              <div className="rounded bg-[#090A0D] p-1">
-                <span className="block text-[8px] text-[#94A3B8]">24H CYCLES</span>
-                <span className="font-bold text-[#F59E0B]">{bilgeCycles24h}x</span>
-              </div>
-              <div className="rounded bg-[#090A0D] p-1">
-                <span className="block text-[8px] text-[#94A3B8]">LAST CYCLE</span>
-                <span className="font-bold text-[#F8FAFC]">{formatDuration(bilgeLastSec)}</span>
-              </div>
-              <div className="rounded bg-[#090A0D] p-1">
-                <span className="block text-[8px] text-[#94A3B8]">TOTAL RUN</span>
-                <span className="font-bold text-[#22C55E]">{formatDuration(bilgeTotalSec)}</span>
-              </div>
-            </div>
-
-            <div className="space-y-1 rounded border border-white/10 bg-[#090A0D] p-1.5 text-[9px]">
-              <div className="flex justify-between">
-                <span className="text-[#94A3B8]">BILGE DRAW</span>
-                <span className="text-[#F8FAFC]">
-                  {pumpDiag.bilgeCurrentA.toFixed(1)}A ({pumpDiag.bilgeWatts}W) ·{' '}
-                  {bilgeWet ? 'WET' : 'DRY'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#94A3B8]">RO PUMP ({roRuns24h}x/24h)</span>
-                <span className="text-[#38BDF8]">
-                  {pumpDiag.roCurrentA.toFixed(1)}A ({pumpDiag.roWatts}W) · {pumpDiag.roStatus}
-                </span>
-              </div>
-            </div>
-
-            <p className="mt-1 text-[9px] leading-snug text-[#94A3B8]">
-              {pumpDiag.summaryNote}
-            </p>
-          </section>
-        )}
+          ))}
+          <div className="col-span-2 flex items-center justify-between rounded-lg border border-[#38BDF8]/30 bg-[#0B1926] px-2 py-1 text-[9.5px]">
+            <span className="text-[#38BDF8]">
+              Solar ~{estDailySolarWh}Wh/d vs Load ~{estDailyLoadWh}Wh/d
+            </span>
+            <button
+              type="button"
+              onClick={() => onNotify(`Runway: ${runwayText} · Bank ${remainingWh}Wh @ ${Math.round(batteryPct)}%`)}
+              className="cursor-pointer font-bold text-[#22C55E] underline"
+            >
+              Inspect
+            </button>
+          </div>
+        </div>
       </div>
 
+      {subTab === 'ro' ? (
+        <div className="grid shrink-0 grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-3">
+          <div className="rounded-lg border border-white/10 bg-[#0D0E12] p-2">
+            <div className="text-[9px] text-[#94A3B8]">COLD-CHAIN</div>
+            <div className="mt-0.5 font-bold text-[#F8FAFC]">
+              65L Freezer {freezerTempC.toFixed(1)}°C ({FREEZER_ECO_W}W Eco) + {COOLBOX_W}W Coolbox
+            </div>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-[#0D0E12] p-2">
+            <div className="text-[9px] text-[#94A3B8]">RO WATERMAKER</div>
+            <div className="mt-0.5 font-bold text-[#38BDF8]">
+              {roPct > 0 ? `ACTIVE (${roPct}% · ${roDrawW}W)` : 'STANDBY (0W) · 0W Foot-Pump Chubby 1'}
+            </div>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-[#0D0E12] p-2">
+            <div className="text-[9px] text-[#94A3B8]">FREEZER INHIBIT DURING RO</div>
+            <div className={`mt-0.5 font-bold ${freezerInhibitRo ? 'text-[#F59E0B]' : 'text-[#22C55E]'}`}>
+              {freezerInhibitRo ? 'ENGAGED — COMPRESSOR HELD OFF' : 'ARMED — STANDBY'}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid shrink-0 grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-3">
+          <div className="rounded-lg border border-white/10 bg-[#0D0E12] p-2">
+            <div className="text-[9px] text-[#94A3B8]">BILGE STATE</div>
+            <div className={`mt-0.5 font-bold ${bilgeDry ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
+              {bilgeDry ? 'DRY · AUTO WATCH ACTIVE' : 'WET · ACTIVE PUMP CYCLE'}
+            </div>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-[#0D0E12] p-2">
+            <div className="text-[9px] text-[#94A3B8]">RO / TRANSFER CYCLES</div>
+            <div className="mt-0.5 font-bold text-[#F8FAFC]">
+              Chubby 1 (30L) → RO → Chubby 2 (30L)
+            </div>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-[#0D0E12] p-2">
+            <div className="text-[9px] text-[#94A3B8]">LISTEN-ONLY GUARDRAIL</div>
+            <div className="mt-0.5 font-bold text-[#38BDF8]">Telemetry read-only · No remote relay override</div>
+          </div>
+        </div>
+      )}
+
       <div
-        className={`truncate border-t border-[#F59E0B]/30 pt-0.5 font-mono text-[9px] font-bold ${
+        className={`mt-1.5 shrink-0 truncate border-t border-[#F59E0B]/30 pt-1 font-mono text-[10px] font-bold ${
           staleFeed ? 'text-[#EF4444]' : 'text-[#38BDF8]'
         }`}
       >
-        2C · PUMPS &amp; WATER · LISTEN-ONLY ADVISORY · {telemetryStatus}
+        {telemetryStatus} · Listen-Only Telemetry
       </div>
     </div>
   );
