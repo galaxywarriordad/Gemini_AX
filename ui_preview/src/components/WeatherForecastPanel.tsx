@@ -20,6 +20,9 @@ const UK_SOLAR_YIELD_MIN = 2.55;
 const UK_SOLAR_YIELD_MAX = 3.4;
 const RO_LOAD_W_AT_12V8 = 245;
 
+const MODEL_SOURCES = ['Met Office', 'Open-Meteo', 'EUMETSAT'] as const;
+type WeatherModelSource = (typeof MODEL_SOURCES)[number];
+
 export interface UnifiedWeatherPowerState {
   batteryPct: number;
   batteryV: number;
@@ -52,6 +55,37 @@ export interface PassageRunwayResult {
   cues: string[];
 }
 
+export interface GustSquallEvaluation {
+  windKn: number;
+  gustKn: number;
+  gustSpreadKn: number;
+  level: 'NOMINAL' | 'WATCH' | 'ALERT';
+  badgeLabel: string;
+}
+
+export interface BaroDropEvaluation {
+  baroHpa: number;
+  baroDelta3h: number;
+  formattedDelta: string;
+  rateLabel: string;
+  level: 'NOMINAL' | 'WATCH' | 'ALERT';
+}
+
+export interface MultiModelDisagreementResult {
+  rows: Array<{
+    source: WeatherModelSource;
+    windKn: number;
+    gustKn: number;
+    baroHpa: number;
+    windDir: string;
+  }>;
+  windSpreadKn: number;
+  gustSpreadKn: number;
+  baroSpreadHpa: number;
+  confidence: 'LOW' | 'MOD' | 'HIGH';
+  flagged: boolean;
+}
+
 function safeNum(val: unknown, fallback: number): number {
   const n = Number(val);
   return Number.isFinite(n) ? n : fallback;
@@ -64,6 +98,102 @@ function clamp(val: number, min: number, max: number): number {
 function normalize360(deg: number): number {
   const res = deg % 360;
   return res < 0 ? res + 360 : res;
+}
+
+export function evaluateGustSquall(windKn: unknown, gustKn: unknown): GustSquallEvaluation {
+  const safeWind = Math.max(0, safeNum(windKn, 0));
+  const safeGust = Math.max(safeWind, safeNum(gustKn, safeWind));
+  const gustSpreadKn = Math.max(0, +(safeGust - safeWind).toFixed(1));
+
+  const isSevereSquall = gustSpreadKn >= 12 || safeGust >= 28 || safeWind >= 22;
+  const isElevatedGust = !isSevereSquall && gustSpreadKn >= 8;
+
+  return {
+    windKn: safeWind,
+    gustKn: safeGust,
+    gustSpreadKn,
+    level: isSevereSquall ? 'ALERT' : isElevatedGust ? 'WATCH' : 'NOMINAL',
+    badgeLabel: isSevereSquall
+      ? `SQUALL +${gustSpreadKn.toFixed(0)}k`
+      : isElevatedGust
+      ? `GUST +${gustSpreadKn.toFixed(0)}k`
+      : `+${gustSpreadKn.toFixed(0)}k`,
+  };
+}
+
+export function evaluateBaroDropRate(
+  baroHpa: unknown,
+  baroDelta3h: unknown
+): BaroDropEvaluation {
+  const delta = safeNum(baroDelta3h, 0);
+  let rateLabel = 'STEADY';
+  let level: 'NOMINAL' | 'WATCH' | 'ALERT' = 'NOMINAL';
+
+  if (delta <= -2.0) {
+    rateLabel = 'RAPID FALL';
+    level = 'ALERT';
+  } else if (delta <= -1.5) {
+    rateLabel = 'FALLING FAST';
+    level = 'WATCH';
+  } else if (delta <= -0.6) {
+    rateLabel = 'EASING / FALL';
+    level = 'NOMINAL';
+  } else if (delta >= 1.5) {
+    rateLabel = 'RISING';
+    level = 'NOMINAL';
+  }
+
+  return {
+    baroHpa: safeNum(baroHpa, 1013.0),
+    baroDelta3h: delta,
+    formattedDelta: `${delta >= 0 ? '+' : ''}${delta.toFixed(1)} hPa/3h`,
+    rateLabel,
+    level,
+  };
+}
+
+export function evaluateMultiModelDisagreement(
+  slotIdx: number,
+  forecastsBySource: Record<WeatherModelSource, ForecastSlot[]>
+): MultiModelDisagreementResult {
+  const rows = MODEL_SOURCES.map((src) => {
+    const list = forecastsBySource?.[src] ?? initialForecastSlots[src] ?? initialForecastSlots['Met Office'];
+    const slot = list[slotIdx] ?? list[0] ?? initialForecastSlots['Met Office'][0];
+    return {
+      source: src,
+      windKn: safeNum(slot?.windKn, 15),
+      gustKn: safeNum(slot?.gustKn, safeNum(slot?.windKn, 18)),
+      baroHpa: safeNum(slot?.baroHpa, 1012),
+      windDir: String(slot?.windDir ?? 'SW'),
+    };
+  });
+
+  const winds = rows.map((r) => r.windKn);
+  const gusts = rows.map((r) => r.gustKn);
+  const baros = rows.map((r) => r.baroHpa);
+
+  const windSpreadKn = +(Math.max(...winds) - Math.min(...winds)).toFixed(1);
+  const gustSpreadKn = +(Math.max(...gusts) - Math.min(...gusts)).toFixed(1);
+  const baroSpreadHpa = +(Math.max(...baros) - Math.min(...baros)).toFixed(1);
+
+  const isLowConfidence = windSpreadKn >= 5 || baroSpreadHpa >= 3 || gustSpreadKn >= 8;
+  const isModConfidence =
+    !isLowConfidence && (windSpreadKn >= 3 || baroSpreadHpa >= 1.8 || gustSpreadKn >= 5);
+
+  const confidence: 'LOW' | 'MOD' | 'HIGH' = isLowConfidence
+    ? 'LOW'
+    : isModConfidence
+    ? 'MOD'
+    : 'HIGH';
+
+  return {
+    rows,
+    windSpreadKn,
+    gustSpreadKn,
+    baroSpreadHpa,
+    confidence,
+    flagged: isLowConfidence,
+  };
 }
 
 export function resolveUnifiedTelemetry(
@@ -430,6 +560,111 @@ function BaroWindSolarRunwayDial({
   );
 }
 
+function SquallModelConfidenceSubsection({
+  gustEval,
+  baroEval,
+  modelSpread,
+  primarySource,
+}: {
+  gustEval: GustSquallEvaluation;
+  baroEval: BaroDropEvaluation;
+  modelSpread: MultiModelDisagreementResult;
+  primarySource: WeatherModelSource;
+}) {
+  const gustBoxStyle =
+    gustEval.level === 'ALERT'
+      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+      : gustEval.level === 'WATCH'
+      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
+      : 'border-white/15 bg-[#090A0D] text-[#F8FAFC]';
+
+  const baroBoxStyle =
+    baroEval.level === 'ALERT'
+      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+      : baroEval.level === 'WATCH'
+      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
+      : 'border-white/15 bg-[#090A0D] text-[#38BDF8]';
+
+  const confBoxStyle =
+    modelSpread.confidence === 'LOW'
+      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
+      : modelSpread.confidence === 'MOD'
+      ? 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
+      : 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]';
+
+  return (
+    <section
+      aria-label="Squall, 3h pressure drop, and multi-model spread"
+      className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2 font-mono text-[9px] tabular-nums"
+    >
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 border-b border-white/10 pb-1">
+        <span className="font-sans text-[10px] font-bold text-[#F8FAFC]">
+          SQUALL · 3H ΔP · MULTI-MODEL SPREAD
+        </span>
+        <span className={`rounded border px-1.5 py-0.5 text-[8px] font-bold ${confBoxStyle}`}>
+          {modelSpread.flagged
+            ? `LOW CONF · SPREAD ${modelSpread.windSpreadKn}k / ${modelSpread.baroSpreadHpa}hPa`
+            : `${modelSpread.confidence} CONF · MODEL SPREAD ${modelSpread.windSpreadKn}k / ${modelSpread.baroSpreadHpa}hPa`}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        <div className={`rounded border px-2 py-1 ${gustBoxStyle}`}>
+          <div className="flex items-center justify-between">
+            <span className="text-[8px] uppercase opacity-75">GUST SPREAD</span>
+            <span className="text-[8px] font-bold">{gustEval.level}</span>
+          </div>
+          <div className="mt-0.5 text-[11px] font-bold">
+            +{gustEval.gustSpreadKn.toFixed(0)}kn ({gustEval.windKn}/{gustEval.gustKn}k)
+          </div>
+        </div>
+
+        <div className={`rounded border px-2 py-1 ${baroBoxStyle}`}>
+          <div className="flex items-center justify-between">
+            <span className="text-[8px] uppercase opacity-75">3H BARO RATE</span>
+            <span className="text-[8px] font-bold">{baroEval.rateLabel}</span>
+          </div>
+          <div className="mt-0.5 text-[11px] font-bold">{baroEval.formattedDelta}</div>
+        </div>
+
+        <div className={`rounded border px-2 py-1 ${confBoxStyle}`}>
+          <div className="flex items-center justify-between">
+            <span className="text-[8px] uppercase opacity-75">3-MODEL DELTA</span>
+            <span className="text-[8px] font-bold">{modelSpread.confidence}</span>
+          </div>
+          <div className="mt-0.5 truncate text-[10px] font-bold">
+            W {modelSpread.windSpreadKn}k · G {modelSpread.gustSpreadKn}k · P {modelSpread.baroSpreadHpa}hPa
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-1.5 grid grid-cols-3 gap-1">
+        {modelSpread.rows.map((row) => {
+          const isPrimary = row.source === primarySource;
+          const rSpread = evaluateGustSquall(row.windKn, row.gustKn);
+          return (
+            <div
+              key={row.source}
+              className={`truncate rounded border px-1.5 py-0.5 text-[8px] ${
+                isPrimary
+                  ? 'border-[#38BDF8]/60 bg-[#0B1926] font-bold text-[#F8FAFC]'
+                  : 'border-white/10 bg-[#090A0D] text-[#94A3B8]'
+              }`}
+            >
+              <span>{row.source}:</span>{' '}
+              <span className="text-[#F8FAFC]">
+                {row.windKn}/{row.gustKn}k
+              </span>{' '}
+              <span className="text-[#F59E0B]">(+{rSpread.gustSpreadKn.toFixed(0)}k)</span>{' '}
+              <span className="text-[#38BDF8]">{row.baroHpa.toFixed(1)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 const WEATHER_OPTIONS = Object.keys(MET_OFFICE_WEATHER) as MetOfficeWeatherLabel[];
 
 export function WeatherForecastPanel({
@@ -451,7 +686,7 @@ export function WeatherForecastPanel({
   telemetryStatus: string;
   onNotify: (msg: string) => void;
 }) {
-  const [source, setSource] = useState<'Met Office' | 'Open-Meteo' | 'EUMETSAT'>('Met Office');
+  const [source, setSource] = useState<WeatherModelSource>('Met Office');
   const [viewMode, setViewMode] = useState<'forecast' | 'satellite'>('forecast');
   const [forecastsBySource, setForecastsBySource] = useState(initialForecastSlots);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState(0);
@@ -503,6 +738,27 @@ export function WeatherForecastPanel({
     note: activeSat.summary,
   };
 
+  const gustEval = useMemo(
+    () => evaluateGustSquall(activeSlot.windKn, activeSlot.gustKn),
+    [activeSlot.windKn, activeSlot.gustKn]
+  );
+
+  const slotBaroDelta3h = useMemo(() => {
+    if (safeSlotIdx === 0) return unified.baroDelta3h;
+    const prevSlot = slots[Math.max(0, safeSlotIdx - 1)] ?? activeSlot;
+    return +(safeNum(activeSlot.baroHpa, unified.baroHpa) - safeNum(prevSlot.baroHpa, unified.baroHpa)).toFixed(1);
+  }, [safeSlotIdx, slots, activeSlot, unified.baroDelta3h, unified.baroHpa]);
+
+  const baroEval = useMemo(
+    () => evaluateBaroDropRate(activeSlot.baroHpa, slotBaroDelta3h),
+    [activeSlot.baroHpa, slotBaroDelta3h]
+  );
+
+  const modelSpread = useMemo(
+    () => evaluateMultiModelDisagreement(safeSlotIdx, forecastsBySource),
+    [safeSlotIdx, forecastsBySource]
+  );
+
   const applyBarometerReading = (nextHpa: number) => {
     const clampedHpa = Math.max(970, Math.min(1050, Math.round(nextHpa)));
     const baseHistory =
@@ -531,7 +787,7 @@ export function WeatherForecastPanel({
     const utcNow = new Date().toISOString().slice(11, 16) + ' UTC';
     setLastApiSyncUtc(utcNow);
     onNotify(
-      `${source} ${slot.label}: ${slot.weatherLabel} · ${slot.windKn}kn (${slot.windDir}) · ${slot.baroHpa}hPa`
+      `${source} ${slot.label}: ${slot.weatherLabel} · ${slot.windKn}/${slot.gustKn}kn (${slot.windDir}) · ${slot.baroHpa}hPa`
     );
   };
 
@@ -545,7 +801,7 @@ export function WeatherForecastPanel({
     <div className="flex h-full flex-col justify-between gap-1.5 overflow-auto bg-[#090A0D] p-2 text-[#F59E0B] tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1">
         <div className="flex flex-wrap items-center gap-1">
-          {(['Met Office', 'Open-Meteo', 'EUMETSAT'] as const).map((src) => {
+          {MODEL_SOURCES.map((src) => {
             const active = source === src;
             return (
               <button
@@ -618,6 +874,13 @@ export function WeatherForecastPanel({
 
       <BaroWindSolarRunwayDial unified={unified} runway={runway} />
 
+      <SquallModelConfidenceSubsection
+        gustEval={gustEval}
+        baroEval={baroEval}
+        modelSpread={modelSpread}
+        primarySource={source}
+      />
+
       {viewMode === 'forecast' ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-[1.35fr_1fr]">
           <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
@@ -657,8 +920,11 @@ export function WeatherForecastPanel({
                 </span>
               </div>
               <div className="rounded bg-[#090A0D] p-1">
-                <span className="block text-[8px] text-[#94A3B8]">DIR / BARO</span>
-                <span className="font-bold text-[#38BDF8]">{activeSlot.baroHpa}hPa</span>
+                <span className="block text-[8px] text-[#94A3B8]">SPREAD / ΔP</span>
+                <span className="font-bold text-[#F59E0B]">
+                  +{gustEval.gustSpreadKn.toFixed(0)}k · {baroEval.baroDelta3h >= 0 ? '+' : ''}
+                  {baroEval.baroDelta3h.toFixed(1)}
+                </span>
               </div>
               <div className="rounded bg-[#090A0D] p-1">
                 <span className="block text-[8px] text-[#94A3B8]">RAIN / SEA</span>
@@ -668,7 +934,7 @@ export function WeatherForecastPanel({
               </div>
               <div className="rounded bg-[#090A0D] p-1">
                 <span className="block text-[8px] text-[#94A3B8]">SOLAR W/m²</span>
-                <span className="font-bold text-[#F59E0B]">{activeSlot.solarWm2}</span>
+                <span className="font-bold text-[#38BDF8]">{activeSlot.solarWm2}</span>
               </div>
             </div>
 
@@ -676,20 +942,44 @@ export function WeatherForecastPanel({
               {slots.map((slot, idx) => {
                 const isSel = idx === safeSlotIdx;
                 const wx = MET_OFFICE_WEATHER[slot.weatherLabel];
+                const sGust = evaluateGustSquall(slot.windKn, slot.gustKn);
+                const sModel = evaluateMultiModelDisagreement(idx, forecastsBySource);
+                const slotBorder =
+                  sGust.level === 'ALERT'
+                    ? 'border-[#EF4444]/70 bg-[#240B0E]/60'
+                    : sGust.level === 'WATCH'
+                    ? 'border-[#F59E0B]/60 bg-[#261B0A]/60'
+                    : isSel
+                    ? 'border-[#38BDF8] bg-[#0B1926]'
+                    : 'border-white/15 bg-[#090A0D]';
+
                 return (
                   <button
                     key={slot.label}
                     type="button"
                     onClick={() => setSelectedSlotIdx(idx)}
-                    className={`cursor-pointer rounded border px-1 py-1 text-center font-mono text-[9px] ${
-                      isSel
-                        ? 'border-[#38BDF8] bg-[#0B1926] font-bold text-[#F8FAFC]'
-                        : 'border-white/15 bg-[#090A0D] text-[#94A3B8]'
+                    className={`cursor-pointer rounded border px-1 py-1 text-center font-mono text-[9px] ${slotBorder} ${
+                      isSel ? 'ring-1 ring-[#38BDF8] font-bold text-[#F8FAFC]' : 'text-[#94A3B8]'
                     }`}
                   >
-                    <div>{slot.label}</div>
+                    <div className="flex items-center justify-between px-0.5 text-[8px]">
+                      <span>{slot.label}</span>
+                      <span
+                        className={
+                          sGust.level === 'ALERT'
+                            ? 'text-[#EF4444] font-bold'
+                            : sGust.level === 'WATCH'
+                            ? 'text-[#F59E0B] font-bold'
+                            : 'text-[#38BDF8]'
+                        }
+                      >
+                        +{sGust.gustSpreadKn.toFixed(0)}k
+                      </span>
+                    </div>
                     <div className="text-xs leading-tight">{wx?.emoji ?? '⛅'}</div>
-                    <div className="text-[8px] text-[#38BDF8]">{slot.windKn}k</div>
+                    <div className="truncate text-[8px] text-[#F8FAFC]">
+                      {slot.windKn}/{slot.gustKn}k{sModel.flagged ? ' · !M' : ''}
+                    </div>
                   </button>
                 );
               })}
