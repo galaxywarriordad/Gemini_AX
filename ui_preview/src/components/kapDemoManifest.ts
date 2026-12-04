@@ -38,6 +38,16 @@ export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
   availableTiles: [],
 };
 
+function sanitizeTileTemplate(tpl: string | undefined): string {
+  const fallback = DEFAULT_KAP_DEMO_MANIFEST.tileUrlTemplate;
+  if (!tpl || !tpl.trim()) return fallback;
+  const cleaned = tpl
+    .trim()
+    .replace(/kap\.mo\/10\/kap-demo\//gi, '')
+    .replace(/kap\.mo\//gi, '');
+  return cleaned || fallback;
+}
+
 export function normalizeKapManifest(
   raw: Partial<KapDemoManifest> | null | undefined
 ): KapDemoManifest {
@@ -80,10 +90,7 @@ export function normalizeKapManifest(
       ? { north: b.north, south: b.south, west: b.west, east: b.east }
       : DEFAULT_KAP_DEMO_MANIFEST.bounds,
     zooms,
-    tileUrlTemplate:
-      typeof raw.tileUrlTemplate === 'string' && raw.tileUrlTemplate.trim()
-        ? raw.tileUrlTemplate.trim()
-        : DEFAULT_KAP_DEMO_MANIFEST.tileUrlTemplate,
+    tileUrlTemplate: sanitizeTileTemplate(raw.tileUrlTemplate),
     kapSheetsDetected:
       typeof raw.kapSheetsDetected === 'number' ? raw.kapSheetsDetected : undefined,
     zoomIndex:
