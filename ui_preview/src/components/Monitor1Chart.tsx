@@ -1,12 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type PointerEvent, type WheelEvent } from 'react';
 import type { NavProfile, TelemetryState } from '@/types/marineUi';
 
-export interface ChartProps {
+export interface DemoChartTilesProps {
   night: boolean;
   telemetryStatus: string;
   staleFeed: boolean;
   navProfile: NavProfile;
   telemetry: TelemetryState;
+}
+
+export interface MetOfficeOverlayData {
+  sourceLabel?: string;
+  validTimeUtc?: string;
+  windKn?: number | null;
+  gustKn?: number | null;
+  windDirDeg?: number | null;
+  pressureHpa?: number | null;
+  pressureDelta3h?: number | null;
+  precipMmHr?: number | null;
+  tileUrlTemplate?: string | null;
 }
 
 interface TileCoord {
@@ -19,6 +31,17 @@ interface TileCoord {
   heightPct: number;
 }
 
+interface MapOffset {
+  dLat: number;
+  dLon: number;
+  zoomOffset: number;
+}
+
+const SOLENT_DEFAULT_CENTER = {
+  lat: 50.802, // Between Isle of Wight (North Shore) and Port Solent
+  lon: -1.135,
+};
+
 function latLonToTileFloat(lat: number, lon: number, zoom: number) {
   const latRad = (lat * Math.PI) / 180;
   const n = Math.pow(2, zoom);
@@ -28,7 +51,21 @@ function latLonToTileFloat(lat: number, lon: number, zoom: number) {
   return { xFloat, yFloat, n };
 }
 
-function computeTileGrid(lat: number, lon: number, zoom: number, cols = 4, rows = 3): TileCoord[] {
+function tileToLatLon(xFloat: number, yFloat: number, zoom: number) {
+  const n = Math.pow(2, zoom);
+  const lon = (xFloat / n) * 360 - 180;
+  const latRad = Math.atan(Math.sinh(Math.PI * (1 - (2 * yFloat) / n)));
+  const lat = (latRad * 180) / Math.PI;
+  return { lat, lon };
+}
+
+function computeTileGrid(
+  lat: number,
+  lon: number,
+  zoom: number,
+  cols = 4,
+  rows = 4
+): TileCoord[] {
   const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
   const { xFloat, yFloat, n } = latLonToTileFloat(clampedLat, lon, zoom);
 
@@ -72,35 +109,93 @@ function scaleToZoom(chartScaleK: number): number {
   return 9;
 }
 
-export function Chart({
+function buildMetOfficeTileUrl(
+  template: string | null | undefined,
+  t: TileCoord,
+  lat: number,
+  lon: number
+): string | null {
+  if (!template || !template.trim()) return null;
+  const n = Math.pow(2, t.z);
+  const west = (t.x / n) * 360 - 180;
+  const east = ((t.x + 1) / n) * 360 - 180;
+  const north = (Math.atan(Math.sinh(Math.PI * (1 - (2 * t.y) / n))) * 180) / Math.PI;
+  const south = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + 1)) / n))) * 180) / Math.PI;
+  const bbox3857 = [
+    (west * 20037508.34) / 180,
+    (Math.log(Math.tan(((90 + south) * Math.PI) / 360)) / (Math.PI / 180)) * 111319.49079327358,
+    (east * 20037508.34) / 180,
+    (Math.log(Math.tan(((90 + north) * Math.PI) / 360)) / (Math.PI / 180)) * 111319.49079327358,
+  ].join(',');
+
+  return template
+    .replaceAll('{z}', String(t.z))
+    .replaceAll('{x}', String(t.x))
+    .replaceAll('{y}', String(t.y))
+    .replaceAll('{-y}', String(n - 1 - t.y))
+    .replaceAll('{lat}', lat.toFixed(5))
+    .replaceAll('{lon}', lon.toFixed(5))
+    .replaceAll('{bbox3857}', bbox3857)
+    .replaceAll('{bbox4326}', `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`);
+}
+
+/**
+ * Dedicated Demo Chart, Satellite & Met Office 4x4 Tile Container.
+ * Isolates 4x4 tile grid math, interactive pan/zoom, OpenSeaMap seamarks,
+ * satellite base imagery, and Met Office weather/radar overlays.
+ */
+export function DemoChartTilesContainer({
   night,
   telemetryStatus,
   staleFeed,
   navProfile,
   telemetry,
-}: ChartProps) {
+}: DemoChartTilesProps) {
   const [showOpenSeaMap, setShowOpenSeaMap] = useState(true);
   const [showSatellite, setShowSatellite] = useState(true);
+  const [showMetOffice, setShowMetOffice] = useState(true);
+  const [useSolentCorridor, setUseSolentCorridor] = useState(true);
+  const [mapOffset, setMapOffset] = useState<MapOffset>({
+    dLat: 0,
+    dLon: 0,
+    zoomOffset: 0,
+  });
+  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [satErrors, setSatErrors] = useState<Record<string, boolean>>({});
   const [osmErrors, setOsmErrors] = useState<Record<string, boolean>>({});
+  const [moErrors, setMoErrors] = useState<Record<string, boolean>>({});
 
-  const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
-  const ukcNum = telemetry.depthM - (navProfile.draftM + navProfile.bufferM);
-  const ukcLabel = `${ukcNum >= 0 ? '+' : ''}${ukcNum.toFixed(1)}m`;
-  const cogPad = String(Math.round(telemetry.cogDeg)).padStart(3, '0');
-  const hdgPad = String(Math.round(telemetry.hdgDeg)).padStart(3, '0');
-  const scaleLabel = `1:${Math.round(telemetry.chartScaleK / 1000)},000`;
+  // Read optional Met Office data attached to telemetry if supplied by host/adapter
+  const moData: MetOfficeOverlayData | undefined = (
+    telemetry as TelemetryState & { metOffice?: MetOfficeOverlayData }
+  ).metOffice;
 
-  const latDeg = Math.abs(telemetry.latDeg).toFixed(4);
-  const latHem = telemetry.latDeg >= 0 ? 'N' : 'S';
-  const lonDeg = Math.abs(telemetry.lonDeg).toFixed(4);
-  const lonHem = telemetry.lonDeg >= 0 ? 'E' : 'W';
+  const baseLat = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lat : telemetry.latDeg;
+  const baseLon = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lon : telemetry.lonDeg;
+  const activeLat = Math.max(-85, Math.min(85, baseLat + mapOffset.dLat));
+  const activeLon = Math.max(-180, Math.min(180, baseLon + mapOffset.dLon));
 
-  const zoom = scaleToZoom(telemetry.chartScaleK);
+  const baseZoom = scaleToZoom(telemetry.chartScaleK);
+  const zoom = Math.max(8, Math.min(16, baseZoom + mapOffset.zoomOffset));
+
+  // 4x4 tile grid covering Isle of Wight <-> Port Solent corridor
   const tiles = useMemo(
-    () => computeTileGrid(telemetry.latDeg, telemetry.lonDeg, zoom, 4, 3),
-    [telemetry.latDeg, telemetry.lonDeg, zoom]
+    () => computeTileGrid(activeLat, activeLon, zoom, 4, 4),
+    [activeLat, activeLon, zoom]
   );
+
+  // Derive visible lat/lon bounding box for the 4x4 grid so pan/zoom stays synced
+  const viewBounds = useMemo(() => {
+    const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
+    const nw = tileToLatLon(xFloat - 2, yFloat - 2, zoom);
+    const se = tileToLatLon(xFloat + 2, yFloat + 2, zoom);
+    return {
+      north: nw.lat,
+      south: se.lat,
+      west: nw.lon,
+      east: se.lon,
+    };
+  }, [activeLat, activeLon, zoom]);
 
   const satFailedCount = useMemo(
     () => tiles.filter((t) => satErrors[`${t.z}-${t.x}-${t.y}`]).length,
@@ -110,9 +205,37 @@ export function Chart({
     () => tiles.filter((t) => osmErrors[`${t.z}-${t.x}-${t.y}`]).length,
     [tiles, osmErrors]
   );
+  const moFailedCount = useMemo(
+    () => tiles.filter((t) => moErrors[`${t.z}-${t.x}-${t.y}`]).length,
+    [tiles, moErrors]
+  );
 
   const satAllFailed = showSatellite && tiles.length > 0 && satFailedCount >= tiles.length;
   const osmAllFailed = showOpenSeaMap && tiles.length > 0 && osmFailedCount >= tiles.length;
+  const moTilesAllFailed =
+    showMetOffice &&
+    Boolean(moData?.tileUrlTemplate) &&
+    tiles.length > 0 &&
+    moFailedCount >= tiles.length;
+
+  const safetyDepth = (navProfile.draftM + navProfile.bufferM).toFixed(1);
+  const ukcNum = telemetry.depthM - (navProfile.draftM + navProfile.bufferM);
+  const ukcLabel = `${ukcNum >= 0 ? '+' : ''}${ukcNum.toFixed(1)}m`;
+  const cogPad = String(Math.round(telemetry.cogDeg)).padStart(3, '0');
+  const hdgPad = String(Math.round(telemetry.hdgDeg)).padStart(3, '0');
+  const scaleLabel = `1:${Math.round(telemetry.chartScaleK / 1000)},000`;
+
+  const latDeg = Math.abs(activeLat).toFixed(4);
+  const latHem = activeLat >= 0 ? 'N' : 'S';
+  const lonDeg = Math.abs(activeLon).toFixed(4);
+  const lonHem = activeLon >= 0 ? 'E' : 'W';
+
+  const effWindKn = moData?.windKn ?? telemetry.windKn;
+  const effGustKn = moData?.gustKn ?? telemetry.gustKn;
+  const effWindDir = moData?.windDirDeg ?? telemetry.windAngleDeg;
+  const effBaroHpa = moData?.pressureHpa ?? telemetry.baroHpa;
+  const effBaro3h = moData?.pressureDelta3h ?? telemetry.baroTrend;
+  const effPrecip = moData?.precipMmHr ?? 0;
 
   const cogRad = ((telemetry.cogDeg - 90) * Math.PI) / 180;
   const hdgRad = ((telemetry.hdgDeg - 90) * Math.PI) / 180;
@@ -126,9 +249,51 @@ export function Chart({
   const wpX = 240 + Math.cos(wpRad) * wpDistNorm * 76;
   const wpY = 128 + Math.sin(wpRad) * wpDistNorm * 76;
 
+  // Wind barb vector (from windDirDeg toward vessel)
+  const windRad = (((effWindDir ?? 225) + 90) * Math.PI) / 180;
+  const windEndX = 398 + Math.cos(windRad) * 26;
+  const windEndY = 58 + Math.sin(windRad) * 26;
+
   const surfaceBg = night ? 'bg-[#090A0D]' : 'bg-[#0C121A]';
   const gridStroke = night ? '#272013' : '#1E293B';
   const ringStroke = night ? '#F59E0B' : '#38BDF8';
+
+  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+
+  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!dragStart) return;
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    setDragStart({ x: e.clientX, y: e.clientY });
+
+    const degPerTileLon = 360 / Math.pow(2, zoom);
+    const degPerTileLat = degPerTileLon * 0.64;
+    setMapOffset((prev) => ({
+      ...prev,
+      dLon: prev.dLon - (dx / 140) * degPerTileLon,
+      dLat: prev.dLat + (dy / 140) * degPerTileLat,
+    }));
+  };
+
+  const handlePointerUp = () => {
+    setDragStart(null);
+  };
+
+  const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const step = e.deltaY < 0 ? 1 : -1;
+    setMapOffset((prev) => ({
+      ...prev,
+      zoomOffset: Math.max(-3, Math.min(3, prev.zoomOffset + step)),
+    }));
+  };
+
+  const resetCorridorView = () => {
+    setMapOffset({ dLat: 0, dLon: 0, zoomOffset: 0 });
+  };
 
   const markSatError = (key: string) => {
     setSatErrors((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -138,22 +303,27 @@ export function Chart({
     setOsmErrors((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
   };
 
+  const markMoError = (key: string) => {
+    setMoErrors((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
+
   return (
     <div
+      data-testid="demo-chart-tiles-container"
       className={`relative flex h-full w-full flex-col overflow-hidden font-mono text-xs tabular-nums ${surfaceBg} text-[#F59E0B]`}
     >
-      {/* Single-Line Top Bar (~5% height) */}
-      <div className="flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-[#F59E0B]/40 bg-[#0D0E12] px-2 text-[9.5px] whitespace-nowrap">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="font-bold text-[#F8FAFC]">OPENMAP</span>
-          <span className="rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1 py-0 text-[8.5px] text-[#38BDF8]">
+      {/* Single-Line Top Bar with Layer & Corridor Controls */}
+      <div className="flex h-6 shrink-0 items-center justify-between gap-1.5 overflow-hidden border-b border-[#F59E0B]/40 bg-[#0D0E12] px-2 text-[9px] whitespace-nowrap">
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="font-bold text-[#F8FAFC]">4×4 MAP</span>
+          <span className="rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1 text-[8px] text-[#38BDF8]">
             {navProfile.orientation.toUpperCase()}
           </span>
           <button
             type="button"
             aria-pressed={showOpenSeaMap}
             onClick={() => setShowOpenSeaMap((v) => !v)}
-            className={`cursor-pointer rounded border px-1.5 py-0 text-[8.5px] font-bold ${
+            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
               showOpenSeaMap
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
@@ -165,7 +335,7 @@ export function Chart({
             type="button"
             aria-pressed={showSatellite}
             onClick={() => setShowSatellite((v) => !v)}
-            className={`cursor-pointer rounded border px-1.5 py-0 text-[8.5px] font-bold ${
+            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
               showSatellite
                 ? 'border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]'
                 : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
@@ -173,8 +343,42 @@ export function Chart({
           >
             Satellite
           </button>
+          <button
+            type="button"
+            aria-pressed={showMetOffice}
+            onClick={() => setShowMetOffice((v) => !v)}
+            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
+              showMetOffice
+                ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
+                : 'border-[#F59E0B]/30 bg-[#090A0D] text-[#94A3B8]'
+            }`}
+          >
+            MetOffice
+          </button>
+          <button
+            type="button"
+            aria-pressed={useSolentCorridor}
+            onClick={() => {
+              setUseSolentCorridor((v) => !v);
+              resetCorridorView();
+            }}
+            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
+              useSolentCorridor
+                ? 'border-[#22C55E]/70 bg-[#09150E] text-[#22C55E]'
+                : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
+            }`}
+          >
+            {useSolentCorridor ? 'IOW↔SOLENT' : 'GPS'}
+          </button>
+          <button
+            type="button"
+            onClick={resetCorridorView}
+            className="cursor-pointer rounded border border-[#F59E0B]/40 bg-[#090A0D] px-1 py-0 text-[8px] font-bold text-[#F59E0B]"
+          >
+            Reset
+          </button>
           <span className="truncate font-bold text-[#38BDF8]">
-            {latDeg}°{latHem} · {lonDeg}°{lonHem} · {scaleLabel}
+            {latDeg}°{latHem} · {lonDeg}°{lonHem} · Z{zoom} ({scaleLabel})
           </span>
         </div>
 
@@ -182,19 +386,23 @@ export function Chart({
           <span className="text-[#22C55E]">COG {cogPad}°</span>
           <span className="text-[#38BDF8]">SOG {telemetry.sogKn.toFixed(1)}k</span>
           <span>HDG {hdgPad}°</span>
-          <span className="text-[#38BDF8]">STW {telemetry.stwKn.toFixed(1)}k</span>
-          <span>
-            UKC {ukcLabel} (SAF {safetyDepth}m)
-          </span>
+          <span>UKC {ukcLabel}</span>
           <span className="text-[#F59E0B]">
-            {telemetry.wpLabel} {telemetry.wpNm.toFixed(1)}nm · ETA {telemetry.etaUtc}
+            {telemetry.wpLabel} {telemetry.wpNm.toFixed(1)}nm
           </span>
         </div>
       </div>
 
-      {/* Main Chartplotter Viewport (~90%+ height) */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        {/* Base / Satellite Tile Layer with Bathymetric Fallback */}
+      {/* Interactive 4x4 Tile Viewport */}
+      <div
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onWheel={handleWheel}
+        className="relative min-h-0 flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
+      >
+        {/* Satellite / Bathymetric Base 4x4 Tile Layer */}
         <div
           className="pointer-events-none absolute inset-0 overflow-hidden"
           style={{
@@ -235,7 +443,7 @@ export function Chart({
           )}
         </div>
 
-        {/* OpenSeaMap Seamarks Tile Layer */}
+        {/* OpenSeaMap Seamark 4x4 Tile Layer */}
         {showOpenSeaMap && (
           <div
             className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -267,22 +475,79 @@ export function Chart({
           </div>
         )}
 
-        {/* Navigation Vectors, Synthetic Chart Fallback & Waypoint Overlay */}
+        {/* Met Office Custom Tile Layer (when external tile template URL is provided) */}
+        {showMetOffice && moData?.tileUrlTemplate && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-80">
+            {tiles.map((t) => {
+              const key = `${t.z}-${t.x}-${t.y}`;
+              if (moErrors[key]) return null;
+              const url = buildMetOfficeTileUrl(moData.tileUrlTemplate, t, activeLat, activeLon);
+              if (!url) return null;
+              return (
+                <img
+                  key={`mo-${key}`}
+                  src={url}
+                  alt=""
+                  loading="eager"
+                  onError={() => markMoError(key)}
+                  style={{
+                    position: 'absolute',
+                    left: `${t.leftPct}%`,
+                    top: `${t.topPct}%`,
+                    width: `${t.widthPct}%`,
+                    height: `${t.heightPct}%`,
+                  }}
+                  className="max-w-none select-none object-fill"
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {/* Navigation Vectors, Isle of Wight <-> Port Solent Corridor & Met Office Overlay */}
         <svg
           viewBox="0 0 480 256"
           preserveAspectRatio="xMidYMid meet"
-          className="relative block h-full w-full"
-          aria-label="OpenSeaMap navigation chart, vectors, depth contour, and waypoint view"
+          className="pointer-events-none relative block h-full w-full"
+          aria-label="4x4 chart view with OpenSeaMap, satellite imagery, and Met Office data"
         >
-          {/* Graticule grid */}
-          {[60, 120, 180, 240, 300, 360, 420].map((x) => (
-            <line key={`gx-${x}`} x1={x} y1={0} x2={x} y2={256} stroke={gridStroke} strokeWidth="0.7" />
+          {/* 4x4 Tile Boundary Grid */}
+          {[120, 240, 360].map((x) => (
+            <line
+              key={`t4x-${x}`}
+              x1={x}
+              y1={0}
+              x2={x}
+              y2={256}
+              stroke="#38BDF8"
+              strokeOpacity="0.35"
+              strokeWidth="0.9"
+              strokeDasharray="2 2"
+            />
           ))}
-          {[42, 84, 128, 172, 214].map((y) => (
-            <line key={`gy-${y}`} x1={0} y1={y} x2={480} y2={y} stroke={gridStroke} strokeWidth="0.7" />
+          {[64, 128, 192].map((y) => (
+            <line
+              key={`t4y-${y}`}
+              x1={0}
+              y1={y}
+              x2={480}
+              y2={y}
+              stroke="#38BDF8"
+              strokeOpacity="0.35"
+              strokeWidth="0.9"
+              strokeDasharray="2 2"
+            />
           ))}
 
-          {/* Synthetic Satellite Bank Fallback if satellite tiles are blocked/offline */}
+          {/* Graticule grid */}
+          {[60, 180, 300, 420].map((x) => (
+            <line key={`gx-${x}`} x1={x} y1={0} x2={x} y2={256} stroke={gridStroke} strokeWidth="0.6" />
+          ))}
+          {[42, 84, 172, 214].map((y) => (
+            <line key={`gy-${y}`} x1={0} y1={y} x2={480} y2={y} stroke={gridStroke} strokeWidth="0.6" />
+          ))}
+
+          {/* Synthetic Satellite Bank Fallback if satellite tiles fail */}
           {satAllFailed && (
             <g>
               <ellipse
@@ -304,18 +569,41 @@ export function Chart({
                 strokeWidth="1"
               />
               <text x="292" y="76" fill="#38BDF8" fontSize="7.5" fontWeight="700" opacity="0.85">
-                SAT·SYNTHETIC (TILE OFFLINE)
+                SAT·SYNTHETIC (4×4)
               </text>
             </g>
           )}
 
-          {/* OpenSeaMap Contours & Seamarks (always shown when OSM is ON; stronger fallback if OSM tiles fail) */}
+          {/* Isle of Wight (South/West) <-> Port Solent (North/East) Reference Corridor */}
+          {useSolentCorridor && (
+            <g>
+              <line
+                x1="128"
+                y1="196"
+                x2="344"
+                y2="68"
+                stroke="#38BDF8"
+                strokeWidth="1.2"
+                strokeDasharray="4 2"
+              />
+              <circle cx="128" cy="196" r="4" fill="#F59E0B" stroke="#090A0D" strokeWidth="1" />
+              <text x="135" y="200" fill="#F8FAFC" fontSize="7.5" fontWeight="700">
+                ISLE OF WIGHT (N SHORE)
+              </text>
+              <circle cx="344" cy="68" r="4" fill="#22C55E" stroke="#090A0D" strokeWidth="1" />
+              <text x="351" y="71" fill="#22C55E" fontSize="7.5" fontWeight="700">
+                PORT SOLENT
+              </text>
+            </g>
+          )}
+
+          {/* OpenSeaMap Contours & Seamarks */}
           {showOpenSeaMap && (
             <g>
               <path
                 d="M 0 190 Q 100 170 190 192 T 370 182 Q 430 174 480 190 L 480 256 L 0 256 Z"
                 fill={night ? '#1A1106' : '#0F2942'}
-                fillOpacity={osmAllFailed ? '0.68' : '0.32'}
+                fillOpacity={osmAllFailed ? '0.68' : '0.28'}
                 stroke={night ? '#D97706' : '#0EA5E9'}
                 strokeWidth="1"
                 strokeDasharray="4 3"
@@ -330,7 +618,53 @@ export function Chart({
                 </g>
               )}
               <text x="8" y="248" fill={night ? '#F59E0B' : '#38BDF8'} fontSize="7.5" fontWeight="700">
-                OSM{osmAllFailed ? '·CHART' : ''} · SAF {safetyDepth}m · UKC {ukcLabel} · Z{zoom}
+                4×4 TILES · N{viewBounds.north.toFixed(2)}..S{viewBounds.south.toFixed(2)} · SAF {safetyDepth}m · UKC {ukcLabel}
+              </text>
+            </g>
+          )}
+
+          {/* Met Office Weather / Radar Overlay */}
+          {showMetOffice && (
+            <g>
+              {effPrecip > 0 && (
+                <ellipse
+                  cx="295"
+                  cy="108"
+                  rx="48"
+                  ry="24"
+                  fill="#38BDF8"
+                  fillOpacity="0.16"
+                  stroke="#38BDF8"
+                  strokeWidth="1"
+                  strokeDasharray="2 2"
+                />
+              )}
+              <line
+                x1="398"
+                y1="58"
+                x2={windEndX.toFixed(1)}
+                y2={windEndY.toFixed(1)}
+                stroke="#F59E0B"
+                strokeWidth="1.6"
+              />
+              <circle cx="398" cy="58" r="3" fill="#F59E0B" />
+              <rect
+                x="332"
+                y="14"
+                width="140"
+                height="28"
+                rx="4"
+                fill="#090A0D"
+                fillOpacity="0.88"
+                stroke="#F59E0B"
+                strokeOpacity="0.6"
+                strokeWidth="0.8"
+              />
+              <text x="338" y="25" fill="#F59E0B" fontSize="7" fontWeight="700">
+                MET OFFICE · {moData?.sourceLabel ?? 'SOLENT / WIGHT'}
+              </text>
+              <text x="338" y="36" fill="#F8FAFC" fontSize="7" fontWeight="700">
+                WND {effWindKn.toFixed(0)}G{effGustKn.toFixed(0)}k · {effBaroHpa.toFixed(1)}hPa ({effBaro3h})
               </text>
             </g>
           )}
@@ -402,21 +736,33 @@ export function Chart({
         </svg>
       </div>
 
-      {/* Single-Line Bottom Status Bar (~5% height) */}
+      {/* Single-Line Bottom Status Bar */}
       <div
-        className={`flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden border-t border-[#F59E0B]/30 bg-[#0D0E12] px-2 text-[10px] font-bold whitespace-nowrap ${
+        className={`flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden border-t border-[#F59E0B]/30 bg-[#0D0E12] px-2 text-[9.5px] font-bold whitespace-nowrap ${
           staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
         }`}
       >
         <span className="truncate">{telemetryStatus}</span>
         <span className="shrink-0 text-[#38BDF8]">
-          {showOpenSeaMap ? (osmAllFailed ? 'OSM:CHART' : 'OSM:ON') : 'OSM:OFF'} ·{' '}
+          4×4 · {showOpenSeaMap ? (osmAllFailed ? 'OSM:CHART' : 'OSM:ON') : 'OSM:OFF'} ·{' '}
           {showSatellite ? (satAllFailed ? 'SAT:SYNTH' : 'SAT:ON') : 'SAT:OFF'} ·{' '}
-          {telemetry.wgs84DatumOk ? 'WGS84:OK' : 'WGS84:?'}
+          {showMetOffice
+            ? moTilesAllFailed
+              ? 'MO:DATA'
+              : moData?.tileUrlTemplate
+              ? 'MO:TILE+DATA'
+              : 'MO:DATA'
+            : 'MO:OFF'}
         </span>
       </div>
     </div>
   );
+}
+
+export type ChartProps = DemoChartTilesProps;
+
+export function Chart(props: ChartProps) {
+  return <DemoChartTilesContainer {...props} />;
 }
 
 export default Chart;
