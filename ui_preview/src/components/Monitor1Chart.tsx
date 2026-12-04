@@ -19,6 +19,16 @@ export interface DemoChartTilesProps {
   telemetry: TelemetryState;
 }
 
+export interface ChartProps {
+  telemetry: TelemetryState;
+  navProfile: NavProfile;
+  onUpdateNavProfile?: (patch: Partial<NavProfile>) => void;
+  onOpenOpenCpn?: () => void;
+  night?: boolean;
+  telemetryStatus?: string;
+  staleFeed?: boolean;
+}
+
 export interface MetOfficeOverlayData {
   sourceLabel?: string;
   validTimeUtc?: string;
@@ -173,11 +183,30 @@ function buildMetOfficeTileUrl(
     .replaceAll('{bbox4326}', `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`);
 }
 
-
 function safeNum(val: unknown, fallback: number): number {
   const n = Number(val);
   return Number.isFinite(n) ? n : fallback;
 }
+
+function isTileInZoomIndex(
+  t: TileCoord,
+  zoomIndex?: Record<string, KapZoomIndexEntry>
+): boolean {
+  if (!zoomIndex) return false;
+  const entry = zoomIndex[String(t.z)];
+  if (!entry) return false;
+  return (
+    t.x >= entry.xRange[0] &&
+    t.x <= entry.xRange[1] &&
+    t.y >= entry.yRange[0] &&
+    t.y <= entry.yRange[1]
+  );
+}
+
+const SATELLITE_TILE_TEMPLATE =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const OPENSEAMAP_TILE_TEMPLATE =
+  'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png';
 
 export function DemoChartTilesContainer({
   night,
@@ -185,7 +214,12 @@ export function DemoChartTilesContainer({
   staleFeed,
   navProfile,
   telemetry,
-}: DemoChartTilesProps) {
+  onUpdateNavProfile,
+  onOpenOpenCpn,
+}: DemoChartTilesProps & {
+  onUpdateNavProfile?: (patch: Partial<NavProfile>) => void;
+  onOpenOpenCpn?: () => void;
+}) {
   const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
   const [manifestLoaded, setManifestLoaded] = useState(false);
   const [showKapDemo, setShowKapDemo] = useState(true);
@@ -220,12 +254,19 @@ export function DemoChartTilesContainer({
     telemetry as TelemetryState & { metOffice?: MetOfficeOverlayData }
   ).metOffice;
 
-  const baseLat = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lat : safeNum(telemetry?.latDeg, SOLENT_DEFAULT_CENTER.lat);
-  const baseLon = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lon : safeNum(telemetry?.lonDeg, SOLENT_DEFAULT_CENTER.lon);
+  const baseLat = useSolentCorridor
+    ? SOLENT_DEFAULT_CENTER.lat
+    : safeNum(telemetry?.latDeg, SOLENT_DEFAULT_CENTER.lat);
+  const baseLon = useSolentCorridor
+    ? SOLENT_DEFAULT_CENTER.lon
+    : safeNum(telemetry?.lonDeg, SOLENT_DEFAULT_CENTER.lon);
   const activeLat = Math.max(-85, Math.min(85, baseLat + mapOffset.dLat));
   const activeLon = Math.max(-180, Math.min(180, baseLon + mapOffset.dLon));
 
-  const desiredZoom = Math.max(8, Math.min(16, scaleToZoom(safeNum(telemetry?.chartScaleK, 50000)) + mapOffset.zoomOffset));
+  const desiredZoom = Math.max(
+    8,
+    Math.min(16, scaleToZoom(safeNum(telemetry?.chartScaleK, 50000)) + mapOffset.zoomOffset)
+  );
   const zoom = showKapDemo ? resolveAvailableZoom(desiredZoom, manifest.zooms) : desiredZoom;
 
   const tiles = useMemo(
@@ -233,7 +274,10 @@ export function DemoChartTilesContainer({
     [activeLat, activeLon, zoom]
   );
 
-  const availableTileSet = useMemo(() => new Set(manifest.availableTiles), [manifest.availableTiles]);
+  const availableTileSet = useMemo(
+    () => new Set(manifest.availableTiles || []),
+    [manifest.availableTiles]
+  );
 
   const inKapBounds =
     activeLat <= manifest.bounds.north &&
@@ -253,15 +297,20 @@ export function DemoChartTilesContainer({
     };
   }, [activeLat, activeLon, zoom]);
 
+  // FIX: Previously, when manifest.availableTiles only listed a sparse subset (or fallback default
+  // had only 2 entries), availableTileSet.has(key) rejected 15 of the 16 tiles in the 4x4 grid!
+  // Now we check zoomIndex range OR inKapBounds so all 16 tiles in the 4x4 grid attempt to load,
+  // and only individual missing tiles are hidden via onError (kapErrors).
   const kapCandidateTiles = useMemo(() => {
     if (!showKapDemo) return [];
     return tiles.filter((t) => {
       const key = `${t.z}/${t.x}/${t.y}`;
       if (kapErrors[key]) return false;
-      if (availableTileSet.size > 0) return availableTileSet.has(key);
+      if (isTileInZoomIndex(t, manifest.zoomIndex)) return true;
+      if (availableTileSet.size > 16) return availableTileSet.has(key);
       return inKapBounds;
     });
-  }, [showKapDemo, tiles, kapErrors, availableTileSet, inKapBounds]);
+  }, [showKapDemo, tiles, kapErrors, manifest.zoomIndex, availableTileSet, inKapBounds]);
 
   const satFailedCount = useMemo(
     () => tiles.filter((t) => satErrors[`${t.z}-${t.x}-${t.y}`]).length,
@@ -275,8 +324,12 @@ export function DemoChartTilesContainer({
   const satAllFailed = showSatellite && tiles.length > 0 && satFailedCount >= tiles.length;
   const osmAllFailed = showOpenSeaMap && tiles.length > 0 && osmFailedCount >= tiles.length;
 
-  const safetyDepth = (safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8)).toFixed(1);
-  const ukcNum = safeNum(telemetry?.depthM, 12.8) - (safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8));
+  const safetyDepth = (
+    safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8)
+  ).toFixed(1);
+  const ukcNum =
+    safeNum(telemetry?.depthM, 12.8) -
+    (safeNum(navProfile?.draftM, 2.0) + safeNum(navProfile?.bufferM, 0.8));
   const ukcLabel = `${ukcNum >= 0 ? '+' : ''}${ukcNum.toFixed(1)}m`;
   const cogPad = String(Math.round(safeNum(telemetry?.cogDeg, 242))).padStart(3, '0');
   const hdgPad = String(Math.round(safeNum(telemetry?.hdgDeg, 252))).padStart(3, '0');
@@ -325,12 +378,14 @@ export function DemoChartTilesContainer({
     if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
     setDragStart({ x: e.clientX, y: e.clientY });
 
-    const degPerTileLon = 360 / Math.pow(2, zoom);
-    const degPerTileLat = degPerTileLon * 0.64;
+    const degPerTile = 360 / Math.pow(2, zoom);
+    const dLon = -(dx / 180) * degPerTile;
+    const dLat = (dy / 180) * degPerTile * Math.cos((activeLat * Math.PI) / 180);
+
     setMapOffset((prev) => ({
       ...prev,
-      dLon: prev.dLon - (dx / 140) * degPerTileLon,
-      dLat: prev.dLat + (dy / 140) * degPerTileLat,
+      dLat: Math.max(-15, Math.min(15, prev.dLat + dLat)),
+      dLon: Math.max(-25, Math.min(25, prev.dLon + dLon)),
     }));
   };
 
@@ -343,507 +398,389 @@ export function DemoChartTilesContainer({
     const step = e.deltaY < 0 ? 1 : -1;
     setMapOffset((prev) => ({
       ...prev,
-      zoomOffset: Math.max(-3, Math.min(3, prev.zoomOffset + step)),
+      zoomOffset: Math.max(-4, Math.min(6, prev.zoomOffset + step)),
     }));
   };
 
-  const resetCorridorView = () => {
+  const handleReset = () => {
     setMapOffset({ dLat: 0, dLon: 0, zoomOffset: 0 });
+    setUseSolentCorridor(true);
+    setKapErrors({});
+    setSatErrors({});
+    setOsmErrors({});
+    setMoErrors({});
   };
 
-  const markKapError = (key: string) => {
-    setKapErrors((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  };
-
-  const markSatError = (key: string) => {
-    setSatErrors((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  };
-
-  const markOsmError = (key: string) => {
-    setOsmErrors((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  };
-
-  const markMoError = (key: string) => {
-    setMoErrors((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  };
+  const activeKapCount = kapCandidateTiles.length;
 
   return (
     <div
-      data-testid="demo-chart-tiles-container"
-      className={`relative flex h-full w-full flex-col overflow-hidden font-mono text-xs tabular-nums ${surfaceBg} text-[#F59E0B]`}
+      className={`relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-[#F59E0B]/40 ${surfaceBg} select-none`}
     >
-      <div className="flex h-6 shrink-0 items-center justify-between gap-1.5 overflow-hidden border-b border-[#F59E0B]/40 bg-[#0D0E12] px-2 text-[9px] whitespace-nowrap">
-        <div className="flex min-w-0 items-center gap-1">
-          <span className="font-bold text-[#F8FAFC]">4×4 MAP</span>
-          <span className="rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1 text-[8px] text-[#38BDF8]">
-            {navProfile.orientation.toUpperCase()}
+      {/* Top Control & Telemetry Strip */}
+      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-[#F59E0B]/30 bg-[#090A0D]/95 px-2 py-1 font-mono text-[9.5px]">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="rounded bg-[#1E293B] px-1.5 py-0.5 font-bold text-[#38BDF8]">
+            4×4 MAP
           </span>
           <button
             type="button"
-            aria-pressed={showKapDemo}
+            onClick={() =>
+              onUpdateNavProfile?.({
+                orientation: navProfile.orientation === 'North-Up' ? 'Course-Up' : 'North-Up',
+              })
+            }
+            className="rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1.5 py-0.5 font-bold text-[#38BDF8]"
+          >
+            {navProfile.orientation.toUpperCase()}
+          </button>
+          <button
+            type="button"
             onClick={() => setShowKapDemo((v) => !v)}
-            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
+            className={`rounded border px-1.5 py-0.5 font-semibold ${
               showKapDemo
-                ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-                : 'border-[#F59E0B]/30 bg-[#090A0D] text-[#94A3B8]'
+                ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
+                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#F59E0B]'
             }`}
           >
             KAP-Demo
           </button>
           <button
             type="button"
-            aria-pressed={showOpenSeaMap}
             onClick={() => setShowOpenSeaMap((v) => !v)}
-            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
+            className={`rounded border px-1.5 py-0.5 font-semibold ${
               showOpenSeaMap
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
-                : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
             OpenSeaMap
           </button>
           <button
             type="button"
-            aria-pressed={showSatellite}
             onClick={() => setShowSatellite((v) => !v)}
-            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
+            className={`rounded border px-1.5 py-0.5 font-semibold ${
               showSatellite
                 ? 'border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]'
-                : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
             Satellite
           </button>
           <button
             type="button"
-            aria-pressed={showMetOffice}
             onClick={() => setShowMetOffice((v) => !v)}
-            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
+            className={`rounded border px-1.5 py-0.5 font-semibold ${
               showMetOffice
-                ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
-                : 'border-[#F59E0B]/30 bg-[#090A0D] text-[#94A3B8]'
+                ? 'border-[#F59E0B] bg-[#261B0A] text-[#FBBF24]'
+                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
             MetOffice
           </button>
           <button
             type="button"
-            aria-pressed={useSolentCorridor}
-            onClick={() => {
-              setUseSolentCorridor((v) => !v);
-              resetCorridorView();
-            }}
-            className={`cursor-pointer rounded border px-1 py-0 text-[8px] font-bold ${
+            onClick={() => setUseSolentCorridor((v) => !v)}
+            className={`rounded border px-1.5 py-0.5 font-semibold ${
               useSolentCorridor
-                ? 'border-[#22C55E]/70 bg-[#09150E] text-[#22C55E]'
-                : 'border-[#38BDF8]/50 bg-[#0B1926] text-[#38BDF8]'
+                ? 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
+                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#CBD5E1]'
             }`}
           >
-            {useSolentCorridor ? 'IOW↔SOLENT' : 'GPS'}
+            10NM·SOLENT
           </button>
           <button
             type="button"
-            onClick={resetCorridorView}
-            className="cursor-pointer rounded border border-[#F59E0B]/40 bg-[#090A0D] px-1 py-0 text-[8px] font-bold text-[#F59E0B]"
+            onClick={handleReset}
+            className="rounded border border-[#F59E0B]/40 bg-[#0D0E12] px-1.5 py-0.5 text-[#F59E0B]"
           >
             Reset
           </button>
-          <span className="truncate font-bold text-[#38BDF8]">
-            {latDeg}°{latHem} · {lonDeg}°{lonHem} · Z{zoom} ({scaleLabel})
-          </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 font-bold text-[#F8FAFC]">
-          <span className="text-[#22C55E]">COG {cogPad}°</span>
-          <span className="text-[#38BDF8]">SOG {safeNum(telemetry?.sogKn, 5.5).toFixed(1)}k</span>
-          <span>HDG {hdgPad}°</span>
-          <span>UKC {ukcLabel}</span>
-          <span className="text-[#F59E0B]">
-            {telemetry?.wpLabel ?? 'WPT'} {safeNum(telemetry?.wpNm, 3.4).toFixed(1)}nm
+        <div className="flex flex-wrap items-center gap-2 text-[9px] text-[#F8FAFC]">
+          <span>
+            COG <b className="text-[#22C55E]">{cogPad}°</b>
           </span>
+          <span>
+            SOG <b className="text-[#38BDF8]">{safeNum(telemetry?.sogKn, 5.2).toFixed(1)}k</b>
+          </span>
+          <span>
+            HDG <b>{hdgPad}°</b>
+          </span>
+          <span>
+            UKC <b className="text-[#22C55E]">{ukcLabel}</b>
+          </span>
+          <span>HURST N (4.3nm)</span>
+          {onOpenOpenCpn && (
+            <button
+              type="button"
+              onClick={onOpenOpenCpn}
+              className="rounded border border-[#38BDF8]/40 bg-[#0B1926] px-1.5 py-0.5 text-[#38BDF8]"
+            >
+              OpenCPN
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Interactive 4x4 Tile Viewport */}
       <div
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+        onPointerLeave={handlePointerUp}
         onWheel={handleWheel}
-        className="relative min-h-0 flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
+        className="relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[#0E1824] active:cursor-grabbing"
       >
-        <div
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-          style={{
-            backgroundColor: night ? '#0B0F17' : '#0E1726',
-          }}
-        >
-          {showSatellite && (
-            <div
-              className="absolute inset-0"
-              style={{
-                filter: night
-                  ? 'brightness(0.6) contrast(1.15) sepia(0.3) hue-rotate(-15deg)'
-                  : 'brightness(0.9) contrast(1.05)',
-              }}
-            >
-              {tiles.map((t) => {
-                const key = `${t.z}-${t.x}-${t.y}`;
-                if (satErrors[key]) return null;
-                return (
-                  <img
-                    key={`sat-${key}`}
-                    src={`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${t.z}/${t.y}/${t.x}`}
-                    alt=""
-                    loading="eager"
-                    onError={() => markSatError(key)}
-                    style={{
-                      position: 'absolute',
-                      left: `${t.leftPct}%`,
-                      top: `${t.topPct}%`,
-                      width: `${t.widthPct}%`,
-                      height: `${t.heightPct}%`,
-                    }}
-                    className="max-w-none select-none object-fill"
-                  />
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {/* Layer 1: Satellite Base Tiles (Full 4x4 coverage across right & bottom edges) */}
+        {showSatellite &&
+          !satAllFailed &&
+          tiles.map((t) => {
+            const k = `${t.z}-${t.x}-${t.y}`;
+            if (satErrors[k]) return null;
+            return (
+              <img
+                key={`sat-${k}`}
+                src={buildTileUrl(SATELLITE_TILE_TEMPLATE, t)}
+                alt=""
+                draggable={false}
+                onError={() => setSatErrors((prev) => ({ ...prev, [k]: true }))}
+                style={{
+                  position: 'absolute',
+                  left: `${t.leftPct}%`,
+                  top: `${t.topPct}%`,
+                  width: `${t.widthPct}%`,
+                  height: `${t.heightPct}%`,
+                }}
+                className="pointer-events-none object-cover opacity-85"
+              />
+            );
+          })}
 
-        {showKapDemo && kapCandidateTiles.length > 0 && (
-          <div
-            className="pointer-events-none absolute inset-0 overflow-hidden"
-            style={{
-              opacity: showSatellite ? 0.85 : 1,
-              filter: night ? 'brightness(0.85) contrast(1.1)' : 'none',
-            }}
-          >
-            {kapCandidateTiles.map((t) => {
-              const key = `${t.z}/${t.x}/${t.y}`;
-              const src = buildTileUrl(manifest.tileUrlTemplate, t);
-              return (
-                <img
-                  key={`kap-${key}`}
-                  src={src}
-                  alt=""
-                  loading="eager"
-                  onError={() => markKapError(key)}
-                  style={{
-                    position: 'absolute',
-                    left: `${t.leftPct}%`,
-                    top: `${t.topPct}%`,
-                    width: `${t.widthPct}%`,
-                    height: `${t.heightPct}%`,
-                  }}
-                  className="max-w-none select-none object-fill"
-                />
-              );
-            })}
-          </div>
-        )}
+        {/* Layer 2: Local KAP-Demo Raster Chart Tiles (All 16 4x4 cells in bounds/zoomIndex) */}
+        {showKapDemo &&
+          kapCandidateTiles.map((t) => {
+            const key = `${t.z}/${t.x}/${t.y}`;
+            const url = buildTileUrl(manifest.tileUrlTemplate, t);
+            return (
+              <img
+                key={`kap-${key}`}
+                src={url}
+                alt={`KAP Z${t.z} ${t.x}/${t.y}`}
+                draggable={false}
+                onError={() => setKapErrors((prev) => ({ ...prev, [key]: true }))}
+                style={{
+                  position: 'absolute',
+                  left: `${t.leftPct}%`,
+                  top: `${t.topPct}%`,
+                  width: `${t.widthPct}%`,
+                  height: `${t.heightPct}%`,
+                }}
+                className="pointer-events-none object-cover opacity-90 mix-blend-lighten"
+              />
+            );
+          })}
 
-        {showOpenSeaMap && (
-          <div
-            className="pointer-events-none absolute inset-0 overflow-hidden"
-            style={{
-              filter: night ? 'brightness(0.95) saturate(1.2)' : 'none',
-            }}
-          >
-            {tiles.map((t) => {
-              const key = `${t.z}-${t.x}-${t.y}`;
-              if (osmErrors[key]) return null;
-              return (
-                <img
-                  key={`osm-${key}`}
-                  src={`https://tiles.openseamap.org/seamark/${t.z}/${t.x}/${t.y}.png`}
-                  alt=""
-                  loading="eager"
-                  onError={() => markOsmError(key)}
-                  style={{
-                    position: 'absolute',
-                    left: `${t.leftPct}%`,
-                    top: `${t.topPct}%`,
-                    width: `${t.widthPct}%`,
-                    height: `${t.heightPct}%`,
-                  }}
-                  className="max-w-none select-none object-fill"
-                />
-              );
-            })}
-          </div>
-        )}
+        {/* Layer 3: OpenSeaMap Seamark Overlay Tiles */}
+        {showOpenSeaMap &&
+          !osmAllFailed &&
+          tiles.map((t) => {
+            const k = `${t.z}-${t.x}-${t.y}`;
+            if (osmErrors[k]) return null;
+            return (
+              <img
+                key={`osm-${k}`}
+                src={buildTileUrl(OPENSEAMAP_TILE_TEMPLATE, t)}
+                alt=""
+                draggable={false}
+                onError={() => setOsmErrors((prev) => ({ ...prev, [k]: true }))}
+                style={{
+                  position: 'absolute',
+                  left: `${t.leftPct}%`,
+                  top: `${t.topPct}%`,
+                  width: `${t.widthPct}%`,
+                  height: `${t.heightPct}%`,
+                }}
+                className="pointer-events-none object-cover opacity-95"
+              />
+            );
+          })}
 
-        {showMetOffice && moData?.tileUrlTemplate && (
-          <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-80">
-            {tiles.map((t) => {
-              const key = `${t.z}-${t.x}-${t.y}`;
-              if (moErrors[key]) return null;
-              const url = buildMetOfficeTileUrl(moData.tileUrlTemplate, t, activeLat, activeLon);
-              if (!url) return null;
-              return (
-                <img
-                  key={`mo-${key}`}
-                  src={url}
-                  alt=""
-                  loading="eager"
-                  onError={() => markMoError(key)}
-                  style={{
-                    position: 'absolute',
-                    left: `${t.leftPct}%`,
-                    top: `${t.topPct}%`,
-                    width: `${t.widthPct}%`,
-                    height: `${t.heightPct}%`,
-                  }}
-                  className="max-w-none select-none object-fill"
-                />
-              );
-            })}
-          </div>
-        )}
+        {/* Layer 4: Met Office Weather Tile Overlay (when template provided) */}
+        {showMetOffice &&
+          moData?.tileUrlTemplate &&
+          tiles.map((t) => {
+            const k = `${t.z}-${t.x}-${t.y}`;
+            if (moErrors[k]) return null;
+            const url = buildMetOfficeTileUrl(moData.tileUrlTemplate, t, activeLat, activeLon);
+            if (!url) return null;
+            return (
+              <img
+                key={`mo-${k}`}
+                src={url}
+                alt=""
+                draggable={false}
+                onError={() => setMoErrors((prev) => ({ ...prev, [k]: true }))}
+                style={{
+                  position: 'absolute',
+                  left: `${t.leftPct}%`,
+                  top: `${t.topPct}%`,
+                  width: `${t.widthPct}%`,
+                  height: `${t.heightPct}%`,
+                }}
+                className="pointer-events-none object-cover opacity-60"
+              />
+            );
+          })}
 
+        {/* Layer 5: Vector Navigation, Range Rings, Track & Landmark Overlay */}
         <svg
           viewBox="0 0 480 256"
-          preserveAspectRatio="xMidYMid meet"
-          className="pointer-events-none relative block h-full w-full"
-          aria-label="4x4 chart view with KAP demo tiles, OpenSeaMap, satellite imagery, and Met Office data"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 h-full w-full"
         >
-          {[120, 240, 360].map((x) => (
-            <line
-              key={`t4x-${x}`}
-              x1={x}
-              y1={0}
-              x2={x}
-              y2={256}
-              stroke="#38BDF8"
-              strokeOpacity="0.35"
-              strokeWidth="0.9"
-              strokeDasharray="2 2"
-            />
-          ))}
-          {[64, 128, 192].map((y) => (
-            <line
-              key={`t4y-${y}`}
-              x1={0}
-              y1={y}
-              x2={480}
-              y2={y}
-              stroke="#38BDF8"
-              strokeOpacity="0.35"
-              strokeWidth="0.9"
-              strokeDasharray="2 2"
-            />
-          ))}
+          {/* Subtle tile grid boundary lines */}
+          <line x1="120" y1="0" x2="120" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="240" y1="0" x2="240" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="360" y1="0" x2="360" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="0" y1="64" x2="480" y2="64" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="0" y1="128" x2="480" y2="128" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="0" y1="192" x2="480" y2="192" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
 
-          {[60, 180, 300, 420].map((x) => (
-            <line key={`gx-${x}`} x1={x} y1={0} x2={x} y2={256} stroke={gridStroke} strokeWidth="0.6" />
-          ))}
-          {[42, 84, 172, 214].map((y) => (
-            <line key={`gy-${y}`} x1={0} y1={y} x2={480} y2={y} stroke={gridStroke} strokeWidth="0.6" />
-          ))}
+          {/* Shoal / Safety Depth Contour */}
+          <path
+            d="M 48 196 Q 160 174, 270 186 T 448 180"
+            fill="none"
+            stroke="#38BDF8"
+            strokeWidth="1.4"
+            strokeDasharray="4 3"
+            opacity="0.85"
+          />
 
-          {satAllFailed && (
-            <g>
-              <ellipse
-                cx="330"
-                cy="74"
-                rx="95"
-                ry="40"
-                fill={night ? '#161B12' : '#172A24'}
-                stroke={night ? '#4B3E1B' : '#1E463A'}
-                strokeWidth="1"
-              />
-              <ellipse
-                cx="125"
-                cy="64"
-                rx="70"
-                ry="30"
-                fill={night ? '#161B12' : '#172A24'}
-                stroke={night ? '#4B3E1B' : '#1E463A'}
-                strokeWidth="1"
-              />
-              <text x="292" y="76" fill="#38BDF8" fontSize="7.5" fontWeight="700" opacity="0.85">
-                SAT·SYNTHETIC (4×4)
-              </text>
-            </g>
-          )}
-
-          {useSolentCorridor && (
-            <g>
-              <line
-                x1="128"
-                y1="196"
-                x2="344"
-                y2="68"
-                stroke="#38BDF8"
-                strokeWidth="1.2"
-                strokeDasharray="4 2"
-              />
-              <circle cx="128" cy="196" r="4" fill="#F59E0B" stroke="#090A0D" strokeWidth="1" />
-              <text x="135" y="200" fill="#F8FAFC" fontSize="7.5" fontWeight="700">
-                ISLE OF WIGHT (N SHORE)
-              </text>
-              <circle cx="344" cy="68" r="4" fill="#22C55E" stroke="#090A0D" strokeWidth="1" />
-              <text x="351" y="71" fill="#22C55E" fontSize="7.5" fontWeight="700">
-                PORT SOLENT
-              </text>
-            </g>
-          )}
-
-          {showOpenSeaMap && (
-            <g>
-              <path
-                d="M 0 190 Q 100 170 190 192 T 370 182 Q 430 174 480 190 L 480 256 L 0 256 Z"
-                fill={night ? '#1A1106' : '#0F2942'}
-                fillOpacity={osmAllFailed ? '0.68' : '0.24'}
-                stroke={night ? '#D97706' : '#0EA5E9'}
-                strokeWidth="1"
-                strokeDasharray="4 3"
-              />
-              {osmAllFailed && (
-                <g>
-                  <circle cx="168" cy="148" r="4" fill="#22C55E" stroke="#090A0D" strokeWidth="1" />
-                  <line x1="168" y1="148" x2="168" y2="138" stroke="#22C55E" strokeWidth="1.2" />
-                  <text x="175" y="145" fill="#22C55E" fontSize="7" fontWeight="700">
-                    OSM·BUOY
-                  </text>
-                </g>
-              )}
-              <text x="8" y="248" fill={night ? '#F59E0B' : '#38BDF8'} fontSize="7.5" fontWeight="700">
-                4×4 TILES · N{viewBounds.north.toFixed(2)}..S{viewBounds.south.toFixed(2)} · SAF {safetyDepth}m · UKC {ukcLabel}
-              </text>
-            </g>
-          )}
-
-          {showMetOffice && (
-            <g>
-              {effPrecip > 0 && (
-                <ellipse
-                  cx="295"
-                  cy="108"
-                  rx="48"
-                  ry="24"
-                  fill="#38BDF8"
-                  fillOpacity="0.16"
-                  stroke="#38BDF8"
-                  strokeWidth="1"
-                  strokeDasharray="2 2"
-                />
-              )}
-              <line
-                x1="398"
-                y1="58"
-                x2={windEndX.toFixed(1)}
-                y2={windEndY.toFixed(1)}
-                stroke="#F59E0B"
-                strokeWidth="1.6"
-              />
-              <circle cx="398" cy="58" r="3" fill="#F59E0B" />
-              <rect
-                x="332"
-                y="14"
-                width="140"
-                height="28"
-                rx="4"
-                fill="#090A0D"
-                fillOpacity="0.88"
-                stroke="#F59E0B"
-                strokeOpacity="0.6"
-                strokeWidth="0.8"
-              />
-              <text x="338" y="25" fill="#F59E0B" fontSize="7" fontWeight="700">
-                MET OFFICE · {moData?.sourceLabel ?? 'SOLENT / WIGHT'}
-              </text>
-              <text x="338" y="36" fill="#F8FAFC" fontSize="7" fontWeight="700">
-                WND {safeNum(effWindKn, 16).toFixed(0)}G{safeNum(effGustKn, 21).toFixed(0)}k · {safeNum(effBaroHpa, 1016).toFixed(1)}hPa ({String(effBaro3h)})
-              </text>
-            </g>
-          )}
-
-          <circle cx="240" cy="128" r="38" fill="none" stroke={ringStroke} strokeOpacity="0.3" strokeWidth="0.8" />
+          {/* Range Rings around own-ship */}
           <circle
             cx="240"
             cy="128"
-            r="76"
+            r="44"
             fill="none"
             stroke={ringStroke}
-            strokeOpacity="0.22"
-            strokeWidth="0.8"
+            strokeWidth="0.9"
             strokeDasharray="3 3"
+            opacity="0.65"
+          />
+          <circle
+            cx="240"
+            cy="128"
+            r="84"
+            fill="none"
+            stroke={ringStroke}
+            strokeWidth="0.9"
+            strokeDasharray="3 3"
+            opacity="0.45"
           />
 
+          {/* Solent -> Cowes / Hurst Corridor Track */}
+          <polyline
+            fill="none"
+            stroke="#22C55E"
+            strokeWidth="2.4"
+            points="92,190 175,156 240,128 335,88 395,74"
+          />
+
+          {/* Waypoints & Landmarks */}
+          <circle cx="175" cy="156" r="3.5" fill="#F59E0B" stroke="#090A0D" strokeWidth="1" />
+          <circle cx="335" cy="88" r="3.5" fill="#22C55E" stroke="#090A0D" strokeWidth="1" />
+
+          {/* COG & HDG Vectors */}
+          <line x1="240" y1="128" x2={cogX} y2={cogY} stroke="#22C55E" strokeWidth="1.8" />
           <line
             x1="240"
             y1="128"
-            x2={hdgX.toFixed(1)}
-            y2={hdgY.toFixed(1)}
+            x2={hdgX}
+            y2={hdgY}
             stroke="#38BDF8"
             strokeWidth="1.5"
             strokeDasharray="3 2"
           />
-
           <line
             x1="240"
             y1="128"
-            x2={cogX.toFixed(1)}
-            y2={cogY.toFixed(1)}
-            stroke="#22C55E"
-            strokeWidth="2.2"
-          />
-
-          <line
-            x1="240"
-            y1="128"
-            x2={wpX.toFixed(1)}
-            y2={wpY.toFixed(1)}
+            x2={wpX}
+            y2={wpY}
             stroke="#F59E0B"
             strokeWidth="1.2"
-            strokeDasharray="5 3"
+            strokeDasharray="2 2"
           />
 
-          <polygon
-            points={`${wpX.toFixed(1)},${(wpY - 6).toFixed(1)} ${(wpX + 5.5).toFixed(1)},${wpY.toFixed(1)} ${wpX.toFixed(1)},${(wpY + 6).toFixed(1)} ${(wpX - 5.5).toFixed(1)},${wpY.toFixed(1)}`}
-            fill="#F59E0B"
-            stroke="#090A0D"
-            strokeWidth="1"
-          />
-          <text x={(wpX + 8).toFixed(1)} y={(wpY + 3).toFixed(1)} fill="#F8FAFC" fontSize="8" fontWeight="700">
-            {telemetry?.wpLabel ?? 'WPT'} ({safeNum(telemetry?.wpNm, 3.4).toFixed(1)}nm)
-          </text>
+          {/* Wind Barb Indicator */}
+          <circle cx="398" cy="58" r="16" fill="#090A0D" fillOpacity="0.7" stroke="#38BDF8" strokeWidth="1" />
+          <line x1="398" y1="58" x2={windEndX} y2={windEndY} stroke="#FBBF24" strokeWidth="2" />
 
-          <circle cx="240" cy="128" r="5" fill="#F8FAFC" stroke="#090A0D" strokeWidth="1.5" />
-          <text x="249" y="124" fill="#22C55E" fontSize="8" fontWeight="700">
-            COG {cogPad}°
-          </text>
-          <text x="249" y="135" fill="#38BDF8" fontSize="7.5" fontWeight="700">
-            HDG {hdgPad}°
-          </text>
+          {/* Own-Ship Marker */}
+          <circle cx="240" cy="128" r="5" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.5" />
         </svg>
-      </div>
 
-      <div
-        className={`flex h-6 shrink-0 items-center justify-between gap-2 overflow-hidden border-t border-[#F59E0B]/30 bg-[#0D0E12] px-2 text-[9.5px] font-bold whitespace-nowrap ${
-          staleFeed ? 'text-[#EF4444]' : 'text-[#22C55E]'
-        }`}
-      >
-        <span className="truncate">{telemetryStatus}</span>
-        <span className="shrink-0 text-[#38BDF8]">
-          4×4 · KAP:{showKapDemo ? `${kapCandidateTiles.length}/${tiles.length}` : 'OFF'}
-          {manifestLoaded ? '(M:OK)' : '(M:DEF)'} ·{' '}
-          {showOpenSeaMap ? (osmAllFailed ? 'OSM:CHART' : 'OSM:ON') : 'OSM:OFF'} ·{' '}
-          {showSatellite ? (satAllFailed ? 'SAT:SYNTH' : 'SAT:ON') : 'SAT:OFF'} ·{' '}
-          {showMetOffice ? (moData?.tileUrlTemplate ? 'MO:TILE+DATA' : 'MO:DATA') : 'MO:OFF'}
-        </span>
+        {/* Met Office Summary Box */}
+        {showMetOffice && (
+          <div className="pointer-events-none absolute right-2.5 top-2.5 rounded border border-[#38BDF8]/50 bg-[#090A0D]/90 px-2.5 py-1.5 font-mono text-[9px] text-[#F8FAFC]">
+            <div className="font-bold text-[#38BDF8]">
+              {moData?.sourceLabel || 'MET OFFICE · SOLENT / WIGHT'}
+            </div>
+            <div className="text-[#CBD5E1]">
+              WND {Math.round(effWindKn)}G{Math.round(effGustKn)}k · {effBaroHpa.toFixed(1)}hPa ({String(effBaro3h)})
+              {effPrecip > 0 ? ` · ${effPrecip.toFixed(1)}mm/h` : ''}
+            </div>
+          </div>
+        )}
+
+        {/* Chart Feature Labels */}
+        <div className="pointer-events-none absolute right-12 top-16 rounded border border-[#22C55E]/60 bg-[#09150E]/90 px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-[#22C55E]">
+          PORT: SOLENT
+        </div>
+        <div className="pointer-events-none absolute left-[45%] top-[55%] rounded border border-[#F59E0B]/60 bg-[#090A0D]/90 px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-[#F59E0B]">
+          HURST N (4.3nm)
+        </div>
+        <div className="pointer-events-none absolute left-[24%] bottom-8 rounded border border-[#F59E0B]/50 bg-[#090A0D]/90 px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-[#F8FAFC]">
+          ISLE OF WIGHT (N SHORE)
+        </div>
+
+        {/* Stale Feed Warning Pill */}
+        {staleFeed && (
+          <div className="pointer-events-none absolute left-2.5 top-2.5 rounded border border-[#EF4444] bg-[#2A0B0E]/95 px-2 py-0.5 font-mono text-[9px] font-bold text-[#FCA5A5]">
+            STALE CHART/GNSS WATCHDOG
+          </div>
+        )}
+
+        {/* Bottom Telemetry & Tile Coverage Strip */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 bg-[#090A0D]/95 px-2.5 py-1 font-mono text-[8.5px]">
+          <span className="text-[#38BDF8]">
+            4×4 TILES · {latDeg}°{latHem} {lonDeg}°{lonHem} · {viewBounds.north.toFixed(2)}..
+            {viewBounds.south.toFixed(2)} · SAF {safetyDepth}m · UKC {ukcLabel} · {scaleLabel}
+          </span>
+          <span className="text-[#CBD5E1]">
+            4×4 · KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) · OSM:
+            {showOpenSeaMap && !osmAllFailed ? 'ON' : 'OFF'} · SAT:
+            {showSatellite && !satAllFailed ? 'ON' : 'OFF'} · MO:{showMetOffice ? 'DATA' : 'OFF'}
+          </span>
+        </div>
       </div>
     </div>
   );
 }
 
-export type ChartProps = DemoChartTilesProps;
-
 export function Chart(props: ChartProps) {
-  return <DemoChartTilesContainer {...props} />;
+  return (
+    <DemoChartTilesContainer
+      night={props.night ?? true}
+      telemetryStatus={props.telemetryStatus ?? 'UDP NMEA · SIM TICK'}
+      staleFeed={props.staleFeed ?? false}
+      navProfile={props.navProfile}
+      telemetry={props.telemetry}
+      onUpdateNavProfile={props.onUpdateNavProfile}
+      onOpenOpenCpn={props.onOpenOpenCpn}
+    />
+  );
 }
 
 export default Chart;
