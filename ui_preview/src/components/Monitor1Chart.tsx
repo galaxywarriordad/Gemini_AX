@@ -99,27 +99,41 @@ function computeTileGrid(
   const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
   const { xFloat, yFloat, n } = latLonToTileFloat(clampedLat, lon, zoom);
 
-  const startX = Math.floor(xFloat - cols / 2);
-  const startY = Math.floor(yFloat - rows / 2);
+  let startX = Math.floor(xFloat - cols / 2);
+  let startY = Math.floor(yFloat - rows / 2);
 
   const tileW = 100 / cols;
   const tileH = 100 / rows;
-  const offsetX = (xFloat - (startX + cols / 2)) * tileW;
-  const offsetY = (yFloat - (startY + rows / 2)) * tileH;
+  let offsetX = (xFloat - (startX + cols / 2)) * tileW;
+  let offsetY = (yFloat - (startY + rows / 2)) * tileH;
+
+  if (offsetX > 0) {
+    startX -= 1;
+    offsetX -= tileW;
+  }
+  if (offsetY > 0) {
+    startY -= 1;
+    offsetY -= tileH;
+  }
 
   const tiles: TileCoord[] = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
+  for (let r = 0; r < rows + 1; r++) {
+    for (let c = 0; c < cols + 1; c++) {
+      const leftPct = c * tileW - offsetX;
+      const topPct = r * tileH - offsetY;
+      if (leftPct >= 100 || topPct >= 100) continue;
+
       const rawX = startX + c;
       const rawY = startY + r;
       if (rawY < 0 || rawY >= n) continue;
       const wrappedX = ((rawX % n) + n) % n;
+
       tiles.push({
         x: wrappedX,
         y: rawY,
         z: zoom,
-        leftPct: c * tileW - offsetX,
-        topPct: r * tileH - offsetY,
+        leftPct,
+        topPct,
         widthPct: tileW + 0.5,
         heightPct: tileH + 0.5,
       });
