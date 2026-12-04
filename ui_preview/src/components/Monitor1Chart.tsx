@@ -690,14 +690,16 @@ export function DemoChartTilesContainer({
                 alt=""
                 draggable={false}
                 decoding="async"
-                onError={() => setSatErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))}
+                onError={() =>
+                  setSatErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))
+                }
                 style={{
                   position: 'absolute',
                   left: `${t.leftPx}px`,
                   top: `${t.topPx}px`,
                   width: `${t.widthPx}px`,
                   height: `${t.heightPx}px`,
-                  visibility: failed ? 'hidden' : 'visible',
+                  display: failed ? 'none' : 'block',
                   transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none object-cover opacity-85"
@@ -723,7 +725,7 @@ export function DemoChartTilesContainer({
                 }}
                 className="pointer-events-none overflow-hidden border border-[#38BDF8]/15 bg-[#1b2e44]/60"
               >
-                {src && (
+                {src && !failed && (
                   <img
                     src={src}
                     alt={`KAP ${resolvedKey || exactKey}`}
@@ -735,7 +737,6 @@ export function DemoChartTilesContainer({
                         prev[errKey] ? prev : { ...prev, [errKey]: true }
                       );
                     }}
-                    style={{ visibility: failed ? 'hidden' : 'visible' }}
                     className="h-full w-full object-cover opacity-90"
                   />
                 )}
@@ -755,14 +756,16 @@ export function DemoChartTilesContainer({
                 alt=""
                 draggable={false}
                 decoding="async"
-                onError={() => setOsmErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))}
+                onError={() =>
+                  setOsmErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))
+                }
                 style={{
                   position: 'absolute',
                   left: `${t.leftPx}px`,
                   top: `${t.topPx}px`,
                   width: `${t.widthPx}px`,
                   height: `${t.heightPx}px`,
-                  visibility: failed ? 'hidden' : 'visible',
+                  display: failed ? 'none' : 'block',
                   transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none object-cover opacity-95"
@@ -789,14 +792,16 @@ export function DemoChartTilesContainer({
                 alt=""
                 draggable={false}
                 decoding="async"
-                onError={() => setMoErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))}
+                onError={() =>
+                  setMoErrors((prev) => (prev[k] ? prev : { ...prev, [k]: true }))
+                }
                 style={{
                   position: 'absolute',
                   left: `${t.leftPx}px`,
                   top: `${t.topPx}px`,
                   width: `${t.widthPx}px`,
                   height: `${t.heightPx}px`,
-                  visibility: failed ? 'hidden' : 'visible',
+                  display: failed ? 'none' : 'block',
                   transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none object-cover opacity-60"
