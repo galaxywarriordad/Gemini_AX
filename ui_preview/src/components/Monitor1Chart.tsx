@@ -252,7 +252,7 @@ export function DemoChartTilesContainer({
   });
   const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
   const [manifestLoaded, setManifestLoaded] = useState(false);
-  const [showKapDemo, setShowKapDemo] = useState(false);
+  const [showKapDemo, setShowKapDemo] = useState(true);
   const [showOpenSeaMap, setShowOpenSeaMap] = useState(true);
   const [showSatellite, setShowSatellite] = useState(true);
   const [showMetOffice, setShowMetOffice] = useState(true);
