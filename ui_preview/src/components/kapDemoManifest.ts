@@ -21,7 +21,7 @@ export interface KapDemoManifest {
   availableTiles: string[];
 }
 
-export const KAP_DEMO_MANIFEST_URL = './charts/kap-demo/manifest.json';
+export const KAP_DEMO_MANIFEST_URL = './charts/manifest.json';
 
 export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
   name: 'OSM-OpenCPN2-KAP-Channel Demo BBox',
@@ -33,7 +33,7 @@ export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
     east: 5.6,
   },
   zooms: [8, 10],
-  tileUrlTemplate: './charts/kap-demo/{z}/{x}/{y}.png',
+  tileUrlTemplate: './charts/{z}/{x}/{y}.png',
   kapSheetsDetected: 1426,
   availableTiles: [],
 };
