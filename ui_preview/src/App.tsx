@@ -5,7 +5,9 @@ import {
 } from '@/components/App_epaper';
 import {
   AttitudeGnssSummaryCard,
+  computeSetDriftLeeway,
   DepthGaugeCard,
+  evaluateShoalCoupling,
   SailSteerRoseCard,
   SpeedGaugeCard,
 } from '@/components/HelmGauges';
@@ -65,6 +67,8 @@ function App() {
     if (!liveTick || staleFeed) return;
     const timer = window.setInterval(() => {
       setTelemetry((prev) => {
+        const prevNav = prev.nav;
+        const prevHydro = prev.hydroWeather;
         const nextWindAngle = Math.max(
           -140,
           Math.min(140, prev.windAngleDeg + (Math.random() - 0.5) * 6)
@@ -84,6 +88,23 @@ function App() {
           cogDeg: nextCog,
           windKn: nextWindKn,
           windAngleDeg: nextWindAngle,
+          nav: prevNav
+            ? {
+                ...prevNav,
+                depthM: nextDepth,
+                stwKn: nextStw,
+                sogKn: nextSog,
+                hdgDeg: nextHdg,
+                cogDeg: nextCog,
+              }
+            : prevNav,
+          hydroWeather: prevHydro
+            ? {
+                ...prevHydro,
+                windKn: nextWindKn,
+                windAngleDeg: nextWindAngle,
+              }
+            : prevHydro,
         };
       });
     }, 2000);
@@ -116,6 +137,14 @@ function App() {
       baroHpa: nextHpa,
       baroHistory3h: nextHistory3h,
       baroTrend: nextTrend,
+      hydroWeather: prev.hydroWeather
+        ? {
+            ...prev.hydroWeather,
+            baroHpa: nextHpa,
+            baroHistory3h: nextHistory3h,
+            baroTrend: nextTrend,
+          }
+        : prev.hydroWeather,
     }));
   };
 
@@ -188,6 +217,25 @@ function App() {
 
   const safetyDepthNum = navProfile.draftM + navProfile.bufferM;
   const keelClearanceM = (telemetry.depthM - safetyDepthNum).toFixed(1);
+  const setDriftVector = computeSetDriftLeeway({
+    stw: telemetry.stwKn,
+    hdg: telemetry.hdgDeg,
+    sog: telemetry.sogKn,
+    cog: telemetry.cogDeg,
+  });
+  const shoalCoupling = evaluateShoalCoupling({
+    depthM: telemetry.depthM,
+    draftM: navProfile.draftM,
+    bufferM: navProfile.bufferM,
+    safetyDepthM: safetyDepthNum,
+    setDeg: setDriftVector.setDeg,
+    driftKn: setDriftVector.driftKn,
+    leewayDeg: setDriftVector.leewayDeg,
+    cog: telemetry.cogDeg,
+    tideStatus: telemetry.tideStatus,
+  });
+  const setPad3 = String(Math.round(setDriftVector.setDeg)).padStart(3, '0');
+  const tideVerified = telemetry.tideStatus === 'Verified';
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#090A0D] font-sans text-[#F59E0B] tabular-nums">
@@ -665,25 +713,42 @@ function App() {
                               </div>
                             ) : secondary === '2A · Instruments' ? (
                               <>
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#38BDF8]/40 pb-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1">
                                   <span className="text-[11px] font-bold text-[#F8FAFC]">
                                     2A · SAILSTEER &amp; PASSAGE GAUGES
                                   </span>
-                                  <span
-                                    className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
-                                      +keelClearanceM < 1.5
-                                        ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
-                                        : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
-                                    }`}
-                                  >
-                                    KEEL CLR {keelClearanceM} m
-                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] font-bold tabular-nums">
+                                    <span
+                                      className={`rounded border px-1.5 py-0.5 ${
+                                        shoalCoupling.alertLevel === 'WARNING' || +keelClearanceM < 1.5
+                                          ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                                          : shoalCoupling.alertLevel === 'CAUTION'
+                                          ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
+                                          : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
+                                      }`}
+                                    >
+                                      KEEL CLR {keelClearanceM} m
+                                    </span>
+                                    <span className="rounded border border-[#F59E0B]/50 bg-[#261B0A] px-1.5 py-0.5 text-[#F59E0B]">
+                                      SET {setPad3}° · DRIFT {setDriftVector.driftKn.toFixed(1)}k
+                                    </span>
+                                    <span
+                                      className={`rounded border px-1.5 py-0.5 ${
+                                        tideVerified
+                                          ? 'border-[#22C55E]/50 bg-[#09150E] text-[#22C55E]'
+                                          : 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+                                      }`}
+                                    >
+                                      {tideVerified ? 'TIDE VERIFIED' : `TIDE WARN: ${telemetry.tideStatus}`}
+                                    </span>
+                                  </div>
                                 </div>
 
                                 <div className="my-1 grid min-h-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-[1.35fr_1fr]">
                                   <SailSteerRoseCard
                                     telemetry={telemetry}
                                     lightCanvas={theme === 'Day'}
+                                    shoalCoupling={shoalCoupling}
                                   />
                                   <div className="flex flex-col gap-1.5">
                                     <DepthGaugeCard
@@ -694,7 +759,10 @@ function App() {
                                       stwKn={telemetry.stwKn}
                                       sogKn={telemetry.sogKn}
                                     />
-                                    <AttitudeGnssSummaryCard telemetry={telemetry} />
+                                    <AttitudeGnssSummaryCard
+                                      telemetry={telemetry}
+                                      shoalCoupling={shoalCoupling}
+                                    />
                                   </div>
                                 </div>
 
