@@ -15,8 +15,10 @@ const DEFAULT_SOG_KN = 5.6;
 const DEFAULT_WIND_KN = 16.7;
 const DEFAULT_DEPTH_M = 12.9;
 
-export type EpaperDisplayLayer = 'view2_basic' | 'view1_advance';
+export type EpaperDisplayLayer = 'view2_basic' | 'view1_advance' | 'view3_menu';
 export type EpaperThemeMode = 'mono-1bit' | 'paper-white' | 'dark-bridge';
+export type EpaperRotationDeg = 0 | 90 | 180 | 270;
+
 export type AdvanceScenarioKey =
   | 'nominal'
   | 'cpa'
@@ -103,6 +105,16 @@ export interface EpaperPushLogRow {
   utc: string;
   code: string;
   digest: string;
+}
+
+interface MenuSectionDef {
+  screenIndex: number;
+  title: string;
+  submenus: {
+    id: string;
+    label: string;
+    rows: [string, string][];
+  }[];
 }
 
 const ADVANCE_PRESETS: AdvanceEpaperPreset[] = [
@@ -521,6 +533,160 @@ function computeDigest(label: string): string {
   return `#${acc.toString(16).padStart(6, '0')}`;
 }
 
+function buildMenuSections(
+  preset: AdvanceEpaperPreset,
+  docked: boolean,
+  starlinkActive: boolean
+): MenuSectionDef[] {
+  const ukcStr =
+    preset.ukcM !== null
+      ? `${fmtSigned(preset.ukcM, 1, 'm')} (${preset.tideBadge})`
+      : `---m (${preset.tideBadge})`;
+
+  return [
+    {
+      screenIndex: 0,
+      title: '0: OVERVIEW',
+      submenus: [
+        {
+          id: 'ov-main',
+          label: 'Watch Summary',
+          rows: [
+            ['MODE / WATCH', `${preset.modeMotion} · ${preset.watchkeeper}`],
+            ['COG / SOG / HDG', `${fmtDeg3(preset.cogDeg)} · ${preset.sogKn !== null ? `${preset.sogKn.toFixed(1)}kn` : '---kn'} · ${fmtDeg3(preset.hdgDeg)}`],
+            ['CPA / UKC', `${preset.cpaNm !== null ? `${preset.cpaNm.toFixed(2)}nm` : '---nm'} · UKC ${ukcStr}`],
+            ['BANK / RUNWAY', `${preset.socPct !== null ? `${preset.socPct}%` : '---%'} (${preset.usableWh ?? '---'}/${preset.bankCapWh}Wh) · ${preset.runwayLabel}`],
+          ],
+        },
+        {
+          id: 'ov-calc',
+          label: 'Calc & Guardrails',
+          rows: [
+            ['CALC UKC', `depth ${preset.depthM ?? '---'} - (draft ${preset.draftM} + buf ${preset.bufferM}) = ${ukcStr}`],
+            ['CALC SPREAD/dP', `spread ${preset.spreadKt !== null ? fmtSigned(preset.spreadKt, 0, 'kt') : '---'} · baro ${preset.baroDelta3h !== null ? fmtSigned(preset.baroDelta3h, 1, 'hPa/3h') : '---'}`],
+            ['STEER / AUTH', 'NO_AUTOPILOT_WRITE · StandbyAtBoot · Backup Aid'],
+            ['HEALTH', `${preset.gnssHealth} · ${preset.navHealth}`],
+          ],
+        },
+        {
+          id: 'ov-link',
+          label: 'RF & Link State',
+          rows: [
+            ['CUBIE WI-FI 6', docked ? 'DOCK READY' : 'rfkill BLOCKED (OFFSHORE)'],
+            ['BLE 5 REPEATER', 'ESP32-S3 · 5V BUCK RAIL · 3.3V LOGIC'],
+            ['STARLINK', starlinkActive ? 'ON-DEMAND ACTIVE (57V)' : '0 W OFF-DEMAND'],
+            ['WATCHDOG', `${preset.watchdogLive ? 'WDG:LIVE' : 'WDG:STALE'} · AGE ${preset.ageSec ?? '---'}s`],
+          ],
+        },
+      ],
+    },
+    {
+      screenIndex: 1,
+      title: '1: AIS & CPA',
+      submenus: [
+        {
+          id: 'ais-targets',
+          label: 'Traffic & CPA',
+          rows: [
+            ['AIS FEED', `${preset.aisHeader} · ${preset.aisFooter}`],
+            ['CPA / TCPA', `${preset.cpaNm !== null ? `${preset.cpaNm.toFixed(2)}nm` : '---nm'} / ${preset.tcpaMin !== null ? `${preset.tcpaMin.toFixed(1)}m` : '---m'}`],
+            ['<1NM / CLOSING', `${preset.targetCountBadge} · ${preset.closingBadge}`],
+            ['AIS AGE WINDOW', `${preset.aisAgeText} (max ${preset.aisWindowText})`],
+          ],
+        },
+        {
+          id: 'ais-blips',
+          label: 'Dial Targets',
+          rows: [
+            ['RADAR RANGE', '5.0 nm polar scope (1 / 3 / 5 nm rings)'],
+            ['PLOTTED BLIPS', preset.blips.length > 0 ? `${preset.blips.length} active target(s)` : 'No plotted blips in frame'],
+            ['PRIORITY TIER', `PRI:${preset.priority}`],
+            ['ADVISORY NOTE', 'Visual aid only · Maintain visual lookout'],
+          ],
+        },
+      ],
+    },
+    {
+      screenIndex: 2,
+      title: '2: NAV & SHOAL',
+      submenus: [
+        {
+          id: 'nav-vectors',
+          label: 'Vectors & UKC',
+          rows: [
+            ['SOG / STW', `${preset.sogKn !== null ? `${preset.sogKn.toFixed(1)}kn` : '---kn'} / ${preset.stwKn !== null ? `${preset.stwKn.toFixed(1)}kn` : '---kn'}`],
+            ['SET / DRIFT', `${fmtDeg3(preset.setDeg)} / ${preset.driftKn !== null ? `${preset.driftKn.toFixed(1)}kn` : '---kn'}`],
+            ['LEEWAY / UKC', `${preset.leewayDeg !== null ? `${preset.leewayDeg}°` : '---°'} / ${ukcStr}`],
+            ['SHOAL / TIDE', `${preset.shoalBadge} · ${preset.tideStatusText}`],
+          ],
+        },
+        {
+          id: 'nav-wp',
+          label: 'Waypoint & Fix',
+          rows: [
+            ['ACTIVE WAYPOINT', `${preset.waypointCode ?? '---'} · ${preset.waypointNm !== null ? `${preset.waypointNm.toFixed(1)}nm` : '---nm'}`],
+            ['TTW / ETA UTC', `${preset.waypointTtw ?? '---'} / ETA ${preset.etaUtc ?? '---'}`],
+            ['GNSS FIX', preset.gnssHealth],
+            ['NAV STREAM', preset.navHealth],
+          ],
+        },
+      ],
+    },
+    {
+      screenIndex: 3,
+      title: '3: WX & SQUALL',
+      submenus: [
+        {
+          id: 'wx-wind',
+          label: 'Wind & Baro',
+          rows: [
+            ['WIND / GUST', `${preset.windKt ?? '---'}G${preset.gustKt ?? '---'}kt (${preset.spreadKt !== null ? fmtSigned(preset.spreadKt, 0, 'k') : '---'})`],
+            ['WIND DIR', fmtDeg3(preset.windDirDeg)],
+            ['BARO / 3H', `${preset.baroHpa !== null ? `${preset.baroHpa.toFixed(1)}hPa` : '----.-hPa'} ${preset.baroDelta3h !== null ? fmtSigned(preset.baroDelta3h, 1, '/3h') : '---/3h'}`],
+            ['SQUALL STATE', preset.squallBadge],
+          ],
+        },
+        {
+          id: 'wx-msi',
+          label: 'Models & MSI',
+          rows: [
+            ['ENSEMBLE', `${preset.modelBadge} · ${preset.modelSummary}`],
+            ['MSI WINDOW', preset.msiTime],
+            ['MSI BULLETIN', preset.msiText],
+            ['UTC STAMP', preset.utc],
+          ],
+        },
+      ],
+    },
+    {
+      screenIndex: 4,
+      title: '4: PWR, COLD & RO',
+      submenus: [
+        {
+          id: 'pwr-bank',
+          label: 'Bank & Solar',
+          rows: [
+            ['FOGSTAR 280AH', `${preset.socPct !== null ? `${preset.socPct}%` : '---%'} · ${preset.usableWh ?? '---'}/${preset.bankCapWh}Wh (@80% DoD)`],
+            ['SOLAR / NET', `${preset.solarW ?? '---'}W · ${preset.netWhDayLabel}`],
+            ['EST. RUNWAY', preset.runwayLabel],
+            ['ALERT FLAG', preset.powerAlert ? 'LOW RUNWAY / HIGH DRAW' : 'NOMINAL'],
+          ],
+        },
+        {
+          id: 'pwr-cold-ro',
+          label: 'Freezer & RO Hold',
+          rows: [
+            ['COLD CHAIN', preset.freezerBadge],
+            ['RO INHIBIT', `${preset.roInhibitBadge} (INHIBIT:${preset.roInhibitActive ? 'TRUE' : 'FALSE'})`],
+            ['PUMPS / BILGE', `${preset.pumpLineLabel} · ${preset.pumpBadge}`],
+            ['5V BUCK FEED', '12.8V -> 5.0V 5A · 16AWG · 3-5A FUSE'],
+          ],
+        },
+      ],
+    },
+  ];
+}
+
 export function ApplianceHealthStrip({
   telemetry,
   docked,
@@ -594,13 +760,13 @@ export function ExteriorEpaperSection({
   onRefresh: () => void;
   onNotify: (message: string) => void;
 }) {
-  // View 2 (Basic Cockpit Repeater) is default; View 1 (Advance 4-Column) is switchable
+  // View 2 (Basic Cockpit Repeater) is default; View 1 (Advance) is locked as-is; View 3 adds interactive Menu/Submenus + Rotation
   const [activeLayer, setActiveLayer] = useState<EpaperDisplayLayer>('view2_basic');
   const [epaperMode, setEpaperMode] = useState<'passage' | 'anchor'>('passage');
   const [epaperOneBit, setEpaperOneBit] = useState(true);
   const [starlinkOnDemand, setStarlinkOnDemand] = useState(false);
 
-  // View 1 (Advance) controls
+  // View 1 (Advance) controls — locked layout
   const [advanceTheme, setAdvanceTheme] = useState<EpaperThemeMode>('mono-1bit');
   const [advanceScale, setAdvanceScale] = useState<number>(1);
   const [selectedPresetKey, setSelectedPresetKey] =
@@ -612,6 +778,11 @@ export function ExteriorEpaperSection({
     { id: 'h-3', utc: '16:58:02Z', code: 'WATCH_1M_HEARTBEAT', digest: '#7e51c8' },
     { id: 'h-4', utc: '16:57:02Z', code: 'BOOT_1BIT_1X1', digest: '#7e51c8' },
   ]);
+
+  // View 3 (Interactive Menu / Submenus & Rotation) state
+  const [menuScreenIdx, setMenuScreenIdx] = useState<number>(0);
+  const [submenuIdx, setSubmenuIdx] = useState<number>(0);
+  const [rotationDeg, setRotationDeg] = useState<EpaperRotationDeg>(0);
 
   const recordFramePush = useCallback((code: string, stamp?: string) => {
     const now = new Date();
@@ -637,6 +808,15 @@ export function ExteriorEpaperSection({
       ADVANCE_PRESETS.find((p) => p.key === selectedPresetKey) ?? ADVANCE_PRESETS[0],
     [selectedPresetKey]
   );
+
+  const menuSections = useMemo(
+    () => buildMenuSections(activePreset, docked, starlinkOnDemand),
+    [activePreset, docked, starlinkOnDemand]
+  );
+
+  const currentSection = menuSections[menuScreenIdx] ?? menuSections[0];
+  const currentSubmenu =
+    currentSection.submenus[submenuIdx] ?? currentSection.submenus[0];
 
   const nav = telemetry?.nav;
   const hydro = telemetry?.hydroWeather;
@@ -669,7 +849,15 @@ export function ExteriorEpaperSection({
   ).toFixed(1);
   const netStr = `${netCurrentA >= 0 ? '+' : ''}${netCurrentA.toFixed(1)}A`;
 
-  // Dark Bridge inverts black and white on BOTH View 2 (Basic) and View 1 (Advance)
+  // Calculated metrics for View 2 (Basic)
+  const basicDepthNum = Number(nav?.depthM ?? telemetry?.depthM ?? DEFAULT_DEPTH_M);
+  const basicUkcNum = Number.isFinite(basicDepthNum)
+    ? +(basicDepthNum - (activePreset.draftM + activePreset.bufferM)).toFixed(1)
+    : null;
+  const basicNetW = Math.round(batteryV * netCurrentA);
+  const basicUsableWh = Math.round((batteryPct / 100) * activePreset.bankCapWh);
+
+  // Dark Bridge inverts black and white on e-paper canvases
   const isDarkBridge = advanceTheme === 'dark-bridge';
   const isAdvancePaperWhite = advanceTheme === 'paper-white';
 
@@ -678,7 +866,6 @@ export function ExteriorEpaperSection({
   const paperRule = isDarkBridge ? 'rgba(255,255,255,0.35)' : 'rgba(9,13,13,0.3)';
   const paperSubtext = isDarkBridge ? '#CBD5E1' : '#334155';
 
-  // Helper for inverted badges/highlights inside the e-paper canvas
   const badgeStyle = (highlighted: boolean) => {
     const inverted = isDarkBridge ? !highlighted : highlighted;
     return {
@@ -698,6 +885,38 @@ export function ExteriorEpaperSection({
       recordFramePush(preset.logCode, '17:00:23Z');
     }
   };
+
+  const handleMenuButton = () => {
+    setMenuScreenIdx((idx) => (idx + 1) % menuSections.length);
+    setSubmenuIdx(0);
+  };
+
+  const handleBackButton = () => {
+    if (submenuIdx > 0) {
+      setSubmenuIdx(0);
+    } else {
+      setMenuScreenIdx(0);
+      setSubmenuIdx(0);
+    }
+  };
+
+  const handleDialStep = (delta: number) => {
+    const len = currentSection.submenus.length;
+    setSubmenuIdx((idx) => (idx + delta + len) % len);
+  };
+
+  const handleDialPush = () => {
+    recordFramePush(`FULL_REFRESH:S${menuScreenIdx}_${currentSubmenu.id.toUpperCase()}`);
+    onNotify(`Full refresh pushed: ${currentSection.title} · ${currentSubmenu.label}`);
+  };
+
+  const handleCycleRotation = () => {
+    setRotationDeg((r) => (r === 0 ? 90 : r === 90 ? 180 : r === 180 ? 270 : 0));
+  };
+
+  const isPortrait = rotationDeg === 90 || rotationDeg === 270;
+  const rotBoxWidth = isPortrait ? 272 : 792;
+  const rotBoxHeight = isPortrait ? 792 : 272;
 
   return (
     <section className="space-y-3">
@@ -733,6 +952,18 @@ export function ExteriorEpaperSection({
             onClick={() => setActiveLayer('view1_advance')}
           >
             View 1 · Advance
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeLayer === 'view3_menu'}
+            className={`${buttonClass} border px-2.5 text-[11px] font-bold ${
+              activeLayer === 'view3_menu'
+                ? 'border-[#F59E0B] bg-[#261B0A] text-[#FBBF24]'
+                : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+            }`}
+            onClick={() => setActiveLayer('view3_menu')}
+          >
+            View 3 · Menu &amp; Rot
           </button>
 
           {activeLayer === 'view2_basic' && (
@@ -804,6 +1035,8 @@ export function ExteriorEpaperSection({
             onClick={() => {
               if (activeLayer === 'view1_advance') {
                 recordFramePush(`REFRESH:${activePreset.key.toUpperCase()}`);
+              } else if (activeLayer === 'view3_menu') {
+                recordFramePush(`REFRESH:S${menuScreenIdx}`);
               }
               onRefresh();
             }}
@@ -814,7 +1047,7 @@ export function ExteriorEpaperSection({
         </div>
       </div>
 
-      {/* VIEW 2: BASIC COCKPIT REPEATER (DEFAULT) */}
+      {/* VIEW 2: BASIC COCKPIT REPEATER (DEFAULT · REVISED 792x272 DIMENSIONS & CLEAN DATA) */}
       {activeLayer === 'view2_basic' && (
         <div className={`space-y-2.5 rounded-2xl border p-4 ${cardSurface}`}>
           <ApplianceHealthStrip
@@ -824,90 +1057,92 @@ export function ExteriorEpaperSection({
             compact
           />
 
-          <div
-            style={{
-              ...(epaperOneBit ? { filter: 'url(#epaper-1bit)' } : undefined),
-              backgroundColor: paperBg,
-              color: paperInk,
-              borderColor: paperInk,
-            }}
-            className="overflow-hidden rounded-xl border-2 p-3 sm:p-4"
-          >
+          <div className="overflow-x-auto">
             <div
-              style={{ borderColor: paperInk }}
-              className="flex flex-wrap items-center justify-between gap-2 border-b-2 pb-2 text-xs font-extrabold tracking-wider"
+              style={{
+                ...(epaperOneBit ? { filter: 'url(#epaper-1bit)' } : undefined),
+                width: '792px',
+                height: '272px',
+                backgroundColor: paperBg,
+                color: paperInk,
+                borderColor: paperInk,
+                boxSizing: 'border-box',
+              }}
+              className="flex flex-col justify-between overflow-hidden rounded-xl border-2 px-4 py-3 font-mono tabular-nums"
             >
-              <span>
-                {epaperMode === 'passage'
-                  ? 'COCKPIT REPEATER · PASSAGE'
-                  : 'COCKPIT REPEATER · ANCHOR WATCH'}
-              </span>
-              <span>
-                {chargeSource.toUpperCase()} {netStr} · {batteryV.toFixed(1)}V (
-                {Math.round(batteryPct)}%)
-              </span>
-            </div>
+              <div
+                style={{ borderColor: paperInk }}
+                className="flex items-center justify-between gap-2 border-b-2 pb-1.5 text-[11px] font-extrabold tracking-wider"
+              >
+                <span>
+                  {epaperMode === 'passage'
+                    ? 'COCKPIT REPEATER · PASSAGE (792×272)'
+                    : 'COCKPIT REPEATER · ANCHOR WATCH (792×272)'}
+                </span>
+                <span>
+                  {chargeSource.toUpperCase()} {netStr} ({basicNetW >= 0 ? `+${basicNetW}W` : `${basicNetW}W`}) ·{' '}
+                  {batteryV.toFixed(1)}V ({Math.round(batteryPct)}% · {basicUsableWh}Wh)
+                </span>
+              </div>
 
-            <div className="grid grid-cols-2 gap-3 py-3 sm:grid-cols-4">
-              <div
-                style={{ borderColor: paperRule }}
-                className="border-r-0 pr-2 sm:border-r"
-              >
-                <div className="text-[10px] font-extrabold tracking-widest">
-                  {epaperMode === 'passage' ? 'COG' : 'ANCHOR BRG'}
+              <div className="grid grid-cols-4 gap-3 py-1.5">
+                <div style={{ borderColor: paperRule }} className="border-r pr-2.5">
+                  <div className="text-[9px] font-extrabold tracking-widest">
+                    {epaperMode === 'passage' ? 'COG' : 'ANCHOR BRG'}
+                  </div>
+                  <div className="mt-0.5 text-3xl font-black tracking-tight">{cog3}°</div>
+                  <div style={{ color: paperSubtext }} className="text-[9px] font-bold">
+                    HDG {hdg3}° · WIND {windStr}k
+                  </div>
                 </div>
-                <div className="mt-0.5 text-3xl font-black tracking-tight sm:text-4xl">
-                  {cog3}°
-                </div>
-              </div>
-              <div
-                style={{ borderColor: paperRule }}
-                className="border-r-0 pr-2 sm:border-r"
-              >
-                <div className="text-[10px] font-extrabold tracking-widest">
-                  {epaperMode === 'passage' ? 'SOG' : 'DRAG / HDG'}
-                </div>
-                <div className="mt-0.5 text-3xl font-black tracking-tight sm:text-4xl">
-                  {epaperMode === 'passage' ? `${sogStr}kn` : `${hdg3}°`}
-                </div>
-              </div>
-              <div
-                style={{ borderColor: paperRule }}
-                className="border-r-0 pr-2 sm:border-r"
-              >
-                <div className="text-[10px] font-extrabold tracking-widest">DEPTH / COLD</div>
-                <div className="mt-0.5 text-3xl font-black tracking-tight sm:text-4xl">
-                  {depthStr}m
-                </div>
-                <div style={{ color: paperSubtext }} className="text-[10px] font-bold">
-                  65L {freezerTempC.toFixed(0)}°C
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-extrabold tracking-widest">WIND / H2O</div>
-                <div className="mt-0.5 text-3xl font-black tracking-tight sm:text-4xl">
-                  {windStr}k
-                </div>
-                <div style={{ color: paperSubtext }} className="text-[10px] font-bold">
-                  TANK {Math.round(tankPct)}% · BILGE {bilgeDry ? 'DRY' : 'WET'}
-                </div>
-              </div>
-            </div>
 
-            <div
-              style={{ borderColor: paperInk }}
-              className="flex flex-wrap items-center justify-between gap-2 border-t-2 pt-2 text-[11px] font-extrabold"
-            >
-              <span>
-                {epaperMode === 'passage'
-                  ? `HDG ${hdg3}° · CPA 0.6nm · BILGE ${
-                      bilgeDry ? 'DRY' : 'ALERT'
-                    } · NO_AUTOPILOT_WRITE`
-                  : `SECTOR CLEAR · TANK ${Math.round(tankPct)}% · BILGE ${
-                      bilgeDry ? 'DRY' : 'ALERT'
-                    }`}
-              </span>
-              <span>UPD {refresh}</span>
+                <div style={{ borderColor: paperRule }} className="border-r pr-2.5">
+                  <div className="text-[9px] font-extrabold tracking-widest">
+                    {epaperMode === 'passage' ? 'SOG' : 'DRAG / HDG'}
+                  </div>
+                  <div className="mt-0.5 text-3xl font-black tracking-tight">
+                    {epaperMode === 'passage' ? `${sogStr}kn` : `${hdg3}°`}
+                  </div>
+                  <div style={{ color: paperSubtext }} className="text-[9px] font-bold">
+                    {epaperMode === 'passage'
+                      ? `SOG ${sogStr}kn · ${docked ? 'DOCKED' : 'UNDERWAY'}`
+                      : `SOG ${sogStr}kn · ANCHOR WATCH`}
+                  </div>
+                </div>
+
+                <div style={{ borderColor: paperRule }} className="border-r pr-2.5">
+                  <div className="text-[9px] font-extrabold tracking-widest">DEPTH / COLD</div>
+                  <div className="mt-0.5 text-3xl font-black tracking-tight">{depthStr}m</div>
+                  <div style={{ color: paperSubtext }} className="text-[9px] font-bold">
+                    UKC {basicUkcNum !== null ? fmtSigned(basicUkcNum, 1, 'm') : '---m'} · 65L{' '}
+                    {freezerTempC.toFixed(0)}°C
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[9px] font-extrabold tracking-widest">WIND / H2O</div>
+                  <div className="mt-0.5 text-3xl font-black tracking-tight">{windStr}k</div>
+                  <div style={{ color: paperSubtext }} className="text-[9px] font-bold">
+                    TANK {Math.round(tankPct)}% · BILGE {bilgeDry ? 'DRY' : 'WET'}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style={{ borderColor: paperInk }}
+                className="flex items-center justify-between gap-2 border-t-2 pt-1.5 text-[10px] font-extrabold"
+              >
+                <span>
+                  {epaperMode === 'passage'
+                    ? `HDG ${hdg3}° · CPA 0.6nm · BILGE ${
+                        bilgeDry ? 'DRY' : 'ALERT'
+                      } · NO_AUTOPILOT_WRITE`
+                    : `SECTOR CLEAR · TANK ${Math.round(tankPct)}% · BILGE ${
+                        bilgeDry ? 'DRY' : 'ALERT'
+                      }`}
+                </span>
+                <span>UPD {refresh}</span>
+              </div>
             </div>
           </div>
 
@@ -924,7 +1159,7 @@ export function ExteriorEpaperSection({
         </div>
       )}
 
-      {/* VIEW 1: ADVANCE 792x272 4-COLUMN WATCHKEEPING REPEATER */}
+      {/* VIEW 1: ADVANCE 792x272 4-COLUMN WATCHKEEPING REPEATER — LOCKED IN, NO CHANGE */}
       {activeLayer === 'view1_advance' && (
         <div
           className={`space-y-3 rounded-2xl border p-4 font-mono tabular-nums ${cardSurface}`}
@@ -1002,7 +1237,6 @@ export function ExteriorEpaperSection({
             CADENCE: EVENT + 15s WATCH &nbsp; FRAMES: {pushedFrames}
           </div>
 
-          {/* 792x272 E-Paper Canvas */}
           <div className="overflow-x-auto">
             <div
               style={{
@@ -1028,7 +1262,6 @@ export function ExteriorEpaperSection({
                   overflow: 'hidden',
                 }}
               >
-                {/* Header Row */}
                 <div
                   style={{
                     height: '22px',
@@ -1076,7 +1309,6 @@ export function ExteriorEpaperSection({
                   </div>
                 </div>
 
-                {/* 4-Column Body */}
                 <div
                   style={{
                     width: '782px',
@@ -1087,7 +1319,6 @@ export function ExteriorEpaperSection({
                     overflow: 'hidden',
                   }}
                 >
-                  {/* Column 1: NAV · SHOAL */}
                   <div
                     style={{
                       border: `1.5px solid ${paperInk}`,
@@ -1205,7 +1436,6 @@ export function ExteriorEpaperSection({
                     </div>
                   </div>
 
-                  {/* Column 2: CPA · TRAFFIC */}
                   <div
                     style={{
                       border: `1.5px solid ${paperInk}`,
@@ -1383,7 +1613,6 @@ export function ExteriorEpaperSection({
                     </div>
                   </div>
 
-                  {/* Column 3: WX · SQUALL */}
                   <div
                     style={{
                       border: `1.5px solid ${paperInk}`,
@@ -1479,7 +1708,6 @@ export function ExteriorEpaperSection({
                     </div>
                   </div>
 
-                  {/* Column 4: PWR · COLD · PUMP */}
                   <div
                     style={{
                       border: `1.5px solid ${paperInk}`,
@@ -1571,7 +1799,6 @@ export function ExteriorEpaperSection({
             </div>
           </div>
 
-          {/* Calculated Telemetry & Push Log */}
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <div
               className={`rounded-lg border p-3 ${
@@ -1674,6 +1901,192 @@ export function ExteriorEpaperSection({
                     <span className="text-[#64748B]">{row.digest}</span>
                   </div>
                 ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 3: INTERACTIVE MENU, SUBMENUS & ROTATION (CROWPANEL 5.79" ESP32-S3) */}
+      {activeLayer === 'view3_menu' && (
+        <div
+          className={`space-y-3 rounded-2xl border p-4 font-mono tabular-nums ${cardSurface}`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 text-[10px]">
+            <div className="font-extrabold tracking-wider text-[#F8FAFC]">
+              VIEW 3 · INTERACTIVE MENU, SUBMENUS &amp; ROTATION ({rotBoxWidth}×{rotBoxHeight} ·{' '}
+              {rotationDeg}°)
+            </div>
+            <div className="text-[#94A3B8]">
+              Physical controls: Menu · Back · Dial (- / + / Push Full Refresh) · Reset / Boot
+            </div>
+          </div>
+
+          {/* Physical Control & Rotation Bar */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            <button
+              type="button"
+              onClick={handleMenuButton}
+              className="rounded border border-[#38BDF8] bg-[#0B1926] px-2.5 py-1 text-[#38BDF8]"
+            >
+              Menu (Next 0–4)
+            </button>
+            <button
+              type="button"
+              onClick={handleBackButton}
+              className="rounded border border-white/20 bg-[#090A0D] px-2.5 py-1 text-[#CBD5E1]"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDialStep(-1)}
+              className="rounded border border-white/20 bg-[#090A0D] px-2.5 py-1 text-[#CBD5E1]"
+            >
+              Dial ↺
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDialStep(1)}
+              className="rounded border border-white/20 bg-[#090A0D] px-2.5 py-1 text-[#CBD5E1]"
+            >
+              Dial ↻
+            </button>
+            <button
+              type="button"
+              onClick={handleDialPush}
+              className="rounded border border-[#22C55E] bg-[#09150E] px-2.5 py-1 text-[#22C55E]"
+            >
+              Dial Push (Full Refresh)
+            </button>
+            <button
+              type="button"
+              onClick={handleCycleRotation}
+              className="rounded border border-[#F59E0B] bg-[#261B0A] px-2.5 py-1 text-[#FBBF24]"
+            >
+              Rotate ({rotationDeg}°)
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setAdvanceTheme(advanceTheme === 'dark-bridge' ? 'mono-1bit' : 'dark-bridge')
+              }
+              className={`rounded border px-2.5 py-1 ${
+                advanceTheme === 'dark-bridge'
+                  ? 'border-[#38BDF8] bg-[#2563EB] text-white'
+                  : 'border-white/20 bg-[#090A0D] text-[#CBD5E1]'
+              }`}
+            >
+              Dark Bridge
+            </button>
+          </div>
+
+          {/* Screen 0-4 Tabs & Submenu Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            {menuSections.map((sec) => (
+              <button
+                key={sec.screenIndex}
+                type="button"
+                onClick={() => {
+                  setMenuScreenIdx(sec.screenIndex);
+                  setSubmenuIdx(0);
+                }}
+                className={`rounded border px-2.5 py-1 ${
+                  menuScreenIdx === sec.screenIndex
+                    ? 'border-[#38BDF8] bg-[#2563EB] text-white'
+                    : 'border-white/15 bg-[#090A0D] text-[#CBD5E1]'
+                }`}
+              >
+                {sec.title}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            <span className="text-[#94A3B8]">SUBMENU:</span>
+            {currentSection.submenus.map((sub, idx) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => setSubmenuIdx(idx)}
+                className={`rounded border px-2 py-0.5 ${
+                  submenuIdx === idx
+                    ? 'border-[#F59E0B] bg-[#261B0A] text-[#FBBF24]'
+                    : 'border-white/15 bg-[#090A0D] text-[#CBD5E1]'
+                }`}
+              >
+                {idx + 1}. {sub.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Rotatable E-Paper Canvas (792x272 Landscape / 272x792 Portrait) */}
+          <div className="overflow-x-auto">
+            <div
+              style={{
+                width: `${rotBoxWidth}px`,
+                height: isPortrait ? '360px' : `${rotBoxHeight}px`,
+                overflow: isPortrait ? 'auto' : 'hidden',
+                position: 'relative',
+              }}
+            >
+              <div
+                style={{
+                  width: '792px',
+                  height: '272px',
+                  backgroundColor: paperBg,
+                  color: paperInk,
+                  border: `2px solid ${paperInk}`,
+                  padding: '6px 10px',
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  transform:
+                    rotationDeg === 0
+                      ? 'none'
+                      : rotationDeg === 90
+                      ? 'translateX(272px) rotate(90deg)'
+                      : rotationDeg === 180
+                      ? 'rotate(180deg)'
+                      : 'translateY(792px) rotate(270deg)',
+                  transformOrigin: 'top left',
+                }}
+              >
+                <div
+                  style={{ borderColor: paperInk }}
+                  className="flex items-center justify-between border-b-2 pb-1 text-[10px] font-extrabold"
+                >
+                  <span>
+                    {currentSection.title} &gt; {currentSubmenu.label.toUpperCase()}
+                  </span>
+                  <span>
+                    ROT:{rotationDeg}° · PRI:{activePreset.priority} · {activePreset.utc}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 py-1">
+                  {currentSubmenu.rows.map(([k, v]) => (
+                    <div
+                      key={k}
+                      style={{ borderColor: paperInk }}
+                      className="flex items-center justify-between border px-2.5 py-1.5 text-[10px] font-extrabold"
+                    >
+                      <span style={{ color: paperSubtext }}>{k}</span>
+                      <span>{v}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div
+                  style={{ borderColor: paperInk }}
+                  className="flex items-center justify-between border-t-2 pt-1 text-[9px] font-extrabold"
+                >
+                  <span>
+                    MENU:SCREEN · DIAL:SUBMENU · PUSH:FULL_REFRESH · BACK:RETURN
+                  </span>
+                  <span>FRAMES:{pushedFrames}</span>
+                </div>
               </div>
             </div>
           </div>
