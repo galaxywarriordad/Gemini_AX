@@ -183,6 +183,30 @@ function buildMetOfficeTileUrl(
     .replaceAll('{bbox4326}', `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`);
 }
 
+function findNearestAvailableKey(
+  t: TileCoord,
+  availableTiles: string[]
+): string | null {
+  const prefix = `${t.z}/`;
+  const sameZoom = availableTiles.filter((k) => k.startsWith(prefix));
+  if (!sameZoom.length) return null;
+  let bestKey: string | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const k of sameZoom) {
+    const parts = k.split('/');
+    if (parts.length !== 3) continue;
+    const kx = Number(parts[1]);
+    const ky = Number(parts[2]);
+    if (!Number.isFinite(kx) || !Number.isFinite(ky)) continue;
+    const dist = Math.hypot(kx - t.x, ky - t.y);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestKey = k;
+    }
+  }
+  return bestKey;
+}
+
 function safeNum(val: unknown, fallback: number): number {
   const n = Number(val);
   return Number.isFinite(n) ? n : fallback;
@@ -294,16 +318,36 @@ export function DemoChartTilesContainer({
     };
   }, [activeLat, activeLon, zoom]);
 
-  const kapCandidateTiles = useMemo(() => {
+  const kapGridEntries = useMemo(() => {
     if (!showKapDemo) return [];
-    return tiles.filter((t) => {
-      const key = `${t.z}/${t.x}/${t.y}`;
-      if (kapErrors[key]) return false;
-      if (isTileInZoomIndex(t, manifest.zoomIndex)) return true;
-      if (availableTileSet.size > 16) return availableTileSet.has(key);
-      return inKapBounds;
+    return tiles.map((t) => {
+      const exactKey = `${t.z}/${t.x}/${t.y}`;
+      const hasExact = availableTileSet.has(exactKey) && !kapErrors[exactKey];
+      const fallbackKey = hasExact
+        ? exactKey
+        : findNearestAvailableKey(t, manifest.availableTiles || []);
+      const resolvedKey = hasExact ? exactKey : fallbackKey;
+      const src =
+        resolvedKey && !kapErrors[resolvedKey]
+          ? manifest.tileUrlTemplate
+              .replaceAll('{z}', String(t.z))
+              .replaceAll('{x}', resolvedKey.split('/')[1] || String(t.x))
+              .replaceAll('{y}', resolvedKey.split('/')[2] || String(t.y))
+          : null;
+      return {
+        tile: t,
+        exactKey,
+        resolvedKey,
+        isExact: hasExact,
+        src,
+      };
     });
-  }, [showKapDemo, tiles, kapErrors, manifest.zoomIndex, availableTileSet, inKapBounds]);
+  }, [showKapDemo, tiles, availableTileSet, kapErrors, manifest.availableTiles, manifest.tileUrlTemplate]);
+
+  const kapCandidateTiles = useMemo(
+    () => kapGridEntries.filter((e) => e.isExact).map((e) => e.tile),
+    [kapGridEntries]
+  );
 
   const satFailedCount = useMemo(
     () => tiles.filter((t) => satErrors[`${t.z}-${t.x}-${t.y}`]).length,
@@ -547,16 +591,11 @@ export function DemoChartTilesContainer({
           })}
 
         {showKapDemo &&
-          kapCandidateTiles.map((t) => {
-            const key = `${t.z}/${t.x}/${t.y}`;
-            const url = buildTileUrl(manifest.tileUrlTemplate, t);
+          kapGridEntries.map(({ tile: t, exactKey, resolvedKey, src }) => {
+            const cellKey = `kap-${t.z}-${t.x}-${t.y}-${exactKey}`;
             return (
-              <img
-                key={`kap-${key}`}
-                src={url}
-                alt={`KAP Z${t.z} ${t.x}/${t.y}`}
-                draggable={false}
-                onError={() => setKapErrors((prev) => ({ ...prev, [key]: true }))}
+              <div
+                key={cellKey}
                 style={{
                   position: 'absolute',
                   left: `${t.leftPct}%`,
@@ -564,8 +603,21 @@ export function DemoChartTilesContainer({
                   width: `${t.widthPct}%`,
                   height: `${t.heightPct}%`,
                 }}
-                className="pointer-events-none object-cover opacity-90 mix-blend-lighten"
-              />
+                className="pointer-events-none overflow-hidden border border-[#38BDF8]/15 bg-[#1b2e44]/60"
+              >
+                {src && (
+                  <img
+                    src={src}
+                    alt={`KAP ${resolvedKey || exactKey}`}
+                    draggable={false}
+                    onError={() => {
+                      const errKey = resolvedKey || exactKey;
+                      setKapErrors((prev) => ({ ...prev, [errKey]: true }));
+                    }}
+                    className="h-full w-full object-cover opacity-90 mix-blend-lighten"
+                  />
+                )}
+              </div>
             );
           })}
 
