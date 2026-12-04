@@ -7,6 +7,7 @@ export type KindleCheckMode = "pre" | "post";
 export interface KindleWorkspaceViewProps {
   initialView?: KindleSubView;
   compact?: boolean;
+  onNotify?: (message: string) => void;
 }
 
 interface KindleDocSection {
@@ -17,7 +18,6 @@ interface KindleDocSection {
   summary: string;
   files: string[];
   guardrail: string;
-  sampleMarkdown: string;
 }
 
 export interface WaterDayRow {
@@ -66,6 +66,155 @@ const POST_SAIL_CHECKLIST: string[] = [
   "Rinse salt off deck/hardware & align boom clear of solar panels",
 ];
 
+const KINDLE_MD_SAMPLES: Record<string, string> = {
+  "Piccolo_AX_Marine_Canonical_Master_Spec_v5_68 (8).md":
+    "# Piccolo-AX Marine (v5.68) — Canonical Master Spec\n" +
+    "- Target: 26–40 ft cruising yachts (including hulls 8+ years old)\n" +
+    "- Cubie A5E: headless watchkeeping (~9–11.5W), IP65/IP67 box, 100–150mm drip loops, empty microSD, Wi-Fi 6 rfkill offshore\n" +
+    "- GPU Policy: RTX 3050 6GB (70W) marine default; GTX 980 Ti & GTX 1660-series preserved\n" +
+    "- Power: Fogstar 12V 280Ah (~2,867Wh @ 80% DoD) + 250–300W solar + SmartSolar MPPT 100/30\n" +
+    "- Cold & Water: 65L freezer (-18.0°C, Eco 45W, >=10–15cm vent, RO hold) + 0W coolbox; 0W foot-pump -> Chubby 1 -> 12V RO -> Chubby 2",
+
+  "MANUAL_Piccolo-AX_Marine-Lite.md":
+    "# Piccolo-AX Marine-Lite Manual\n" +
+    "- A clear view. A quieter passage.\n" +
+    "- Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.\n" +
+    "- Power Rails: 3x synchronous 12.8V -> 5.0V 5A buck rails (16 AWG, 3–5A fuses); Zero acts strictly as downstream display/media consumer.",
+
+  "README (6).md":
+    "# Marine_AX (v5.68 Child Layer of Gemini_AX)\n" +
+    '- Indoor-only rule: 15.6" touch monitors, SmartSolar MPPT 100/30 & IP20 boards strictly inside dry cabin\n' +
+    "- Steering: 0W 316L Hebridean windvane (+2 spares) mutually exclusive with Pypilot (StandbyAtBoot)",
+
+  "navigation-cold-water-steering-reference-v5_68.md":
+    "# Navigation, Cold Chain, Water & Steering (v5.68)\n" +
+    "- Steering: 0W 316L Hebridean windvane (Qty 2 spares) vs. Pypilot (StandbyAtBoot)\n" +
+    "- Freshness: GNSS <=5000ms, nav/depth/wind/IMU <=2000ms, AIS >600000ms stale, MSI 14400s (4h), WGS84 datum check\n" +
+    "- Hydraulics: 0W foot-pump -> Chubby 1 -> 12V RO -> Chubby 2 + post-tank taste filter",
+
+  "Piccolo_AX_Marine_Watermaker_Purifier_Spec_v1_4 (17).md":
+    "# 12V Direct RO Watermaker Spec (v1.4)\n" +
+    "- Pump Train: SEAFLO 51 boost + Pumptec 107SS (800–850 psi) + Dow FilmTec SW30-2521 membrane\n" +
+    '- Storage: 2x Chubby Apollo 30L (60L total) recommended vs. 1x 30L; post-tank 10" carbon taste filter\n' +
+    "- Rationing: 3.0 L/person/day temperate (3.5 L tropical) + 25–30% buffer; RO kicks in <50% stored",
+
+  "manual-foot-pump-chubby1-v5_62.md":
+    "# 0W Manual Foot-Pump Seawater Fill to Chubby 1 (v5.62)\n" +
+    "- Zero-watt manual seawater lift from seacock/strainer to Chubby 1 raw-water reservoir\n" +
+    "- Anti-syphon loop >= 300–450 mm above max heeled waterline with vented check valve\n" +
+    "- Overflow/vent bottle prevents bilge spills during heeled filling",
+
+  "chubby1-warm-feed-chubby2-fresh-v5_60.md":
+    "# Two-Chubby Thermal-Prewarmed Desalination (v5.60)\n" +
+    "- Stage 1: Fill Chubby 1 (30L) with seawater to pre-warm toward cabin ambient temperature\n" +
+    "- Stage 2: Pump Chubby 1 -> 12V RO -> Chubby 2 (30L potable) for higher permeate flux and lower specific energy",
+
+  "freezer-65l-unpowered-coolbox-and-250-300w-solar-v5_67.md":
+    "# 65L Portable Freezer, 0W Coolbox & 250W–300W Solar (v5.67)\n" +
+    "- 65L Freezer: Pre-cool 12–24h on 240V AC to -18.0°C; Eco 45W mode; >=10–15 cm compressor vent clearance\n" +
+    "- Interlock: freezer_inhibit_during_ro pauses compressor during 12V RO runs\n" +
+    "- 0W 36QT Coolbox: Day 1 shore-packed; Day 2+ evening transfer from freezer to thaw by midday\n" +
+    "- Solar: 250W–300W UK solar array via Victron SmartSolar MPPT 100/30",
+
+  "Bungee_Cord_fishing.md":
+    "# 0W Supplementary Bungee-Cord Handline Fishing\n" +
+    "- Zero-watt passive trailing handline with heavy marine bungee shock absorber and strike telltale\n" +
+    "- Safety: Clear of prop/rudder/windvane oar when maneuvering, reversing, or in traffic lanes; clean catch outside cockpit",
+
+  "cubie_a5e_watchkeeping.md":
+    "# Radxa Cubie A5E Watchkeeping Rules\n" +
+    "- Hardware: A5E 2GB-A527, Piccolo-2go Marine (<140MB SquashFS zstd, 1024MB LZ4 ZRAM, /dev/watchdog)\n" +
+    "- Storage & Box: Screwed-down 256GB SK hynix BC711 M.2 2230 NVMe in IP65/IP67 box; bottom glands + 100–150mm drip loops; microSD empty\n" +
+    "- I/O & Net: 3.3V GPIO (3.63V max); eth0 (10.42.0.2 <-> 10.42.0.1); Wi-Fi 6 rfkill-blocked offshore",
+
+  "Piccolo2go_Marine_Supporting_Files (13).md":
+    "# Piccolo-2go Marine Supporting Buildroot & C++ Files\n" +
+    "- Defconfig: configs/piccolo_cubie_a5e_marine_defconfig (1:2:1 Cortex-A55 core isolation)\n" +
+    "- Init script: S01piccolo-cubie-isolate (IRQ affinity, ZRAM, /dev/watchdog)\n" +
+    "- Wake helper: ax-marine-wake-prep.cpp (102B WoL & 40B WakeSync framing)",
+
+  "piccolo2go-and-cpp20-schemas.md":
+    "# Piccolo-2go Marine & C++20 Reference Schema Summary\n" +
+    "- Summarizes deterministic Buildroot image boundaries (<140MB read-only SquashFS) and C++20 MarineModeConfig structures",
+
+  "cpp20-marine-schema-v5_68.md":
+    "# C++20 Marine Schema (v5.68) — capsule_marine_final_spec.hpp\n" +
+    "- 512-byte packed MarineModeConfig struct with static_assert size/alignment checks\n" +
+    "- Defines GPU profiles (RTX 3050 6GB 70W default, GTX 980 Ti & GTX 1660-series optional) and SteeringState::Armed guardrails",
+
+  "power-and-watchkeeping-reference-v5_68.md":
+    "# Power, Electrical & Watchkeeping Reference (v5.68)\n" +
+    "- Bank: Fogstar Drift 12V 280Ah (~2,867Wh usable @ 80% DoD) with busbar fusing & >0°C LiFePO4 charge guard\n" +
+    '- Compute & GPU: 70W RTX 3050 6GB marine default; indoor-only rule for 15.6" touch monitors & IP20 boards',
+
+  "rtx3050-70w-and-v5_66-spec.md":
+    "# 70W RTX 3050 6GB Marine GPU Policy\n" +
+    "- Sets low-profile 70W RTX 3050 6GB as default marine GPU profile (no PCIe auxiliary cable required)\n" +
+    "- Preserves GTX 980 Ti (bench/high-power) and GTX 1660-series compatibility",
+
+  "Capsule_Gemini_AX_Marine_GNSS_Spec_v3_9 (1).md":
+    "# Marine GNSS Hardware & Bus Spec (v3.9)\n" +
+    "- Primary Puck: TOPGNSS GN-803G (u-blox M8030, persistent udev alias /dev/ttyGNSS_PRIMARY)\n" +
+    "- Testing Only: VK-172 USB dongle excluded from offshore watchkeeping duty\n" +
+    "- Guardrails: WGS84 datum enforcement and <=5000ms fix freshness window",
+
+  "Capsule_Gemini_AX_Unified_4Mode_Design_v2_2_PeripheralProfiles (12).md":
+    "# Unified 4-Mode Peripheral Profiles & Tier 0–3 Storage (v2.2)\n" +
+    "- Profiles: BASIC, BASIC_PLUS_ZIGBEE, BASIC_PLUS_SDR, BASIC_PLUS_ZIGBEE_SDR\n" +
+    "- Storage Tiers: Tier 0 volatile tmpfs, Tier 1 NVMe WAL/tiles, Tier 2/3 archive/vault boundaries",
+
+  "pre-sail-commissioning-checklist-v5_68.md":
+    "# Pre-Sail Commissioning Checklist (v5.68)\n" +
+    '- [ ] Indoor-only 15.6" monitors, SmartSolar MPPT 100/30 & IP20 boards verified\n' +
+    "- [ ] Cubie IP65/IP67 box, drip loops, empty microSD & >0°C LiFePO4 charge guard verified\n" +
+    "- [ ] 0W foot-pump -> Chubby 1 -> 12V RO -> Chubby 2 & freezer_inhibit_during_ro verified\n" +
+    "- [ ] GNSS/AIS/MSI/WGS84 freshness, windvane vs. Pypilot (StandbyAtBoot) & Core 0 alert audio verified",
+
+  "README (9).md":
+    "# Piccolo-AX Marine Documentation Index (v5.68)\n" +
+    "- Master cross-reference map linking the Canonical Spec, Pre-Sail Checklist, Hydraulics/Cold Chain, Cubie/C++20, and Watchkeeping specs",
+
+  "cubie-audio-gate-and-crew-alerts-v5_64.md":
+    "# Cubie Audio Gate & Crew Alert Preemption (v5.64)\n" +
+    "- Off-dock: Cubie A5E stays strictly headless with audio disabled\n" +
+    "- Docked-only: Permits media/AI audio offload, muting/yielding immediately on watch alerts, RO runs, or departure",
+
+  "Piccolo_AX_Marine_Docked_Sleep_Cubie_WoL_v1_3 (1).md":
+    "# Docked S3 Sleep & Cubie 102B Wake-on-LAN (v1.3)\n" +
+    "- Main Intel node suspends to S3 (~2.5W) when Docked; Cubie A5E sends 102B WoL magic packet over eth0 on scheduled or alert wake",
+
+  "Piccolo_AX_Marine_Broadcast_Wake_Spec (14).md":
+    "# Schedule-Aligned Marine Broadcast Wake Spec\n" +
+    "- Wakes main node at next_broadcast_epoch - 90 s for MSI/weather capture, with RTC fallback (CoastalUk vs. Offshore >25 nm)",
+
+  "Piccolo_AX_Marine_Node_Adaptive_GPU_Design_v4_3 (1).md":
+    "# Adaptive Chartplotting GPU Design (v4.3)\n" +
+    "- P0 interactive chartplotting gated to Docked + external power; P05/P8 low-power cap for automated off-grid watchkeeping",
+
+  "Capsule_Gemini_AX_Marine_Mode4_Detailed_Design_v4_2 (1).md":
+    "# Mode 4 (ax.mode=marine) Detailed Design (v4.2)\n" +
+    "- Outbound steering/control flags default OFF until SteeringState::Armed\n" +
+    "- Tracks per-feed staleness across GNSS, IMU/wind/depth, AIS, and MSI",
+
+  "Capsule_Gemini_AX_Marine_MSI_Spec_v3_8 (1).md":
+    "# Marine Safety Information (MSI) Spec (v3.8)\n" +
+    "- Covers NAVTEX (518/490 kHz), VHF/DSC forecasts, navigational warnings, and distress/urgency/safety traffic handling",
+
+  "Capsule_Gemini_AX_Marine_OpenPlotter_Audit_v3_6 (1).md":
+    "# OpenPlotter v4 Documentation & Security Audit (v3.6)\n" +
+    "- Flags stub chapters, avoids discontinued CAN-USB sticks, blocks unencrypted remote MQTT port 1883, and documents Pypilot switch pitfalls",
+
+  "gemini-ax-core-reference-v5_68 (10).md, 4-mode-topology-and-memory (11).md, Capsule_Gemini_AX_State_IO_And_Apps_Guide_v3_4_OpenOptions (1).md":
+    "# Gemini_AX / Capsule 4-Mode Core & Memory Reference (v5.68)\n" +
+    "- Defines Mode 1–4 isolation, Tier 0–3 memory/vault encryption (HKDF-SHA256), and pre-session/telemetry state transitions",
+
+  "WIFI_NO_NET_PROBE & ~ds":
+    "# Kindle E-Ink Practical Boat Tweaks\n" +
+    "- 1. Stage all 26 deduplicated Part A (16) + Part B (10) .md files into Kindle USB /documents/\n" +
+    "- 2. Add empty file WIFI_NO_NET_PROBE (no extension) to Kindle USB root so offline boat LAN Wi-Fi stays connected\n" +
+    "- 3. Search ~ds in the Kindle home search bar to disable screensaver sleep while referencing docs",
+};
+
 const KINDLE_DOC_SECTIONS: KindleDocSection[] = [
   {
     id: "partA-master",
@@ -80,13 +229,6 @@ const KINDLE_DOC_SECTIONS: KindleDocSection[] = [
       "README (6).md",
     ],
     guardrail: 'USB Target: /documents/PartA_Master/ · 15.6" touch & IP20 boards strictly in-cabin',
-    sampleMarkdown:
-      "# Piccolo-AX Marine (v5.68) — Canonical Master Spec\n" +
-      "- Target: 26–40 ft yachts (8+ yr hulls)\n" +
-      "- Cubie A5E: headless watchkeeping, IP65/IP67 box, 100–150mm drip loops, empty microSD, Wi-Fi 6 rfkill offshore\n" +
-      "- GPU: RTX 3050 6GB (70W) marine default; GTX 980 Ti & GTX 1660-series supported\n" +
-      "- Power: Fogstar 12V 280Ah + 250–300W solar + SmartSolar MPPT 100/30\n" +
-      "- Cold & Water: 65L freezer (-18.0°C, Eco 45W, >=10–15cm vent, RO hold) + 0W coolbox; 0W foot-pump -> Chubby 1 -> 12V RO -> Chubby 2",
   },
   {
     id: "partA-hydraulics",
@@ -104,11 +246,6 @@ const KINDLE_DOC_SECTIONS: KindleDocSection[] = [
       "Bungee_Cord_fishing.md",
     ],
     guardrail: "USB Target: /documents/PartA_Hydraulics_Windvane/ · Anti-syphon >300–450mm · Vent >=10–15cm",
-    sampleMarkdown:
-      "# Navigation, Cold Chain, Water & Steering (v5.68)\n" +
-      "- 0W 316L Hebridean windvane (Qty 2 spares) vs. Pypilot (StandbyAtBoot)\n" +
-      "- Direct 12V RO (Pumptec 107SS + SEAFLO 51 + SW30-2521) with 2x Chubby Apollo 30L (60L)\n" +
-      "- 65L freezer (-18.0°C, Eco 45W, freezer_inhibit_during_ro) + 0W coolbox",
   },
   {
     id: "partA-nodes",
@@ -128,10 +265,6 @@ const KINDLE_DOC_SECTIONS: KindleDocSection[] = [
       "Capsule_Gemini_AX_Unified_4Mode_Design_v2_2_PeripheralProfiles (12).md",
     ],
     guardrail: "USB Target: /documents/PartA_Compute_Nodes/ · Keep microSD empty in active Cubie duty",
-    sampleMarkdown:
-      "# Radxa Cubie A5E Watchkeeping Rules\n" +
-      "- A5E 2GB-A527, Piccolo-2go <140MB SquashFS zstd, 1024MB LZ4 ZRAM, /dev/watchdog\n" +
-      "- Screwed-down 256GB SK hynix BC711 NVMe in IP65/IP67 box; microSD empty; 3.3V GPIO (3.63V max)",
   },
   {
     id: "partB-commissioning",
@@ -141,11 +274,6 @@ const KINDLE_DOC_SECTIONS: KindleDocSection[] = [
     summary: "Dockside and sea-trial sign-off checks plus cross-reference index across v5.68 documents.",
     files: ["pre-sail-commissioning-checklist-v5_68.md", "README (9).md"],
     guardrail: "USB Target: /documents/PartB_Commissioning/ · Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE",
-    sampleMarkdown:
-      "# Pre-Sail Commissioning Checklist (v5.68)\n" +
-      '- [ ] Indoor-only 15.6" monitors & IP20 boards verified\n' +
-      "- [ ] Cubie IP65/IP67 box, drip loops, empty microSD & >0°C LiFePO4 charge guard verified\n" +
-      "- [ ] 0W foot-pump -> Chubby 1 -> 12V RO -> Chubby 2 & freezer_inhibit_during_ro verified",
   },
   {
     id: "partB-watchkeeping",
@@ -162,13 +290,9 @@ const KINDLE_DOC_SECTIONS: KindleDocSection[] = [
       "Capsule_Gemini_AX_Marine_Mode4_Detailed_Design_v4_2 (1).md",
       "Capsule_Gemini_AX_Marine_MSI_Spec_v3_8 (1).md",
       "Capsule_Gemini_AX_Marine_OpenPlotter_Audit_v3_6 (1).md",
-      "gemini-ax-core-reference-v5_68 (10).md / 4-mode-topology-and-memory (11).md / State_IO_And_Apps_Guide_v3_4",
+      "gemini-ax-core-reference-v5_68 (10).md, 4-mode-topology-and-memory (11).md, Capsule_Gemini_AX_State_IO_And_Apps_Guide_v3_4_OpenOptions (1).md",
     ],
     guardrail: "USB Target: /documents/PartB_Watchkeeping/ · StandbyAtBoot · Enforce per-feed staleness",
-    sampleMarkdown:
-      "# Mode 4 & Watchkeeping Guardrails\n" +
-      "- Backup Aid · Listen-Only · NO_AUTOPILOT_WRITE · StandbyAtBoot\n" +
-      "- Freshness: GNSS <=5000ms, nav/depth/wind/IMU <=2000ms, AIS >600000ms stale, MSI 14400s (4h)",
   },
   {
     id: "tweaks-kindle",
@@ -177,15 +301,8 @@ const KINDLE_DOC_SECTIONS: KindleDocSection[] = [
     title: "6. Kindle USB Root, WIFI_NO_NET_PROBE & ~ds",
     summary:
       "No native Navionics/iNavX/Aqua Map on Kindle; static/snapshot-first browser (no live chart pan); WIFI_NO_NET_PROBE on USB root; ~ds awake.",
-    files: [
-      "Empty file WIFI_NO_NET_PROBE (no extension) in Kindle USB root",
-      "Search ~ds on Kindle home screen to disable screensaver sleep",
-    ],
+    files: ["WIFI_NO_NET_PROBE & ~ds"],
     guardrail: "Repo Index: docs/marine/kindle-offline-pack-index-v5_68.md",
-    sampleMarkdown:
-      "# Kindle E-Ink Practical Boat Tweaks\n" +
-      "- Add empty file WIFI_NO_NET_PROBE (no extension) to Kindle USB root for offline boat LAN Wi-Fi\n" +
-      "- Search ~ds on Kindle home screen to prevent screensaver sleep",
   },
 ];
 
@@ -258,10 +375,14 @@ export function computeKindleWaterSchedule(
 export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
   initialView = "docs",
   compact = false,
+  onNotify,
 }) => {
   const [subView, setSubView] = useState<KindleSubView>(initialView);
   const [docFilter, setDocFilter] = useState<KindleDocFilter>("all");
-  const [selectedDocId, setSelectedDocId] = useState<string>(KINDLE_DOC_SECTIONS[0].id);
+  const [selectedFile, setSelectedFile] = useState<string>(
+    "Piccolo_AX_Marine_Canonical_Master_Spec_v5_68 (8).md",
+  );
+  const [mdViewerOpen, setMdViewerOpen] = useState<boolean>(true);
   const [checkMode, setCheckMode] = useState<KindleCheckMode>("pre");
   const [preDone, setPreDone] = useState<boolean[]>(() => PRE_SAIL_CHECKLIST.map(() => false));
   const [postDone, setPostDone] = useState<boolean[]>(() => POST_SAIL_CHECKLIST.map(() => false));
@@ -282,11 +403,6 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
     [docFilter],
   );
 
-  const activeDoc = useMemo(
-    () => KINDLE_DOC_SECTIONS.find((s) => s.id === selectedDocId) || visibleSections[0] || KINDLE_DOC_SECTIONS[0],
-    [selectedDocId, visibleSections],
-  );
-
   const checklistItems = checkMode === "pre" ? PRE_SAIL_CHECKLIST : POST_SAIL_CHECKLIST;
   const checklistDone = checkMode === "pre" ? preDone : postDone;
 
@@ -299,19 +415,21 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
   };
 
   return (
-    <section aria-label="Kindle PW3 Workspace" className="space-y-4">
-      <div className="rounded-lg border border-slate-700 bg-slate-900 p-4">
+    <section aria-label="Kindle PW3 Workspace" className="space-y-3">
+      <div className="rounded-2xl border border-[#F59E0B]/50 bg-[#090A0D] p-4 text-[#F59E0B]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-sky-400">
-              Kindle PW3 Workspace · 6" (1448×1072 · 300 PPI)
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
+              Kindle PW3 Workspace · 6" (1448×1072 · 300 PPI · Snapshot Safe)
             </div>
-            <div className="mt-1 text-base font-bold text-white">A clear view. A quieter passage.</div>
-            <div className="mt-0.5 text-xs text-slate-300">
+            <h2 className="mt-1 text-base font-bold text-[#F8FAFC]">
+              A clear view. A quieter passage.
+            </h2>
+            <p className="mt-0.5 text-[11px] text-[#38BDF8]">
               Two 1920×1280 (15:10) cabin monitors. One 792×272 1-bit exterior repeater. One optional Kindle display.
-            </div>
+            </p>
           </div>
-          <div className="font-mono text-[11px] text-amber-300">
+          <div className="rounded-lg border border-[#F59E0B]/40 bg-[#0D0E12] px-2.5 py-1.5 font-mono text-[10px] text-[#FBBF24]">
             WIFI_NO_NET_PROBE (USB root) · ~ds awake · No live pan
           </div>
         </div>
@@ -328,11 +446,14 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
             <button
               key={id}
               type="button"
-              onClick={() => setSubView(id)}
-              className={`rounded border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              onClick={() => {
+                setSubView(id);
+                onNotify?.(`Kindle view switched: ${label}`);
+              }}
+              className={`rounded-lg border px-3 py-1.5 text-[11px] font-bold transition-colors ${
                 subView === id
-                  ? "border-sky-400 bg-sky-400 text-slate-950"
-                  : "border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-500"
+                  ? "border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]"
+                  : "border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B] hover:bg-[#0D0E12]"
               }`}
             >
               {label}
@@ -341,14 +462,18 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
         </div>
       </div>
 
-      <div className={`grid gap-4 items-start ${compact ? "grid-cols-1" : "lg:grid-cols-[310px_minmax(0,1fr)]"}`}>
-        <aside className="rounded-lg border border-slate-700 bg-slate-900 p-3.5 space-y-3 text-xs">
-          <div className="font-semibold uppercase tracking-wider text-sky-400">
-            Passage Water &amp; Display Settings
+      <div
+        className={`grid gap-4 items-start ${
+          compact ? "grid-cols-1" : "lg:grid-cols-[310px_minmax(0,1fr)]"
+        }`}
+      >
+        <aside className="rounded-2xl border border-[#F59E0B]/50 bg-[#090A0D] p-3.5 space-y-3 text-xs text-[#F59E0B]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#38BDF8]">
+            Passage Water &amp; Kindle Guardrails
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-slate-300">
+            <label className="text-[11px] text-[#CBD5E1]">
               Crew
               <input
                 type="number"
@@ -356,10 +481,10 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
                 max={12}
                 value={crew}
                 onChange={(e) => setCrew(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-white"
+                className="mt-1 w-full rounded border border-[#F59E0B]/40 bg-[#0D0E12] px-2 py-1 font-mono text-[#F8FAFC]"
               />
             </label>
-            <label className="text-slate-300">
+            <label className="text-[11px] text-[#CBD5E1]">
               Days
               <input
                 type="number"
@@ -367,26 +492,26 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
                 max={60}
                 value={days}
                 onChange={(e) => setDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-white"
+                className="mt-1 w-full rounded border border-[#F59E0B]/40 bg-[#0D0E12] px-2 py-1 font-mono text-[#F8FAFC]"
               />
             </label>
-            <label className="text-slate-300">
+            <label className="text-[11px] text-[#CBD5E1]">
               Buffer (%)
               <select
                 value={bufferPct}
                 onChange={(e) => setBufferPct(parseInt(e.target.value, 10) || 30)}
-                className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-white"
+                className="mt-1 w-full rounded border border-[#F59E0B]/40 bg-[#0D0E12] px-2 py-1 font-mono text-[#F8FAFC]"
               >
                 <option value={25}>25%</option>
                 <option value={30}>30%</option>
               </select>
             </label>
-            <label className="text-slate-300">
+            <label className="text-[11px] text-[#CBD5E1]">
               Rate (L/p/d)
               <select
                 value={rateL}
                 onChange={(e) => setRateL(parseFloat(e.target.value) || 3.0)}
-                className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-white"
+                className="mt-1 w-full rounded border border-[#F59E0B]/40 bg-[#0D0E12] px-2 py-1 font-mono text-[#F8FAFC]"
               >
                 <option value={3.0}>3.0 L/p/d</option>
                 <option value={3.5}>3.5 L/p/d</option>
@@ -394,19 +519,19 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
             </label>
           </div>
 
-          <label className="block text-slate-300">
+          <label className="block text-[11px] text-[#CBD5E1]">
             Kindle Font
             <select
               value={fontStyle}
               onChange={(e) => setFontStyle(e.target.value === "sans" ? "sans" : "serif")}
-              className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-white"
+              className="mt-1 w-full rounded border border-[#F59E0B]/40 bg-[#0D0E12] px-2 py-1 font-mono text-[#F8FAFC]"
             >
               <option value="serif">Serif (Bookerly / Georgia)</option>
               <option value="sans">Sans (High-Legibility UI)</option>
             </select>
           </label>
 
-          <div className="rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[10.5px] text-slate-300 space-y-1">
+          <div className="rounded-xl border border-[#22C55E]/50 bg-[#09150E] p-2.5 font-mono text-[10.5px] text-[#22C55E] space-y-1">
             <div>WORST-CASE 0L CREW · RO TRIGGER: &lt;50% (30.0L)</div>
             <div>
               {water.roKickInDay !== null
@@ -417,7 +542,8 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
           </div>
         </aside>
 
-        <div className="mx-auto w-full max-w-[510px] rounded-[22px] border-2 border-slate-600 bg-zinc-900 p-4 shadow-xl">
+        {/* High-contrast 6" E-Ink frame */}
+        <div className="mx-auto w-full max-w-[515px] rounded-[22px] border-2 border-slate-600 bg-zinc-900 p-4 shadow-xl">
           <div className="mb-2 flex justify-between font-mono text-[10px] text-slate-400">
             <span>KINDLE PW3 · 6" (1448×1072)</span>
             <span>STANDBYATBOOT · NO_AUTOPILOT_WRITE</span>
@@ -470,21 +596,33 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
                 {visibleSections.map((sec) => (
                   <div key={sec.id} className="border-2 border-black bg-white">
                     <div className="flex items-center justify-between border-b border-black bg-zinc-100 px-2 py-1 font-mono text-[10px] font-extrabold">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDocId(sec.id)}
-                        className="text-left underline"
-                      >
-                        {sec.title}
-                      </button>
+                      <span>{sec.title}</span>
                       <span className="bg-black px-1.5 py-0.5 text-[9px] text-white">{sec.badge}</span>
                     </div>
                     <div className="p-2 text-xs leading-snug">
                       <div>{sec.summary}</div>
                       <ul className="mt-1.5 list-disc space-y-1 pl-4 font-mono text-[10px]">
-                        {sec.files.map((fileName) => (
-                          <li key={fileName}>{fileName}</li>
-                        ))}
+                        {sec.files.map((fileName) => {
+                          const isSelected = mdViewerOpen && selectedFile === fileName;
+                          return (
+                            <li key={fileName}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedFile(fileName);
+                                  setMdViewerOpen(true);
+                                }}
+                                className={`text-left font-bold ${
+                                  isSelected
+                                    ? "bg-black text-white px-1"
+                                    : "underline text-black"
+                                }`}
+                              >
+                                {fileName}
+                              </button>
+                            </li>
+                          );
+                        })}
                       </ul>
                       <div className="mt-2 border-l-2 border-black bg-zinc-100 px-2 py-1 font-mono text-[9.5px]">
                         {sec.guardrail}
@@ -493,14 +631,24 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
                   </div>
                 ))}
 
-                <div className="border-2 border-black bg-zinc-100 p-2">
-                  <div className="font-mono text-[10px] font-extrabold uppercase">
-                    Selected Section Notes: {activeDoc.title}
+                {mdViewerOpen && (
+                  <div className="border-2 border-black bg-zinc-100 p-2">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] font-extrabold">
+                      <span className="truncate">MD: {selectedFile}</span>
+                      <button
+                        type="button"
+                        onClick={() => setMdViewerOpen(false)}
+                        className="border border-black bg-white px-1.5 py-0.5 text-[9px]"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <pre className="mt-1.5 max-h-48 overflow-y-auto whitespace-pre-wrap border border-black bg-white p-2 font-mono text-[9.5px] leading-snug text-black">
+                      {KINDLE_MD_SAMPLES[selectedFile] ||
+                        `# ${selectedFile}\nStaged in /documents/ for offline Kindle reference.`}
+                    </pre>
                   </div>
-                  <pre className="mt-1.5 whitespace-pre-wrap border border-black bg-white p-2 font-mono text-[9.5px] leading-snug text-black">
-                    {activeDoc.sampleMarkdown}
-                  </pre>
-                </div>
+                )}
               </div>
             )}
 
