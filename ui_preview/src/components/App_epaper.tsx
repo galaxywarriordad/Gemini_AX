@@ -669,6 +669,24 @@ export function ExteriorEpaperSection({
   ).toFixed(1);
   const netStr = `${netCurrentA >= 0 ? '+' : ''}${netCurrentA.toFixed(1)}A`;
 
+  // Dark Bridge inverts black and white on BOTH View 2 (Basic) and View 1 (Advance)
+  const isDarkBridge = advanceTheme === 'dark-bridge';
+  const isAdvancePaperWhite = advanceTheme === 'paper-white';
+
+  const paperBg = isDarkBridge ? '#000000' : isAdvancePaperWhite ? '#F8FAFC' : '#FFFFFF';
+  const paperInk = isDarkBridge ? '#FFFFFF' : '#000000';
+  const paperRule = isDarkBridge ? 'rgba(255,255,255,0.35)' : 'rgba(9,13,13,0.3)';
+  const paperSubtext = isDarkBridge ? '#CBD5E1' : '#334155';
+
+  // Helper for inverted badges/highlights inside the e-paper canvas
+  const badgeStyle = (highlighted: boolean) => {
+    const inverted = isDarkBridge ? !highlighted : highlighted;
+    return {
+      backgroundColor: inverted ? paperInk : 'transparent',
+      color: inverted ? paperBg : paperInk,
+    };
+  };
+
   const handleCycleScale = () => {
     setAdvanceScale((s) => (s === 1 ? 1.25 : s === 1.25 ? 1.5 : 1));
   };
@@ -680,10 +698,6 @@ export function ExteriorEpaperSection({
       recordFramePush(preset.logCode, '17:00:23Z');
     }
   };
-
-  const isAdvancePaperWhite = advanceTheme === 'paper-white';
-  const isAdvanceDarkBridge = advanceTheme === 'dark-bridge';
-  const advCanvasBg = isAdvancePaperWhite ? '#F8FAFC' : '#FFFFFF';
 
   return (
     <section className="space-y-3">
@@ -723,6 +737,20 @@ export function ExteriorEpaperSection({
 
           {activeLayer === 'view2_basic' && (
             <>
+              <button
+                type="button"
+                aria-pressed={advanceTheme === 'dark-bridge'}
+                className={`${buttonClass} border px-2.5 text-[11px] font-bold ${
+                  advanceTheme === 'dark-bridge'
+                    ? 'border-[#38BDF8] bg-[#2563EB] text-white'
+                    : 'border-white/15 bg-[#090A0D] text-[#CBD5E1]'
+                }`}
+                onClick={() =>
+                  setAdvanceTheme(advanceTheme === 'dark-bridge' ? 'mono-1bit' : 'dark-bridge')
+                }
+              >
+                Dark Bridge
+              </button>
               <button
                 type="button"
                 aria-pressed={epaperOneBit}
@@ -797,10 +825,18 @@ export function ExteriorEpaperSection({
           />
 
           <div
-            style={epaperOneBit ? { filter: 'url(#epaper-1bit)' } : undefined}
-            className="overflow-hidden rounded-xl border-2 border-[#F8FAFC] bg-[#F8FAFC] p-3 text-[#090A0D] sm:p-4"
+            style={{
+              ...(epaperOneBit ? { filter: 'url(#epaper-1bit)' } : undefined),
+              backgroundColor: paperBg,
+              color: paperInk,
+              borderColor: paperInk,
+            }}
+            className="overflow-hidden rounded-xl border-2 p-3 sm:p-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#090A0D] pb-2 text-xs font-extrabold tracking-wider">
+            <div
+              style={{ borderColor: paperInk }}
+              className="flex flex-wrap items-center justify-between gap-2 border-b-2 pb-2 text-xs font-extrabold tracking-wider"
+            >
               <span>
                 {epaperMode === 'passage'
                   ? 'COCKPIT REPEATER · PASSAGE'
@@ -813,7 +849,10 @@ export function ExteriorEpaperSection({
             </div>
 
             <div className="grid grid-cols-2 gap-3 py-3 sm:grid-cols-4">
-              <div className="border-r-0 border-[#090A0D]/30 pr-2 sm:border-r">
+              <div
+                style={{ borderColor: paperRule }}
+                className="border-r-0 pr-2 sm:border-r"
+              >
                 <div className="text-[10px] font-extrabold tracking-widest">
                   {epaperMode === 'passage' ? 'COG' : 'ANCHOR BRG'}
                 </div>
@@ -821,7 +860,10 @@ export function ExteriorEpaperSection({
                   {cog3}°
                 </div>
               </div>
-              <div className="border-r-0 border-[#090A0D]/30 pr-2 sm:border-r">
+              <div
+                style={{ borderColor: paperRule }}
+                className="border-r-0 pr-2 sm:border-r"
+              >
                 <div className="text-[10px] font-extrabold tracking-widest">
                   {epaperMode === 'passage' ? 'SOG' : 'DRAG / HDG'}
                 </div>
@@ -829,25 +871,33 @@ export function ExteriorEpaperSection({
                   {epaperMode === 'passage' ? `${sogStr}kn` : `${hdg3}°`}
                 </div>
               </div>
-              <div className="border-r-0 border-[#090A0D]/30 pr-2 sm:border-r">
+              <div
+                style={{ borderColor: paperRule }}
+                className="border-r-0 pr-2 sm:border-r"
+              >
                 <div className="text-[10px] font-extrabold tracking-widest">DEPTH / COLD</div>
                 <div className="mt-0.5 text-3xl font-black tracking-tight sm:text-4xl">
                   {depthStr}m
                 </div>
-                <div className="text-[10px] font-bold">65L {freezerTempC.toFixed(0)}°C</div>
+                <div style={{ color: paperSubtext }} className="text-[10px] font-bold">
+                  65L {freezerTempC.toFixed(0)}°C
+                </div>
               </div>
               <div>
                 <div className="text-[10px] font-extrabold tracking-widest">WIND / H2O</div>
                 <div className="mt-0.5 text-3xl font-black tracking-tight sm:text-4xl">
                   {windStr}k
                 </div>
-                <div className="text-[10px] font-bold">
+                <div style={{ color: paperSubtext }} className="text-[10px] font-bold">
                   TANK {Math.round(tankPct)}% · BILGE {bilgeDry ? 'DRY' : 'WET'}
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#090A0D] pt-2 text-[11px] font-extrabold">
+            <div
+              style={{ borderColor: paperInk }}
+              className="flex flex-wrap items-center justify-between gap-2 border-t-2 pt-2 text-[11px] font-extrabold"
+            >
               <span>
                 {epaperMode === 'passage'
                   ? `HDG ${hdg3}° · CPA 0.6nm · BILGE ${
@@ -967,9 +1017,9 @@ export function ExteriorEpaperSection({
                   height: '272px',
                   transform: advanceScale === 1 ? 'none' : `scale(${advanceScale})`,
                   transformOrigin: 'top left',
-                  backgroundColor: advCanvasBg,
-                  color: '#000000',
-                  border: '2px solid #000000',
+                  backgroundColor: paperBg,
+                  color: paperInk,
+                  border: `2px solid ${paperInk}`,
                   padding: '3px',
                   boxSizing: 'border-box',
                   display: 'grid',
@@ -982,7 +1032,7 @@ export function ExteriorEpaperSection({
                 <div
                   style={{
                     height: '22px',
-                    border: '1.5px solid #000000',
+                    border: `1.5px solid ${paperInk}`,
                     padding: '0 6px',
                     display: 'flex',
                     alignItems: 'center',
@@ -999,14 +1049,9 @@ export function ExteriorEpaperSection({
                     <span>|</span>
                     <span
                       style={{
-                        border: '1px solid #000000',
+                        border: `1px solid ${paperInk}`,
                         padding: '0 4px',
-                        backgroundColor:
-                          activePreset.priority === 'HIGH-URGENCY'
-                            ? '#000000'
-                            : 'transparent',
-                        color:
-                          activePreset.priority === 'HIGH-URGENCY' ? '#FFFFFF' : '#000000',
+                        ...badgeStyle(activePreset.priority === 'HIGH-URGENCY'),
                       }}
                     >
                       {activePreset.priority === 'HIGH-URGENCY' ? '▲ ' : ''}
@@ -1021,10 +1066,9 @@ export function ExteriorEpaperSection({
                     </span>
                     <span
                       style={{
-                        border: '1px solid #000000',
+                        border: `1px solid ${paperInk}`,
                         padding: '0 4px',
-                        backgroundColor: activePreset.watchdogLive ? '#FFFFFF' : '#000000',
-                        color: activePreset.watchdogLive ? '#000000' : '#FFFFFF',
+                        ...badgeStyle(!activePreset.watchdogLive),
                       }}
                     >
                       {activePreset.watchdogLive ? 'WDG:LIVE' : '▲ WDG:STALE'}
@@ -1046,7 +1090,7 @@ export function ExteriorEpaperSection({
                   {/* Column 1: NAV · SHOAL */}
                   <div
                     style={{
-                      border: '1.5px solid #000000',
+                      border: `1.5px solid ${paperInk}`,
                       padding: '3px 4px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1059,23 +1103,16 @@ export function ExteriorEpaperSection({
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        borderBottom: '1px solid #000000',
+                        borderBottom: `1px solid ${paperInk}`,
                         paddingBottom: '2px',
                       }}
                     >
                       <span>◎ NAV·SHOAL</span>
                       <span
                         style={{
-                          border: '1px solid #000000',
+                          border: `1px solid ${paperInk}`,
                           padding: '0 3px',
-                          backgroundColor:
-                            activePreset.tideStatusText === 'Verified'
-                              ? 'transparent'
-                              : '#000000',
-                          color:
-                            activePreset.tideStatusText === 'Verified'
-                              ? '#000000'
-                              : '#FFFFFF',
+                          ...badgeStyle(activePreset.tideStatusText !== 'Verified'),
                         }}
                       >
                         {activePreset.tideBadge}
@@ -1127,14 +1164,11 @@ export function ExteriorEpaperSection({
 
                     <div
                       style={{
-                        border: '1.5px solid #000000',
+                        border: `1.5px solid ${paperInk}`,
                         padding: '1px 3px',
                         display: 'flex',
                         justifyContent: 'space-between',
-                        backgroundColor:
-                          activePreset.shoalBadge === 'SHL:WARN' ? '#000000' : 'transparent',
-                        color:
-                          activePreset.shoalBadge === 'SHL:WARN' ? '#FFFFFF' : '#000000',
+                        ...badgeStyle(activePreset.shoalBadge === 'SHL:WARN'),
                       }}
                     >
                       <span>{activePreset.shoalBadge}</span>
@@ -1158,7 +1192,7 @@ export function ExteriorEpaperSection({
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        borderTop: '1px solid #000000',
+                        borderTop: `1px solid ${paperInk}`,
                         paddingTop: '2px',
                         fontSize: '8px',
                       }}
@@ -1174,7 +1208,7 @@ export function ExteriorEpaperSection({
                   {/* Column 2: CPA · TRAFFIC */}
                   <div
                     style={{
-                      border: '1.5px solid #000000',
+                      border: `1.5px solid ${paperInk}`,
                       padding: '3px 4px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1187,17 +1221,16 @@ export function ExteriorEpaperSection({
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        borderBottom: '1px solid #000000',
+                        borderBottom: `1px solid ${paperInk}`,
                         paddingBottom: '2px',
                       }}
                     >
                       <span>◎ CPA·TRAFFIC</span>
                       <span
                         style={{
-                          border: '1px solid #000000',
+                          border: `1px solid ${paperInk}`,
                           padding: '0 3px',
-                          backgroundColor: activePreset.aisStale ? '#000000' : 'transparent',
-                          color: activePreset.aisStale ? '#FFFFFF' : '#000000',
+                          ...badgeStyle(activePreset.aisStale),
                         }}
                       >
                         {activePreset.aisHeader}
@@ -1241,14 +1274,11 @@ export function ExteriorEpaperSection({
                         </div>
                         <div
                           style={{
-                            border: '1px solid #000000',
+                            border: `1px solid ${paperInk}`,
                             padding: '1px 4px',
                             display: 'flex',
                             justifyContent: 'space-between',
-                            backgroundColor: activePreset.closingAlert
-                              ? '#000000'
-                              : 'transparent',
-                            color: activePreset.closingAlert ? '#FFFFFF' : '#000000',
+                            ...badgeStyle(activePreset.closingAlert),
                           }}
                         >
                           <span>
@@ -1270,8 +1300,8 @@ export function ExteriorEpaperSection({
                           cx="62"
                           cy="62"
                           r="56"
-                          fill={advCanvasBg}
-                          stroke="#000000"
+                          fill={paperBg}
+                          stroke={paperInk}
                           strokeWidth="1.8"
                         />
                         <circle
@@ -1279,7 +1309,7 @@ export function ExteriorEpaperSection({
                           cy="62"
                           r="34"
                           fill="none"
-                          stroke="#000000"
+                          stroke={paperInk}
                           strokeWidth="1"
                         />
                         <circle
@@ -1287,7 +1317,7 @@ export function ExteriorEpaperSection({
                           cy="62"
                           r="12"
                           fill="none"
-                          stroke="#000000"
+                          stroke={paperInk}
                           strokeWidth="1"
                         />
                         <line
@@ -1295,7 +1325,7 @@ export function ExteriorEpaperSection({
                           y1="6"
                           x2="62"
                           y2="118"
-                          stroke="#000000"
+                          stroke={paperInk}
                           strokeWidth="0.9"
                         />
                         <line
@@ -1303,10 +1333,10 @@ export function ExteriorEpaperSection({
                           y1="62"
                           x2="118"
                           y2="62"
-                          stroke="#000000"
+                          stroke={paperInk}
                           strokeWidth="0.9"
                         />
-                        <polygon points="62,7 57,16 67,16" fill="#000000" />
+                        <polygon points="62,7 57,16 67,16" fill={paperInk} />
                         {activePreset.blips.map((b) => {
                           const rad = ((b.bearingDeg - 90) * Math.PI) / 180;
                           const norm = Math.min(1, Math.max(0.12, b.rangeNm / 5));
@@ -1316,7 +1346,7 @@ export function ExteriorEpaperSection({
                             <polygon
                               key={b.id}
                               points={`${x},${y - 5} ${x + 5},${y + 4} ${x - 5},${y + 4}`}
-                              fill="#000000"
+                              fill={paperInk}
                             />
                           ) : (
                             <rect
@@ -1325,7 +1355,7 @@ export function ExteriorEpaperSection({
                               y={y - 3.5}
                               width="7"
                               height="7"
-                              fill="#000000"
+                              fill={paperInk}
                             />
                           );
                         })}
@@ -1336,7 +1366,7 @@ export function ExteriorEpaperSection({
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        borderTop: '1px solid #000000',
+                        borderTop: `1px solid ${paperInk}`,
                         paddingTop: '2px',
                         fontSize: '8px',
                       }}
@@ -1344,15 +1374,8 @@ export function ExteriorEpaperSection({
                       <span>AIS AGE &nbsp; {activePreset.aisAgeText}</span>
                       <span
                         style={{
-                          backgroundColor:
-                            activePreset.aisStale || activePreset.closingAlert
-                              ? '#000000'
-                              : 'transparent',
-                          color:
-                            activePreset.aisStale || activePreset.closingAlert
-                              ? '#FFFFFF'
-                              : '#000000',
                           padding: '0 3px',
+                          ...badgeStyle(activePreset.aisStale || activePreset.closingAlert),
                         }}
                       >
                         {activePreset.aisFooter}
@@ -1363,7 +1386,7 @@ export function ExteriorEpaperSection({
                   {/* Column 3: WX · SQUALL */}
                   <div
                     style={{
-                      border: '1.5px solid #000000',
+                      border: `1.5px solid ${paperInk}`,
                       padding: '3px 4px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1376,12 +1399,12 @@ export function ExteriorEpaperSection({
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        borderBottom: '1px solid #000000',
+                        borderBottom: `1px solid ${paperInk}`,
                         paddingBottom: '2px',
                       }}
                     >
                       <span>≈ WX·SQUALL</span>
-                      <span style={{ border: '1px solid #000000', padding: '0 3px' }}>
+                      <span style={{ border: `1px solid ${paperInk}`, padding: '0 3px' }}>
                         {activePreset.modelBadge}
                       </span>
                     </div>
@@ -1414,12 +1437,11 @@ export function ExteriorEpaperSection({
 
                     <div
                       style={{
-                        border: '1.5px solid #000000',
+                        border: `1.5px solid ${paperInk}`,
                         padding: '1px 3px',
                         display: 'flex',
                         justifyContent: 'space-between',
-                        backgroundColor: activePreset.squallAlert ? '#000000' : 'transparent',
-                        color: activePreset.squallAlert ? '#FFFFFF' : '#000000',
+                        ...badgeStyle(activePreset.squallAlert),
                       }}
                     >
                       <span>
@@ -1447,7 +1469,7 @@ export function ExteriorEpaperSection({
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        borderTop: '1px solid #000000',
+                        borderTop: `1px solid ${paperInk}`,
                         paddingTop: '2px',
                         fontSize: '8px',
                       }}
@@ -1460,7 +1482,7 @@ export function ExteriorEpaperSection({
                   {/* Column 4: PWR · COLD · PUMP */}
                   <div
                     style={{
-                      border: '1.5px solid #000000',
+                      border: `1.5px solid ${paperInk}`,
                       padding: '3px 4px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1473,17 +1495,16 @@ export function ExteriorEpaperSection({
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        borderBottom: '1px solid #000000',
+                        borderBottom: `1px solid ${paperInk}`,
                         paddingBottom: '2px',
                       }}
                     >
                       <span>⚡ PWR·COLD·PUMP</span>
                       <span
                         style={{
-                          border: '1px solid #000000',
+                          border: `1px solid ${paperInk}`,
                           padding: '0 3px',
-                          backgroundColor: '#000000',
-                          color: '#FFFFFF',
+                          ...badgeStyle(true),
                         }}
                       >
                         SOC {activePreset.socPct !== null ? `${activePreset.socPct}%` : '---%'}
@@ -1504,12 +1525,11 @@ export function ExteriorEpaperSection({
 
                     <div
                       style={{
-                        border: '1.5px solid #000000',
+                        border: `1.5px solid ${paperInk}`,
                         padding: '1px 3px',
                         display: 'flex',
                         justifyContent: 'space-between',
-                        backgroundColor: activePreset.powerAlert ? '#000000' : 'transparent',
-                        color: activePreset.powerAlert ? '#FFFFFF' : '#000000',
+                        ...badgeStyle(activePreset.powerAlert),
                       }}
                     >
                       <span>
@@ -1537,7 +1557,7 @@ export function ExteriorEpaperSection({
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
-                        borderTop: '1px solid #000000',
+                        borderTop: `1px solid ${paperInk}`,
                         paddingTop: '2px',
                         fontSize: '8px',
                       }}
@@ -1555,7 +1575,9 @@ export function ExteriorEpaperSection({
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <div
               className={`rounded-lg border p-3 ${
-                isAdvanceDarkBridge ? 'border-white/10 bg-[#09101B]' : 'border-white/10 bg-[#090A0D]/70'
+                isDarkBridge
+                  ? 'border-white/10 bg-[#09101B]'
+                  : 'border-white/10 bg-[#090A0D]/70'
               }`}
             >
               <div className="mb-2 text-[9px] font-extrabold tracking-wider text-[#94A3B8]">
@@ -1633,7 +1655,9 @@ export function ExteriorEpaperSection({
 
             <div
               className={`rounded-lg border p-3 ${
-                isAdvanceDarkBridge ? 'border-white/10 bg-[#09101B]' : 'border-white/10 bg-[#090A0D]/70'
+                isDarkBridge
+                  ? 'border-white/10 bg-[#09101B]'
+                  : 'border-white/10 bg-[#090A0D]/70'
               }`}
             >
               <div className="mb-2 text-[9px] font-extrabold tracking-wider text-[#94A3B8]">
