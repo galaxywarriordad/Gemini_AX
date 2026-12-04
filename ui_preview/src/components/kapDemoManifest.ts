@@ -23,11 +23,11 @@ export interface KapDemoManifest {
 
 export interface ParsedKapTileEntry {
   raw: string;
-  key: string; // normalized "z/x/y"
+  key: string;
   z: number;
   x: number;
   y: number;
-  fileName: string; // e.g. "L16-21968-32912-8-8_16.png" or "88.png"
+  fileName: string;
 }
 
 export const KAP_DEMO_MANIFEST_URL = './charts/manifest.json';
@@ -41,15 +41,12 @@ export const DEFAULT_KAP_DEMO_MANIFEST: KapDemoManifest = {
     west: -1.65,
     east: 5.6,
   },
-  zooms: [8, 10, 16],
+  zooms: [10, 16],
   tileUrlTemplate: './charts/{file}',
   kapSheetsDetected: 1426,
   availableTiles: [],
 };
 
-// Matches flat filenames like:
-// L16-21968-32912-8-8_16.png
-// L10-336-504-16-16_10.jpg
 const FLAT_L_TILE_RE =
   /^(?:.*\/)?L(\d+)-(\d+)-(\d+)-(\d+-\d+)(?:_\d+)?\.(png|jpe?g|webp)$/i;
 
