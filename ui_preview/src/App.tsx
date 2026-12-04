@@ -667,7 +667,7 @@ function App() {
 
                       <div className="h-[410px] w-full overflow-hidden sm:h-[450px]">
                         {second && secondary === 'AIS traffic' ? (
-                          <CpaPlot staleFeed={staleFeed} />
+                          <CpaPlot staleFeed={staleFeed} telemetry={telemetry} />
                         ) : second && secondary === 'Charts (Swipe)' && !docked ? (
                           <SwipeChartDeck
                             chartIndex={chartIndex}
