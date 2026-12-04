@@ -1,6 +1,11 @@
-import { useState, type PointerEvent } from 'react';
-import { BarometerGauge } from '@/components/HelmGauges';
+import { useMemo, useState } from 'react';
 import {
+  BarometerGauge,
+  computeSetDriftLeeway,
+  evaluateShoalCoupling,
+} from '@/components/HelmGauges';
+import {
+  button,
   initialForecastSlots,
   MET_OFFICE_WEATHER,
   satFrames,
@@ -8,6 +13,424 @@ import {
   type MetOfficeWeatherLabel,
   type TelemetryState,
 } from '@/types/marineUi';
+
+const USABLE_BANK_WH_80_DOD = 2867;
+const TYPICAL_QUIET_OFFSHORE_WH_DAY = 675;
+const UK_SOLAR_YIELD_MIN = 2.55;
+const UK_SOLAR_YIELD_MAX = 3.4;
+const RO_LOAD_W_AT_12V8 = 245;
+
+export interface UnifiedWeatherPowerState {
+  batteryPct: number;
+  batteryV: number;
+  netCurrentA: number;
+  solarW: number;
+  solarArrayRatingW: number;
+  freezerTempC: number;
+  freezerMode: string;
+  roActive: boolean;
+  freezerInhibitedDuringRo: boolean;
+  baroHpa: number;
+  baroHistory3h: number[];
+  baroDelta3h: number;
+  baroTrend: TelemetryState['baroTrend'];
+  windKn: number;
+  windAngleDeg: number;
+  windShiftDeg3h: number;
+}
+
+export interface PassageRunwayResult {
+  remainingWh: number;
+  netPowerW: number;
+  instantNetHours: number | null;
+  estDailySolarWh: number;
+  estDailyLoadWh: number;
+  netDailyBalanceWh: number;
+  passage24hRunwayHours: number | null;
+  passage24hRunwayDays: number | null;
+  weatherCueLevel: 'NOMINAL' | 'WATCH' | 'ALERT';
+  cues: string[];
+}
+
+function safeNum(val: unknown, fallback: number): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}
+
+function normalize360(deg: number): number {
+  const res = deg % 360;
+  return res < 0 ? res + 360 : res;
+}
+
+export function resolveUnifiedTelemetry(
+  raw: Partial<TelemetryState> & {
+    solarArrayRatingW?: number;
+    freezerMode?: string;
+    roActive?: boolean;
+    freezerInhibitedDuringRo?: boolean;
+    windShiftDeg3h?: number;
+    trafficPower?: Partial<TelemetryState['trafficPower']> & {
+      solarArrayRatingW?: number;
+      freezerMode?: string;
+      roActive?: boolean;
+      freezerInhibitedDuringRo?: boolean;
+    };
+    hydroWeather?: Partial<TelemetryState['hydroWeather']> & {
+      windShiftDeg3h?: number;
+    };
+    nav?: Partial<TelemetryState['nav']> & {
+      windKn?: number;
+      windAngleDeg?: number;
+      windShiftDeg3h?: number;
+    };
+  }
+): UnifiedWeatherPowerState {
+  const tp = raw?.trafficPower ?? {};
+  const hw = raw?.hydroWeather ?? {};
+  const nav = raw?.nav ?? {};
+
+  const batteryV = safeNum(tp?.batteryV ?? raw?.batteryV, 13.3);
+  const batteryPct = clamp(
+    safeNum(tp?.batteryPct ?? raw?.batteryPct, ((batteryV - 12.0) / 1.4) * 100),
+    0,
+    100
+  );
+  const netCurrentA = safeNum(tp?.netCurrentA ?? raw?.netCurrentA, 6.8);
+  const solarW = Math.max(0, safeNum(tp?.solarW ?? raw?.solarW, 145));
+  const solarArrayRatingW = Math.max(
+    100,
+    safeNum(tp?.solarArrayRatingW ?? raw?.solarArrayRatingW, 280)
+  );
+  const freezerTempC = safeNum(tp?.freezerTempC ?? raw?.freezerTempC, -18.0);
+  const freezerMode = tp?.freezerMode ?? raw?.freezerMode ?? 'Eco 45W';
+  const roActive = Boolean(tp?.roActive ?? raw?.roActive ?? false);
+  const freezerInhibitedDuringRo = Boolean(
+    tp?.freezerInhibitedDuringRo ?? raw?.freezerInhibitedDuringRo ?? roActive
+  );
+
+  const rawBaroHpa = safeNum(hw?.baroHpa ?? raw?.baroHpa, 1016);
+  const rawHistory = Array.isArray(hw?.baroHistory3h)
+    ? hw.baroHistory3h
+    : Array.isArray(raw?.baroHistory3h)
+    ? raw.baroHistory3h
+    : [1017, 1017, 1016, rawBaroHpa];
+  const baroHistory3h =
+    rawHistory.length > 0
+      ? rawHistory.map((v) => safeNum(v, rawBaroHpa))
+      : [rawBaroHpa, rawBaroHpa];
+
+  const oldestBaro = baroHistory3h[0];
+  const baroDelta3h = +(rawBaroHpa - oldestBaro).toFixed(1);
+  const baroTrend: TelemetryState['baroTrend'] =
+    hw?.baroTrend ??
+    raw?.baroTrend ??
+    (baroDelta3h <= -1.5 ? 'FALLING' : baroDelta3h >= 1.5 ? 'RISING' : 'STEADY');
+
+  const windKn = Math.max(0, safeNum(hw?.windKn ?? nav?.windKn ?? raw?.windKn, 16.0));
+  const windAngleDeg = safeNum(
+    hw?.windAngleDeg ?? nav?.windAngleDeg ?? raw?.windAngleDeg,
+    -35
+  );
+  const windShiftDeg3h = safeNum(
+    hw?.windShiftDeg3h ?? nav?.windShiftDeg3h ?? raw?.windShiftDeg3h,
+    12
+  );
+
+  return {
+    batteryPct,
+    batteryV,
+    netCurrentA,
+    solarW,
+    solarArrayRatingW,
+    freezerTempC,
+    freezerMode,
+    roActive,
+    freezerInhibitedDuringRo,
+    baroHpa: rawBaroHpa,
+    baroHistory3h,
+    baroDelta3h,
+    baroTrend,
+    windKn,
+    windAngleDeg,
+    windShiftDeg3h,
+  };
+}
+
+export function computePassageRunwayAndWeather({
+  batteryPct,
+  batteryV,
+  netCurrentA,
+  solarW,
+  solarArrayRatingW,
+  freezerTempC,
+  roActive,
+  freezerInhibitedDuringRo,
+  baroDelta3h,
+  baroTrend,
+  windKn,
+  windShiftDeg3h,
+}: UnifiedWeatherPowerState): PassageRunwayResult {
+  const clampedPct = clamp(safeNum(batteryPct, 84), 0, 100);
+  const remainingWh = (clampedPct / 100) * USABLE_BANK_WH_80_DOD;
+
+  const netPowerW = safeNum(netCurrentA, 0) * safeNum(batteryV, 13.2);
+  const instantNetHours =
+    netPowerW < -0.5 ? Math.max(0.1, remainingWh / Math.abs(netPowerW)) : null;
+
+  const safeArrayW = Math.max(100, safeNum(solarArrayRatingW, 280));
+  const instantaneousRatio = clamp(safeNum(solarW, 0) / safeArrayW, 0, 1.15);
+  const effectiveYieldWhPerWDay = clamp(
+    UK_SOLAR_YIELD_MIN + instantaneousRatio * (UK_SOLAR_YIELD_MAX - UK_SOLAR_YIELD_MIN),
+    UK_SOLAR_YIELD_MIN,
+    UK_SOLAR_YIELD_MAX
+  );
+  const estDailySolarWh =
+    safeArrayW * effectiveYieldWhPerWDay * (0.45 + 0.55 * instantaneousRatio);
+
+  const freezerAdjustmentWhDay =
+    freezerTempC < -19.5 ? 45 : freezerTempC > -16.5 ? -25 : 0;
+  const roPassageAllowanceWh = roActive
+    ? (RO_LOAD_W_AT_12V8 - (freezerInhibitedDuringRo ? 35 : 0)) * 1.5
+    : 0;
+  const estDailyLoadWh = Math.max(
+    450,
+    TYPICAL_QUIET_OFFSHORE_WH_DAY + freezerAdjustmentWhDay + roPassageAllowanceWh
+  );
+
+  const netDailyBalanceWh = estDailySolarWh - estDailyLoadWh;
+  const passage24hRunwayHours =
+    netDailyBalanceWh < -1
+      ? Math.max(0.5, (remainingWh / Math.abs(netDailyBalanceWh)) * 24)
+      : null;
+  const passage24hRunwayDays =
+    passage24hRunwayHours !== null ? passage24hRunwayHours / 24 : null;
+
+  const absWindShift = Math.abs(safeNum(windShiftDeg3h, 0));
+  const fallingPressureCue = baroTrend === 'FALLING' || baroDelta3h <= -1.5;
+  const windShiftCue = absWindShift >= 25 || (windKn >= 22 && absWindShift >= 15);
+  const tightSocWithLowSolar = clampedPct < 45 && (solarW < 60 || netPowerW < -45);
+  const roHeadroomContention = roActive && (clampedPct < 55 || solarW < 160);
+
+  let weatherCueLevel: 'NOMINAL' | 'WATCH' | 'ALERT' = 'NOMINAL';
+  const cues: string[] = [];
+
+  if (
+    (baroDelta3h <= -2.0 && windKn >= 18) ||
+    (tightSocWithLowSolar && fallingPressureCue)
+  ) {
+    weatherCueLevel = 'ALERT';
+  } else if (
+    fallingPressureCue ||
+    windShiftCue ||
+    tightSocWithLowSolar ||
+    roHeadroomContention
+  ) {
+    weatherCueLevel = 'WATCH';
+  }
+
+  if (baroDelta3h <= -1.5 || baroTrend === 'FALLING') {
+    cues.push(
+      `Baro ${baroDelta3h >= 0 ? '+' : ''}${baroDelta3h.toFixed(1)}hPa/3h (${baroTrend})`
+    );
+  }
+  if (windShiftCue) {
+    const dirLabel = windShiftDeg3h >= 0 ? 'veer' : 'back';
+    cues.push(`Wind ${dirLabel} ${absWindShift.toFixed(0)}° @ ${windKn.toFixed(0)}kn`);
+  }
+  if (tightSocWithLowSolar) {
+    cues.push(`SoC ${clampedPct.toFixed(0)}% · ${solarW.toFixed(0)}W solar`);
+  }
+  if (roHeadroomContention) {
+    cues.push(`RO ~${RO_LOAD_W_AT_12V8}W · 65L freezer inhibit`);
+  }
+
+  return {
+    remainingWh,
+    netPowerW,
+    instantNetHours,
+    estDailySolarWh,
+    estDailyLoadWh,
+    netDailyBalanceWh,
+    passage24hRunwayHours,
+    passage24hRunwayDays,
+    weatherCueLevel,
+    cues,
+  };
+}
+
+function BaroWindSolarRunwayDial({
+  unified,
+  runway,
+}: {
+  unified: UnifiedWeatherPowerState;
+  runway: PassageRunwayResult;
+}) {
+  const cx = 64;
+  const cy = 64;
+  const rOuter = 50;
+  const rInner = 35;
+
+  const baroNorm = clamp((unified.baroHpa - 985) / 50, 0, 1);
+  const baroDeg = -150 + baroNorm * 120;
+  const baroRad = ((baroDeg - 90) * Math.PI) / 180;
+  const bx = cx + (rOuter - 7) * Math.cos(baroRad);
+  const by = cy + (rOuter - 7) * Math.sin(baroRad);
+
+  const windDeg = normalize360(unified.windAngleDeg);
+  const windRad = ((windDeg - 90) * Math.PI) / 180;
+  const wx = cx + (rInner - 6) * Math.cos(windRad);
+  const wy = cy + (rInner - 6) * Math.sin(windRad);
+
+  const socFrac = clamp(unified.batteryPct, 0, 100) / 100;
+  const circumference = 2 * Math.PI * rOuter;
+  const strokeDashoffset = circumference * (1 - socFrac);
+
+  const runwayText =
+    runway.passage24hRunwayHours !== null
+      ? `${runway.passage24hRunwayHours.toFixed(0)}h / ${runway.passage24hRunwayDays?.toFixed(1)}d`
+      : '24h+ SURPLUS';
+
+  const badgeStyle =
+    runway.weatherCueLevel === 'ALERT'
+      ? 'border-[#EF4444] bg-[#240B0E] text-[#EF4444]'
+      : runway.weatherCueLevel === 'WATCH'
+      ? 'border-[#F59E0B] bg-[#261B0A] text-[#F59E0B]'
+      : 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]';
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 font-mono text-[10px] tabular-nums">
+      <div className="flex items-center gap-2.5">
+        <svg
+          viewBox="0 0 128 128"
+          className="h-20 w-20 shrink-0"
+          role="img"
+          aria-label="Barometric tendency, wind shift, and LiFePO4 solar runway dial"
+        >
+          <circle
+            cx={cx}
+            cy={cy}
+            r={rOuter}
+            fill="#05080D"
+            stroke="#1E293B"
+            strokeWidth="5"
+          />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={rOuter}
+            fill="none"
+            stroke={unified.batteryPct < 45 ? '#F59E0B' : '#22C55E'}
+            strokeWidth="3.5"
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            transform={`rotate(-90 ${cx} ${cy})`}
+          />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={rInner}
+            fill="#090D14"
+            stroke="#38BDF8"
+            strokeOpacity="0.35"
+            strokeWidth="1.2"
+            strokeDasharray="2 3"
+          />
+          <line
+            x1={cx}
+            y1={cy}
+            x2={bx}
+            y2={by}
+            stroke={unified.baroTrend === 'FALLING' ? '#F59E0B' : '#38BDF8'}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <circle cx={bx} cy={by} r="3" fill="#38BDF8" />
+          <line
+            x1={cx}
+            y1={cy}
+            x2={wx}
+            y2={wy}
+            stroke="#22C55E"
+            strokeWidth="1.8"
+            strokeDasharray="3 2"
+          />
+          <circle cx={wx} cy={wy} r="3.2" fill="#22C55E" />
+          <text
+            x={cx}
+            y={cy - 3}
+            textAnchor="middle"
+            fontSize="7"
+            fontWeight="700"
+            fill="#94A3B8"
+          >
+            RUNWAY
+          </text>
+          <text
+            x={cx}
+            y={cy + 7}
+            textAnchor="middle"
+            fontSize="8.5"
+            fontWeight="800"
+            fill="#F8FAFC"
+          >
+            {runwayText}
+          </text>
+          <text
+            x={cx}
+            y={cy + 16}
+            textAnchor="middle"
+            fontSize="7.5"
+            fontWeight="700"
+            fill="#22C55E"
+          >
+            {Math.round(unified.batteryPct)}% · {Math.round(runway.remainingWh)}Wh
+          </text>
+        </svg>
+
+        <div className="space-y-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-sans text-[10px] font-bold text-[#F8FAFC]">
+              BARO · WIND · 12V 280Ah RUNWAY
+            </span>
+            <span className={`rounded border px-1.5 py-0.2 text-[8px] font-bold ${badgeStyle}`}>
+              {runway.weatherCueLevel} · {unified.baroTrend}
+            </span>
+          </div>
+          <div className="text-[#F8FAFC]">
+            {unified.baroHpa.toFixed(1)}hPa ({unified.baroDelta3h >= 0 ? '+' : ''}
+            {unified.baroDelta3h.toFixed(1)}/3h) · {unified.windKn.toFixed(1)}kn @{' '}
+            {String(Math.round(windDeg)).padStart(3, '0')}° (
+            {unified.windShiftDeg3h >= 0 ? '+' : ''}
+            {unified.windShiftDeg3h.toFixed(0)}°)
+          </div>
+          <div className="text-[#38BDF8]">
+            SOLAR {Math.round(unified.solarW)}W (~{Math.round(runway.estDailySolarWh)}Wh/d) vs 65L
+            ECO 45W ~{Math.round(runway.estDailyLoadWh)}Wh/d
+          </div>
+          <div className="text-[#94A3B8]">
+            NET {runway.netPowerW >= 0 ? `+${runway.netPowerW.toFixed(0)}W` : `${runway.netPowerW.toFixed(0)}W`} ·{' '}
+            {runway.instantNetHours !== null
+              ? `Live ${runway.instantNetHours.toFixed(1)}h`
+              : 'Net surplus'}
+          </div>
+        </div>
+      </div>
+
+      {runway.cues.length > 0 && (
+        <div className={`max-w-[210px] rounded border px-2 py-1 text-[9px] font-bold ${badgeStyle}`}>
+          {runway.cues.join(' · ')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const WEATHER_OPTIONS = Object.keys(MET_OFFICE_WEATHER) as MetOfficeWeatherLabel[];
 
 export function WeatherForecastPanel({
   telemetry,
@@ -28,490 +451,359 @@ export function WeatherForecastPanel({
   telemetryStatus: string;
   onNotify: (msg: string) => void;
 }) {
-  const [paneMode, setPaneMode] = useState<'forecast' | 'satellite'>('forecast');
-  const [weatherTransport, setWeatherTransport] = useState<'mock' | 'live'>('mock');
-  const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
-  const [satIdx, setSatIdx] = useState(0);
-  const [source, setSource] = useState<'Open-Meteo' | 'Met Office' | 'EUMETSAT'>('Met Office');
-  const [slotsBySource, setSlotsBySource] = useState(initialForecastSlots);
+  const [source, setSource] = useState<'Met Office' | 'Open-Meteo' | 'EUMETSAT'>('Met Office');
+  const [viewMode, setViewMode] = useState<'forecast' | 'satellite'>('forecast');
+  const [forecastsBySource, setForecastsBySource] = useState(initialForecastSlots);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState(0);
-  const [fetching, setFetching] = useState(false);
-  const [fetchNote, setFetchNote] = useState(
-    'Mock mode active · Key stays in proxy server .env (never in GitHub)'
+  const [satIdx, setSatIdx] = useState(0);
+  const [autoFetchWeather, setAutoFetchWeather] = useState(true);
+  const [lastApiSyncUtc, setLastApiSyncUtc] = useState('14:30 UTC');
+
+  const unified = useMemo(() => resolveUnifiedTelemetry(telemetry), [telemetry]);
+  const runway = useMemo(() => computePassageRunwayAndWeather(unified), [unified]);
+
+  const setDrift = useMemo(
+    () =>
+      computeSetDriftLeeway({
+        stw: safeNum(telemetry?.nav?.stwKn ?? telemetry?.stwKn, 5.4),
+        hdg: safeNum(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg, 252),
+        sog: safeNum(telemetry?.nav?.sogKn ?? telemetry?.sogKn, 5.5),
+        cog: safeNum(telemetry?.nav?.cogDeg ?? telemetry?.cogDeg, 242),
+      }),
+    [telemetry]
   );
 
-  const slots = slotsBySource[source];
-  const activeSlot = slots[selectedSlotIdx] ?? slots[0];
-  const activeSlotMeta = MET_OFFICE_WEATHER[activeSlot.weatherLabel];
-  const activeSat = satFrames[satIdx] ?? satFrames[0];
-  const activeSatMeta = MET_OFFICE_WEATHER[activeSat.weatherLabel];
-  const effectiveStale = staleFeed || !telemetry.hydroWeather.msiHealth.valid;
+  const shoal = useMemo(
+    () =>
+      evaluateShoalCoupling({
+        depthM: safeNum(telemetry?.nav?.depthM ?? telemetry?.depthM, 12.8),
+        draftM: 2.0,
+        bufferM: 0.8,
+        setDeg: setDrift.setDeg,
+        driftKn: setDrift.driftKn,
+        leewayDeg: setDrift.leewayDeg,
+        cog: safeNum(telemetry?.nav?.cogDeg ?? telemetry?.cogDeg, 242),
+        tideStatus: telemetry?.nav?.tideStatus ?? telemetry?.tideStatus ?? 'UnverifiedMissingData',
+      }),
+    [telemetry, setDrift]
+  );
 
-  const handleWeatherPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    setSwipeStartX(e.clientX);
+  const slots = forecastsBySource[source] ?? initialForecastSlots['Met Office'];
+  const safeSlotIdx = Math.min(selectedSlotIdx, Math.max(0, slots.length - 1));
+  const activeSlot = slots[safeSlotIdx] ?? slots[0];
+  const activeWx = MET_OFFICE_WEATHER[activeSlot.weatherLabel] ?? {
+    emoji: '⛅',
+    group: 'Dry / Mixed',
+    note: activeSlot.note,
+  };
+  const activeSat = satFrames[satIdx % satFrames.length];
+  const activeSatWx = MET_OFFICE_WEATHER[activeSat.weatherLabel] ?? {
+    emoji: '⛅',
+    group: 'Dry / Mixed',
+    note: activeSat.summary,
   };
 
-  const handleWeatherPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    if (swipeStartX === null) return;
-    const dx = e.clientX - swipeStartX;
-    setSwipeStartX(null);
-    if (Math.abs(dx) >= 45) {
-      setPaneMode(dx < 0 ? 'satellite' : 'forecast');
-    }
+  const applyBarometerReading = (nextHpa: number) => {
+    const clampedHpa = Math.max(970, Math.min(1050, Math.round(nextHpa)));
+    const baseHistory =
+      Array.isArray(telemetry?.baroHistory3h) && telemetry.baroHistory3h.length >= 2
+        ? telemetry.baroHistory3h
+        : [clampedHpa, clampedHpa, clampedHpa, clampedHpa];
+    const nextHistory = [...baseHistory.slice(1), clampedHpa];
+    const delta = clampedHpa - nextHistory[0];
+    const nextTrend: TelemetryState['baroTrend'] =
+      delta <= -2 ? 'FALLING' : delta >= 2 ? 'RISING' : 'STEADY';
+    onUpdateBaro(clampedHpa, nextHistory, nextTrend);
   };
 
-  const mapWeatherStringToLabel = (raw?: string): MetOfficeWeatherLabel => {
-    const s = (raw || '').toLowerCase();
-    if (s.includes('snow')) return 'Light snow / Heavy snow';
-    if (s.includes('sleet') || s.includes('hail')) return 'Sleet / Hail';
-    if (s.includes('thunder') && s.includes('shower')) return 'Thunder shower';
-    if (s.includes('thunder')) return 'Thunder';
-    if (s.includes('heavy rain') && s.includes('shower')) return 'Heavy rain shower (day)';
-    if (s.includes('heavy rain')) return 'Heavy rain';
-    if (s.includes('shower') && s.includes('night')) return 'Light rain shower (night)';
-    if (s.includes('shower')) return 'Light rain shower (day)';
-    if (s.includes('drizzle') || s.includes('light rain') || s.includes('rain')) {
-      return 'Drizzle / Light rain';
-    }
-    if (s.includes('fog') || s.includes('mist')) return 'Mist / Fog';
-    if (s.includes('overcast')) return 'Overcast';
-    if (s.includes('clear night')) return 'Clear night';
-    if (s.includes('partly cloudy') && s.includes('night')) return 'Partly cloudy (night)';
-    if (s.includes('sunny') && s.includes('interval')) return 'Sunny intervals';
-    if (s.includes('sunny')) return 'Sunny day';
-    return 'Cloudy';
-  };
-
-  const applyMockForecast = () => {
-    setSlotsBySource(initialForecastSlots);
-    setSelectedSlotIdx(0);
-    const h3 = telemetry.baroHistory3h.length >= 2 ? telemetry.baroHistory3h : [1017, 1017, 1016, 1016];
-    onUpdateBaro(h3[h3.length - 1], h3, telemetry.baroTrend);
-    setFetchNote('Mock mode active · Local preset data (no network call)');
-    onNotify('Switched weather panel to Mock mode.');
-  };
-
-  const syncProxyWeather = async (lane: 'routine' | 'hazard' | 'ai' = 'routine') => {
-    if (weatherTransport === 'mock') {
-      applyMockForecast();
-      return;
-    }
-    setFetching(true);
-    const sensorLat = 50.74;
-    const sensorLon = -1.38;
-    try {
-      const res = await fetch(
-        `/api/weather?lat=${encodeURIComponent(sensorLat)}&lon=${encodeURIComponent(sensorLon)}&lane=${encodeURIComponent(lane)}`
+  const updateSelectedSlot = (patch: Partial<ForecastSlot>) => {
+    setForecastsBySource((prev) => {
+      const currentList = prev[source] ?? initialForecastSlots[source];
+      const nextList = currentList.map((item, idx) =>
+        idx === safeSlotIdx ? { ...item, ...patch } : item
       );
-      const data = await res.json().catch(() => null);
+      return { ...prev, [source]: nextList };
+    });
+  };
 
-      if (!res.ok || !data || !Array.isArray(data.hourly) || data.hourly.length === 0) {
-        const msg = data?.error || data?.gateNote || `Proxy status ${res.status}`;
-        setFetchNote(`Kept cached/mock forecast (${msg})`);
-        onNotify(`Live /api/weather fallback: ${msg}`);
-        return;
-      }
+  const syncFromSlot = (slot: ForecastSlot) => {
+    applyBarometerReading(slot.baroHpa);
+    const utcNow = new Date().toISOString().slice(11, 16) + ' UTC';
+    setLastApiSyncUtc(utcNow);
+    onNotify(
+      `${source} ${slot.label}: ${slot.weatherLabel} · ${slot.windKn}kn (${slot.windDir}) · ${slot.baroHpa}hPa`
+    );
+  };
 
-      const labels = ['+3h', '+6h', '+12h', '+24h', '+48h'];
-      const indices = [0, 1, 2, 3, 4].map((n) => Math.min(data.hourly.length - 1, n));
-      const waves: number[] = Array.isArray(data?.marine?.wave_height)
-        ? data.marine.wave_height
-        : [];
-
-      const nextSlots: ForecastSlot[] = indices.map((idx, i) => {
-        const row = data.hourly[idx] || data.hourly[0];
-        const kn = typeof row.windKn === 'number' ? row.windKn : 14.0;
-        const gKn = typeof row.gustKn === 'number' ? row.gustKn : +(kn * 1.3).toFixed(1);
-        const hpa =
-          typeof row.mslpHpa === 'number' ? Math.round(row.mslpHpa) : telemetry.baroHpa;
-        const rainMm = typeof row.precipMm === 'number' ? row.precipMm : 0;
-        const waveM =
-          typeof waves[idx] === 'number'
-            ? +waves[idx].toFixed(1)
-            : +Math.max(0.4, kn * 0.065).toFixed(1);
-        const wLabel = mapWeatherStringToLabel(row.weather);
-        return {
-          label: labels[i],
-          weatherLabel: wLabel,
-          windKn: kn,
-          gustKn: gKn,
-          windDir:
-            typeof row.windDirDeg === 'number' ? `${Math.round(row.windDirDeg)}°` : 'SW 225°',
-          baroHpa: hpa,
-          rainMm,
-          waveM,
-          solarWm2: Math.max(40, 320 - Math.round(rainMm * 55)),
-          note: `${wLabel} · ${kn} kn`,
-        };
-      });
-
-      const h3 = [0, 1, 2, 3].map((i) => {
-        const r = data.hourly[Math.min(data.hourly.length - 1, i)];
-        return typeof r?.mslpHpa === 'number' ? Math.round(r.mslpHpa) : telemetry.baroHpa;
-      });
-      const diff3h = h3[3] - h3[0];
-      const trend: TelemetryState['baroTrend'] =
-        diff3h <= -1.5 ? 'FALLING' : diff3h >= 1.5 ? 'RISING' : 'STEADY';
-      onUpdateBaro(h3[3], h3, trend);
-
-      setSlotsBySource((prev) => ({ ...prev, 'Met Office': nextSlots }));
-      setSource('Met Office');
-      setSelectedSlotIdx(0);
-      const qRem = data?.quota?.remaining;
-      setFetchNote(
-        `Live /api/weather (${data.cached ? 'Cached' : 'Fresh'})${
-          data.stale ? ' · STALE' : ''
-        }${typeof qRem === 'number' ? ` · Quota rem: ${qRem}` : ''}`
-      );
-      onNotify(`Weather updated via live /api/weather (${lane} lane).`);
-    } catch {
-      setFetchNote('Live /api/weather unreachable · Preserved existing forecast');
-      onNotify('Live /api/weather offline · Preserved existing forecast.');
-    } finally {
-      setFetching(false);
-    }
+  const stepBaro = (delta: number) => {
+    const next = unified.baroHpa + delta;
+    applyBarometerReading(next);
+    onNotify(`Barometer updated to ${Math.max(970, Math.min(1050, Math.round(next)))} hPa.`);
   };
 
   return (
-    <div
-      onPointerDown={handleWeatherPointerDown}
-      onPointerUp={handleWeatherPointerUp}
-      className="flex h-full select-none flex-col justify-between overflow-y-auto bg-[#090A0D] p-2.5 text-[#F59E0B]"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1.5">
+    <div className="flex h-full flex-col justify-between gap-1.5 overflow-auto bg-[#090A0D] p-2 text-[#F59E0B] tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#38BDF8]/40 pb-1">
         <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            aria-pressed={paneMode === 'forecast'}
-            onClick={() => setPaneMode('forecast')}
-            className="min-h-7 cursor-pointer rounded-lg border border-[#38BDF8] bg-[#38BDF8] px-2 text-[10px] font-bold text-[#090A0D]"
-          >
-            1/2 · Forecast &amp; Brief
-          </button>
-          <button
-            type="button"
-            aria-pressed={paneMode === 'satellite'}
-            onClick={() => setPaneMode('satellite')}
-            className={`min-h-7 cursor-pointer rounded-lg border px-2 text-[10px] font-bold ${
-              paneMode === 'satellite'
-                ? 'border-[#22C55E] bg-[#22C55E] text-[#090A0D]'
-                : 'border-[#38BDF8]/40 bg-[#090A0D] text-[#38BDF8]'
-            }`}
-          >
-            2/2 · Sat (Swipe)
-          </button>
-
-          {/* Mock / Live /api/weather toggle */}
-          <div
-            role="group"
-            aria-label="Weather feed mode"
-            className="ml-1 flex rounded-lg border border-[#F59E0B]/40 bg-[#0D0E12] p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={weatherTransport === 'mock'}
-              onClick={() => {
-                setWeatherTransport('mock');
-                applyMockForecast();
-              }}
-              className={`cursor-pointer rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                weatherTransport === 'mock'
-                  ? 'bg-[#F59E0B] text-[#090A0D]'
-                  : 'text-[#F59E0B]'
-              }`}
-            >
-              Mock
-            </button>
-            <button
-              type="button"
-              aria-pressed={weatherTransport === 'live'}
-              onClick={() => {
-                setWeatherTransport('live');
-                setFetchNote('Live mode selected · Calls /api/weather (key in server env)');
-              }}
-              className={`cursor-pointer rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                weatherTransport === 'live'
-                  ? 'bg-[#22C55E] text-[#090A0D]'
-                  : 'text-[#22C55E]'
-              }`}
-            >
-              Live
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {paneMode === 'forecast' ? (
-            <button
-              type="button"
-              disabled={fetching}
-              onClick={() => syncProxyWeather('routine')}
-              className="min-h-7 cursor-pointer rounded-lg border border-[#22C55E] bg-[#09150E] px-2 text-[10px] font-bold text-[#22C55E] disabled:opacity-50"
-            >
-              {fetching
-                ? 'Fetching…'
-                : weatherTransport === 'live'
-                ? 'Fetch /api/weather'
-                : 'Reset Mock'}
-            </button>
-          ) : (
-            <span className="rounded border border-[#22C55E]/60 bg-[#09150E] px-2 py-0.5 text-[10px] font-bold text-[#22C55E]">
-              {activeSatMeta.emoji} {activeSat.weatherLabel} · {activeSat.satSource}
-            </span>
-          )}
-          <span className="rounded border border-[#38BDF8]/60 bg-[#0B1926] px-2 py-0.5 text-[10px] font-bold text-[#38BDF8]">
-            {telemetry.baroHpa} hPa · {telemetry.baroTrend}
-          </span>
-        </div>
-      </div>
-
-      {paneMode === 'satellite' ? (
-        <div className="my-1 flex min-h-0 flex-1 flex-col justify-between gap-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1">
-              {satFrames.map((fr, idx) => {
-                const meta = MET_OFFICE_WEATHER[fr.weatherLabel];
-                return (
-                  <button
-                    key={fr.step}
-                    type="button"
-                    aria-pressed={satIdx === idx}
-                    title={`${fr.weatherLabel}: ${meta.note}`}
-                    onClick={() => setSatIdx(idx)}
-                    className={`min-h-7 cursor-pointer rounded-lg border px-2 text-[10px] font-bold ${
-                      satIdx === idx
-                        ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                        : 'border-[#F59E0B]/40 bg-[#0D0E12] text-[#F59E0B]'
-                    }`}
-                  >
-                    {meta.emoji} {fr.step} · {fr.weatherLabel}
-                  </button>
-                );
-              })}
-            </div>
-            <span className="text-[10px] font-semibold text-[#38BDF8]">
-              Rain <strong className="text-[#22C55E]">{activeSat.rainMm}mm</strong> · IR{' '}
-              <strong className="text-[#F8FAFC]">{activeSat.irTemp}</strong>
-            </span>
-          </div>
-
-          <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border border-[#38BDF8]/40 bg-[#05080D]">
-            <svg
-              viewBox="0 0 520 190"
-              className="h-full w-full"
-              role="img"
-              aria-label={`Satellite weather forecast ${activeSat.step} (${activeSat.weatherLabel}): ${activeSat.summary}`}
-            >
-              <rect x="0" y="0" width="520" height="190" fill="#05080D" />
-              {[38, 76, 114, 152].map((y) => (
-                <line
-                  key={y}
-                  x1="0"
-                  y1={y}
-                  x2="520"
-                  y2={y}
-                  stroke="#38BDF8"
-                  strokeOpacity="0.14"
-                  strokeDasharray="3 4"
-                />
-              ))}
-              {[104, 208, 312, 416].map((x) => (
-                <line
-                  key={x}
-                  x1={x}
-                  y1="0"
-                  x2={x}
-                  y2="190"
-                  stroke="#38BDF8"
-                  strokeOpacity="0.14"
-                  strokeDasharray="3 4"
-                />
-              ))}
-
-              <path
-                d="M 110 22 L 155 18 L 190 48 L 235 66 L 265 92 L 220 112 L 165 104 L 118 82 Z"
-                fill="#0D1824"
-                stroke="#38BDF8"
-                strokeOpacity="0.55"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M 145 145 L 260 132 L 380 124 L 495 138 L 495 185 L 145 185 Z"
-                fill="#0A131D"
-                stroke="#38BDF8"
-                strokeOpacity="0.4"
-                strokeWidth="1.2"
-              />
-
-              <ellipse
-                cx={210 + activeSat.frontOffsetX}
-                cy={activeSat.cloudBandY}
-                rx="92"
-                ry="34"
-                fill="#38BDF8"
-                fillOpacity="0.22"
-                stroke="#38BDF8"
-                strokeWidth="1.6"
-                strokeDasharray="5 3"
-              />
-              <ellipse
-                cx={235 + activeSat.frontOffsetX}
-                cy={activeSat.cloudBandY - 8}
-                rx="56"
-                ry="18"
-                fill="#F8FAFC"
-                fillOpacity="0.18"
-              />
-
-              <circle cx="215" cy="108" r="5" fill="#F59E0B" />
-              <text x="224" y="112" fontSize="11" fontWeight="700" fill="#F59E0B">
-                SOLENT ({activeSat.step})
-              </text>
-            </svg>
-          </div>
-
-          <div className="rounded-lg border border-[#38BDF8]/30 bg-[#0B1926]/75 px-2.5 py-1 text-[11px] text-[#F8FAFC]">
-            <div className="font-bold text-[#38BDF8]">
-              {activeSatMeta.emoji} {activeSat.weatherLabel} ({activeSatMeta.group}) ·{' '}
-              {activeSat.summary}
-            </div>
-            <div className="text-[10px] text-[#F59E0B]">{activeSatMeta.note}</div>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="my-1 flex flex-wrap items-center gap-1.5">
-            {(['Met Office', 'Open-Meteo', 'EUMETSAT'] as const).map((src) => (
+          {(['Met Office', 'Open-Meteo', 'EUMETSAT'] as const).map((src) => {
+            const active = source === src;
+            return (
               <button
                 key={src}
                 type="button"
-                aria-pressed={source === src}
+                aria-pressed={active}
                 onClick={() => {
                   setSource(src);
                   setSelectedSlotIdx(0);
                 }}
-                className={`min-h-7 cursor-pointer rounded-lg border px-2 text-[10px] font-bold ${
-                  source === src
+                className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] font-bold ${
+                  active
                     ? 'border-[#38BDF8] bg-[#38BDF8] text-[#090A0D]'
-                    : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+                    : 'border-[#38BDF8]/40 bg-[#0B1926] text-[#38BDF8]'
                 }`}
               >
                 {src}
               </button>
-            ))}
-          </div>
+            );
+          })}
+        </div>
 
-          <div className="my-1 grid gap-2 sm:grid-cols-[148px_1fr]">
-            <BarometerGauge
-              hpa={telemetry.baroHpa}
-              trend={telemetry.baroTrend}
-              history3h={telemetry.baroHistory3h}
-            />
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={viewMode === 'forecast'}
+            onClick={() => setViewMode('forecast')}
+            className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] font-bold ${
+              viewMode === 'forecast'
+                ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
+                : 'border-[#F59E0B]/40 bg-[#090A0D] text-[#F59E0B]'
+            }`}
+          >
+            Forecast
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === 'satellite'}
+            onClick={() => setViewMode('satellite')}
+            className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] font-bold ${
+              viewMode === 'satellite'
+                ? 'border-[#22C55E] bg-[#22C55E] text-[#090A0D]'
+                : 'border-[#22C55E]/40 bg-[#09150E] text-[#22C55E]'
+            }`}
+          >
+            Sat / IR
+          </button>
+          <button
+            type="button"
+            aria-pressed={autoFetchWeather}
+            onClick={() => {
+              const next = !autoFetchWeather;
+              setAutoFetchWeather(next);
+              onNotify(
+                next
+                  ? `Auto weather sync enabled (${source} · ${lastApiSyncUtc}).`
+                  : 'Auto weather sync paused (manual/cached mode).'
+              );
+            }}
+            className={`cursor-pointer rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+              autoFetchWeather
+                ? 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
+                : 'border-white/20 bg-[#0D0E12] text-[#94A3B8]'
+            }`}
+          >
+            {autoFetchWeather ? 'AUTO' : 'MAN'}
+          </button>
+        </div>
+      </div>
 
-            <div className="flex flex-col justify-between rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/75 p-2 text-[11px]">
-              <div className="flex items-center justify-between gap-2 font-bold text-[#38BDF8]">
-                <span>
-                  {activeSlotMeta.emoji} {activeSlot.weatherLabel} · SHIPPING BRIEF
-                </span>
-                <span className="text-[9px] text-[#22C55E]">WIGHT · PORTLAND · PLYMOUTH</span>
-              </div>
-              <p className="mt-0.5 leading-4 text-[#F8FAFC]">
-                <strong>Wight:</strong> SW 4–5 (occ 6), becoming cyclonic 2–4. Drizzle / Light rain;
-                vis good, occ Mist / Fog.
-                <br />
-                <strong>Portland / Plymouth:</strong> Cyclonic becoming SE 3–5 (occ 6 Portland).
-                Light rain shower (day); vis mod/good.
-              </p>
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#38BDF8]/25 pt-1 text-[9px] text-[#38BDF8]">
-                <span>{fetchNote}</span>
-                <span className="font-bold text-[#22C55E]">{activeSlot.note}</span>
-              </div>
-            </div>
-          </div>
+      <BaroWindSolarRunwayDial unified={unified} runway={runway} />
 
-          <div className="my-1">
-            <div className="mb-1 flex items-center justify-between text-[10px] font-bold">
-              <span className="text-[#38BDF8]">FORECAST HORIZON (SCROLL L/R OR SELECT)</span>
-              <span className="text-[#22C55E]">
-                {activeSlotMeta.emoji} {activeSlot.label} · {activeSlot.weatherLabel}:{' '}
-                {activeSlot.windKn} kn ({activeSlot.windDir}) · Rain {activeSlot.rainMm}mm ·{' '}
-                {activeSlot.baroHpa} hPa
+      {viewMode === 'forecast' ? (
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-[1.35fr_1fr]">
+          <div className="flex flex-col justify-between rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] font-bold text-[#F8FAFC]">
+                {source} · {activeSlot.label}
+              </span>
+              <span className="rounded bg-[#0B1926] px-1.5 py-0.5 font-mono text-[9px] text-[#38BDF8]">
+                {activeWx.group} · {lastApiSyncUtc}
               </span>
             </div>
 
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div className="my-1 flex items-center justify-between gap-2 rounded border border-white/10 bg-[#090A0D] px-2 py-1.5">
+              <div className="flex items-center gap-2">
+                <span className="text-xl leading-none" role="img" aria-label={activeSlot.weatherLabel}>
+                  {activeWx.emoji}
+                </span>
+                <div>
+                  <div className="text-xs font-bold text-[#F8FAFC]">{activeSlot.weatherLabel}</div>
+                  <div className="text-[10px] text-[#94A3B8]">{activeSlot.note}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => syncFromSlot(activeSlot)}
+                className="shrink-0 cursor-pointer rounded border border-[#38BDF8] bg-[#0B1926] px-2 py-1 text-[9px] font-bold text-[#38BDF8]"
+              >
+                Apply Slot
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1 font-mono text-[9px]">
+              <div className="rounded bg-[#090A0D] p-1">
+                <span className="block text-[8px] text-[#94A3B8]">WIND/GUST</span>
+                <span className="font-bold text-[#F8FAFC]">
+                  {activeSlot.windKn}/{activeSlot.gustKn}k
+                </span>
+              </div>
+              <div className="rounded bg-[#090A0D] p-1">
+                <span className="block text-[8px] text-[#94A3B8]">DIR / BARO</span>
+                <span className="font-bold text-[#38BDF8]">{activeSlot.baroHpa}hPa</span>
+              </div>
+              <div className="rounded bg-[#090A0D] p-1">
+                <span className="block text-[8px] text-[#94A3B8]">RAIN / SEA</span>
+                <span className="font-bold text-[#22C55E]">
+                  {activeSlot.rainMm}mm·{activeSlot.waveM}m
+                </span>
+              </div>
+              <div className="rounded bg-[#090A0D] p-1">
+                <span className="block text-[8px] text-[#94A3B8]">SOLAR W/m²</span>
+                <span className="font-bold text-[#F59E0B]">{activeSlot.solarWm2}</span>
+              </div>
+            </div>
+
+            <div className="mt-1.5 grid grid-cols-5 gap-1">
               {slots.map((slot, idx) => {
-                const meta = MET_OFFICE_WEATHER[slot.weatherLabel];
-                const active = selectedSlotIdx === idx;
+                const isSel = idx === safeSlotIdx;
+                const wx = MET_OFFICE_WEATHER[slot.weatherLabel];
                 return (
                   <button
                     key={slot.label}
                     type="button"
-                    aria-pressed={active}
-                    title={`${slot.weatherLabel}: ${meta.note}`}
                     onClick={() => setSelectedSlotIdx(idx)}
-                    className={`min-w-[132px] shrink-0 cursor-pointer rounded-lg border p-1.5 text-left ${
-                      active
-                        ? 'border-[#38BDF8] bg-[#0B1926] text-[#F8FAFC]'
-                        : 'border-[#F59E0B]/35 bg-[#0D0E12] text-[#F59E0B]'
+                    className={`cursor-pointer rounded border px-1 py-1 text-center font-mono text-[9px] ${
+                      isSel
+                        ? 'border-[#38BDF8] bg-[#0B1926] font-bold text-[#F8FAFC]'
+                        : 'border-white/15 bg-[#090A0D] text-[#94A3B8]'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[10px] font-extrabold">
-                      <span className="text-[#38BDF8]">
-                        {meta.emoji} {slot.label}
-                      </span>
-                      <span className="text-[#22C55E]">{slot.baroHpa}</span>
-                    </div>
-                    <div className="mt-0.5 truncate text-[10px] font-bold text-[#F8FAFC]">
-                      {slot.weatherLabel}
-                    </div>
-                    <div className="text-xs font-bold text-[#F8FAFC]">
-                      {slot.windKn} <span className="text-[9px] text-[#38BDF8]">kn</span>
-                    </div>
-                    <div className="text-[9px] font-semibold text-[#F59E0B]">
-                      {slot.windDir} · G{slot.gustKn} · {slot.rainMm}mm
-                    </div>
+                    <div>{slot.label}</div>
+                    <div className="text-xs leading-tight">{wx?.emoji ?? '⛅'}</div>
+                    <div className="text-[8px] text-[#38BDF8]">{slot.windKn}k</div>
                   </button>
                 );
               })}
             </div>
+
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <label htmlFor="wx-condition-select" className="sr-only">
+                Weather condition
+              </label>
+              <select
+                id="wx-condition-select"
+                value={activeSlot.weatherLabel}
+                onChange={(e) => {
+                  const nextLabel = e.target.value as MetOfficeWeatherLabel;
+                  updateSelectedSlot({
+                    weatherLabel: nextLabel,
+                    note: MET_OFFICE_WEATHER[nextLabel]?.note ?? activeSlot.note,
+                  });
+                }}
+                className="min-w-0 flex-1 rounded border border-[#F59E0B]/40 bg-[#090A0D] px-1.5 py-1 text-[10px] text-[#F8FAFC]"
+              >
+                {WEATHER_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {MET_OFFICE_WEATHER[opt].emoji} {opt}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => stepBaro(-2)}
+                className="cursor-pointer rounded border border-[#EF4444]/60 bg-[#240B0E] px-1.5 py-1 font-mono text-[9px] font-bold text-[#EF4444]"
+              >
+                -2hPa
+              </button>
+              <button
+                type="button"
+                onClick={() => stepBaro(2)}
+                className="cursor-pointer rounded border border-[#22C55E]/60 bg-[#09150E] px-1.5 py-1 font-mono text-[9px] font-bold text-[#22C55E]"
+              >
+                +2hPa
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] px-2 py-1 text-[11px]">
-            <div>
-              <span className="font-bold text-[#F59E0B]">MSI &amp; SHOCK: </span>
-              <span
-                className={`font-bold ${
-                  telemetry.shockG >= 2.0 ? 'text-[#EF4444]' : 'text-[#22C55E]'
-                }`}
-              >
-                {telemetry.shockG.toFixed(1)}G
-              </span>
-              <span className="ml-2 text-[9px] text-[#38BDF8]">
-                NAVTEX 518/490 kHz · Alert: {alert} · Starlink OFF
-              </span>
+          <div className="flex flex-col gap-1.5">
+            <BarometerGauge
+              hpa={unified.baroHpa}
+              trend={unified.baroTrend}
+              history3h={unified.baroHistory3h}
+            />
+            <div className="rounded-lg border border-[#F59E0B]/30 bg-[#0D0E12] p-2 font-mono text-[9px]">
+              <div className="flex justify-between">
+                <span className="text-[#94A3B8]">ALERT / SHOAL</span>
+                <span className="font-bold text-[#F8FAFC]">
+                  {alert} · {shoal.alertLevel}
+                </span>
+              </div>
+              <div className="mt-0.5 flex justify-between">
+                <span className="text-[#94A3B8]">SET / DRIFT</span>
+                <span className="text-[#38BDF8]">
+                  {String(Math.round(setDrift.setDeg)).padStart(3, '0')}° ·{' '}
+                  {setDrift.driftKn.toFixed(1)}k
+                </span>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                onNotify('MOB drill logged in preview only. No distress/DSC signal transmitted.')
-              }
-              className="min-h-7 cursor-pointer rounded-lg border border-[#EF4444] bg-[#240B0E] px-2 text-[10px] font-extrabold text-[#EF4444]"
-            >
-              MOB MARK
-            </button>
           </div>
-        </>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-between rounded-lg border border-[#22C55E]/40 bg-[#070B10] p-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-bold text-[#22C55E]">
+              {activeSat.step} · {activeSat.satSource} · IR {activeSat.irTemp}
+            </span>
+            <div className="flex gap-1">
+              {satFrames.map((frame, idx) => (
+                <button
+                  key={frame.step}
+                  type="button"
+                  onClick={() => setSatIdx(idx)}
+                  className={`cursor-pointer rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                    idx === satIdx % satFrames.length
+                      ? 'border-[#22C55E] bg-[#22C55E] text-[#090A0D]'
+                      : 'border-[#22C55E]/40 bg-[#090A0D] text-[#22C55E]'
+                  }`}
+                >
+                  {frame.step}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <svg viewBox="0 0 320 120" className="my-1 h-28 w-full rounded bg-[#05080D]">
+            <rect x="0" y="0" width="320" height="120" fill="#05080D" />
+            <ellipse
+              cx={160 + activeSat.frontOffsetX}
+              cy={activeSat.cloudBandY}
+              rx="95"
+              ry="22"
+              fill="#38BDF8"
+              fillOpacity="0.22"
+              stroke="#38BDF8"
+              strokeDasharray="4 3"
+            />
+            <text x="12" y="18" fontSize="9" fill="#94A3B8" className="font-mono">
+              {activeSatWx.emoji} {activeSat.weatherLabel} · RAIN {activeSat.rainMm}mm/h
+            </text>
+          </svg>
+
+          <div className="truncate font-mono text-[10px] text-[#F8FAFC]">{activeSat.summary}</div>
+        </div>
       )}
 
-      <div
-        className={`mt-1 border-t border-[#F59E0B]/30 pt-0.5 text-center text-[10px] font-bold ${
-          effectiveStale ? 'text-[#EF4444]' : 'text-[#22C55E]'
-        }`}
-      >
-        {telemetryStatus} · {weatherTransport.toUpperCase()}
+      <div className="truncate border-t border-[#F59E0B]/30 pt-1 font-mono text-[10px] font-bold text-[#38BDF8]">
+        {telemetryStatus} · {source} · {lastApiSyncUtc}
       </div>
     </div>
   );
