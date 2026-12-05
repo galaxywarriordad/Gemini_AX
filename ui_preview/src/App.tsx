@@ -22,8 +22,14 @@ import {
 } from '@/components/Monitor2Views';
 import { OpenCpnProfileView } from '@/components/OpenCpnProfileView';
 import { PumpsAndWaterView } from '@/components/PumpsAndWaterView';
+import { UkmoMarineSubscreen } from '@/components/UkmoMarineSubscreen';
 import { VesselSubsystemsPanel } from '@/components/VesselSubsystemsPanel';
 import { WeatherForecastPanel } from '@/components/WeatherForecastPanel';
+import {
+  formatKindleUkmoText,
+  loadUkmoManifest,
+  type UkmoManifest,
+} from '@/lib/metOfficeMarine';
 import {
   button,
   rails,
@@ -49,6 +55,18 @@ function App() {
   const [notice, setNotice] = useState('');
   const [playing, setPlaying] = useState(true);
   const [refresh, setRefresh] = useState('14:32:08');
+  const [ukmoManifest, setUkmoManifest] = useState<UkmoManifest | null>(null);
+  const [offshoreMode, setOffshoreMode] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadUkmoManifest().then((m) => {
+      if (active) setUkmoManifest(m);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [navProfile, setNavProfile] = useState<NavProfile>({
     orientation: 'North-Up',
@@ -169,6 +187,7 @@ function App() {
         'Charts',
         'Helm',
         'Weather',
+        'UKMO',
         'Water/Pumps',
         'OpenCPN',
         'Vessels & Supplies',
@@ -690,6 +709,24 @@ function App() {
                           onNotify={notify}
                         />
                       )}
+                      {secondary === 'UKMO' && (
+                        <UkmoMarineSubscreen
+                          telemetry={telemetry}
+                          staleFeed={staleFeed}
+                          telemetryStatus={telemetryStatus}
+                          offshoreMode={offshoreMode}
+                          onToggleOffshoreMode={() => {
+                            const next = !offshoreMode;
+                            setOffshoreMode(next);
+                            notify(
+                              next
+                                ? 'Starlink Offshore ($6/GB) guard ON: upstream links suppressed, local cache only.'
+                                : 'Starlink Coastal/Cache mode active.'
+                            );
+                          }}
+                          onNotify={notify}
+                        />
+                      )}
                       {secondary === 'Water/Pumps' && (
                         <PumpsAndWaterView
                           telemetry={telemetry}
@@ -750,6 +787,16 @@ function App() {
                 refresh={refresh}
                 telemetry={telemetry}
                 docked={docked}
+                offshoreMode={offshoreMode}
+                ukmoSummary={
+                  ukmoManifest
+                    ? formatKindleUkmoText({
+                        manifest: ukmoManifest,
+                        telemetry,
+                        offshoreMode,
+                      })
+                    : undefined
+                }
                 onRefresh={() => {
                   const now = new Date().toTimeString().slice(0, 8);
                   setRefresh(now);
