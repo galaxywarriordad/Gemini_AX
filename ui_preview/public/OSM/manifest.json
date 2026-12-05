@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 2,
+  "source": "osm",
+  "defaultZoom": 12,
+  "allowedZooms": [
+    10,
+    12,
+    14,
+    16,
+    18
+  ],
+  "oceanFallbackZooms": [
+    8
+  ],
+  "bounds": {
+    "west": -11.25,
+    "south": 40.979898,
+    "east": 11.25,
+    "north": 55.776573
+  },
+  "shards": [
+    {
+      "id": "passage_z10_z16",
+      "band": "passage",
+      "url": "./shards/passage_z10_z16.json",
+      "zooms": [
+        10,
+        12,
+        13,
+        14,
+        15,
+        16
+      ],
+      "wgs84_bounds": {
+        "west": -8.4375,
+        "south": 47.040182,
+        "east": 5.625,
+        "north": 52.48278
+      },
+      "slice_count": 50
+    },
+    {
+      "id": "detail_z18",
+      "band": "detail",
+      "url": "./shards/detail_z18.json",
+      "zooms": [
+        18
+      ],
+      "wgs84_bounds": {
+        "west": -1.321106,
+        "south": 50.751228,
+        "east": -0.909119,
+        "north": 50.861444
+      },
+      "slice_count": 42
+    },
+    {
+      "id": "ocean_z08",
+      "band": "ocean_fallback",
+      "url": "./shards/ocean_z08.json",
+      "zooms": [
+        8
+      ],
+      "wgs84_bounds": {
+        "west": -11.25,
+        "south": 40.979898,
+        "east": 11.25,
+        "north": 55.776573
+      },
+      "slice_count": 1
+    }
+  ]
+}
