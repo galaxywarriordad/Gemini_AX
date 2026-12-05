@@ -16,13 +16,13 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import hashlib
 import html
 import json
 import math
 import os
 import re
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -39,10 +39,24 @@ SOLENT_DEFAULT = {
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0.0.0 Safari/537.36 GeminiAX-MarineCache/1.0"
+    "Chrome/131.0.0.0 Safari/537.36 GeminiAX-MarineCache/1.1"
 )
 
-# Sea-area & NAVTEX transmitter lookup regions (bounding boxes in WGS84)
+CHROME_NOISE = {
+    "skip to main content",
+    "weather & climate",
+    "research programmes",
+    "services",
+    "about us",
+    "careers",
+    "menu",
+    "search site search",
+    "back",
+    "everything you need to know about the forecast, and making the most of the weather.",
+    "find a forecast",
+    "warnings & advice",
+}
+
 GEO_REGIONS: List[Dict[str, Any]] = [
     {
         "id": "solent_wight",
@@ -55,7 +69,6 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "inshoreArea": "Lyme Regis to Selsey Bill",
         "highSeasArea": "METAREA 1 · Wight / Northern Biscay",
         "beachArea": "Portsmouth / Cowes / Hurst Point",
-        "beachSlug": "portsmouth",
         "transmitter": "Niton [I] · 518 kHz",
         "obsStations": ["Chimet", "St Catherine's Point", "Hurst Spit"],
     },
@@ -70,7 +83,6 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "inshoreArea": "Start Point to Lyme Regis",
         "highSeasArea": "METAREA 1 · Portland / Plymouth",
         "beachArea": "Weymouth / Portland Harbour",
-        "beachSlug": "weymouth",
         "transmitter": "Niton [I] · 518 kHz",
         "obsStations": ["Portland Bill", "Weymouth", "Lyme Regis"],
     },
@@ -85,7 +97,6 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "inshoreArea": "Land's End to Start Point",
         "highSeasArea": "METAREA 1 · Plymouth / Biscay",
         "beachArea": "Plymouth Sound / Falmouth",
-        "beachSlug": "plymouth",
         "transmitter": "Niton [I] / Corsen [A] · 518 kHz",
         "obsStations": ["Plymouth", "Camborne", "Seven Stones LV"],
     },
@@ -100,7 +111,6 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "inshoreArea": "Selsey Bill to North Foreland",
         "highSeasArea": "METAREA 1 · Dover / Thames",
         "beachArea": "Dover / Eastbourne / Brighton",
-        "beachSlug": "dover",
         "transmitter": "North Foreland [G] · 518 kHz",
         "obsStations": ["Dover", "Sandettie LV", "Greenwich LV"],
     },
@@ -115,7 +125,6 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "inshoreArea": "North Foreland to Harwich",
         "highSeasArea": "METAREA 1 · Thames / Humber",
         "beachArea": "Southend / Walton-on-the-Naze",
-        "beachSlug": "southend-on-sea",
         "transmitter": "North Foreland [G] · 518 kHz",
         "obsStations": ["Shoeburyness", "Walton", "Harwich"],
     },
@@ -130,7 +139,6 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "inshoreArea": "Offshore (>12 nm · Refer to High Seas)",
         "highSeasArea": "METAREA 2 · Sole & Biscay North",
         "beachArea": "Offshore Passage (No Beach)",
-        "beachSlug": "",
         "transmitter": "Corsen [A] / Niton [I] · 518 kHz",
         "obsStations": ["Brittany Buoy 62163", "Gascogne Buoy 62001"],
     },
@@ -331,7 +339,6 @@ def resolve_geo_context(lat: Optional[float], lon: Optional[float]) -> Dict[str,
             break
 
     if matched is None:
-        # Fallback to nearest region centroid
         best_dist = float("inf")
         for reg in GEO_REGIONS:
             clat = 0.5 * (reg["lat_min"] + reg["lat_max"])
@@ -342,7 +349,6 @@ def resolve_geo_context(lat: Optional[float], lon: Optional[float]) -> Dict[str,
                 matched = reg
 
     assert matched is not None
-    # Dynamic +/- 2.0 deg lat, +/- 3.0 deg lon bbox around vessel fix
     bbox = [
         [round(use_lat - 2.0, 4), round(use_lon - 3.0, 4)],
         [round(use_lat + 2.0, 4), round(use_lon + 3.0, 4)],
@@ -366,26 +372,37 @@ def resolve_geo_context(lat: Optional[float], lon: Optional[float]) -> Dict[str,
     }
 
 
-def http_get_bytes(url: str, timeout: int = 18) -> Tuple[Optional[bytes], Dict[str, str], Optional[str]]:
+def http_get_bytes(url: str, timeout: int = 18) -> Tuple[Optional[bytes], Dict[str, str], Optional[str], int]:
+    """Returns (decoded_bytes, headers, error, wire_bytes)."""
     req = urllib.request.Request(
         url,
         headers={
             "User-Agent": USER_AGENT,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/png,*/*;q=0.8",
             "Accept-Language": "en-GB,en;q=0.9",
+            "Accept-Encoding": "gzip",
         },
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = resp.read()
+            raw = resp.read()
+            wire_len = len(raw)
             headers = {k.lower(): v for k, v in resp.headers.items()}
-            return data, headers, None
+            encoding = headers.get("content-encoding", "").lower()
+            if "gzip" in encoding or raw[:2] == b"\x1f\x8b":
+                try:
+                    data = gzip.decompress(raw)
+                except Exception:
+                    data = raw
+            else:
+                data = raw
+            return data, headers, None, wire_len
     except urllib.error.HTTPError as e:
-        return None, {}, f"HTTP {e.code}: {e.reason}"
+        return None, {}, f"HTTP {e.code}: {e.reason}", 0
     except urllib.error.URLError as e:
-        return None, {}, f"URL error: {e.reason}"
+        return None, {}, f"URL error: {e.reason}", 0
     except Exception as e:
-        return None, {}, f"Error: {e}"
+        return None, {}, f"Error: {e}", 0
 
 
 def atomic_write_bytes(path: Path, data: bytes) -> bool:
@@ -402,31 +419,46 @@ def atomic_write_bytes(path: Path, data: bytes) -> bool:
     return True
 
 
+def filter_chrome(lines: List[str]) -> List[str]:
+    cleaned: List[str] = []
+    for line in lines:
+        low = line.lower().strip()
+        if low in CHROME_NOISE:
+            continue
+        if low.startswith("select the inshore area show all areas"):
+            continue
+        if low.startswith("select a sea area show all areas"):
+            continue
+        cleaned.append(line)
+    return cleaned
+
+
 def extract_section_lines(lines: List[str], keywords: List[str], window: int = 14) -> List[str]:
+    usable = filter_chrome(lines)
+    if not usable:
+        usable = lines
     lower_kws = [k.lower() for k in keywords]
-    for idx, line in enumerate(lines):
+    for idx, line in enumerate(usable):
+        low = line.lower()
+        if any(kw in low for kw in lower_kws) and len(line) < 160:
+            end = min(len(usable), idx + window)
+            return usable[idx:end]
+    for idx, line in enumerate(usable):
         low = line.lower()
         if any(kw in low for kw in lower_kws):
-            end = min(len(lines), idx + window)
-            return lines[idx:end]
-    return lines[: min(len(lines), window)]
+            end = min(len(usable), idx + window)
+            return usable[idx:end]
+    return usable[: min(len(usable), window)]
 
 
 def discover_chart_image_urls(html_text: str, page_url: str) -> List[str]:
     urls: List[str] = []
-    # Match img src, data-src, srcset, or JSON asset URLs
-    patterns = [
-        r"""(?:src|data-src)=["']([^"']+\.(?:png|jpg|jpeg|gif|webp)(?:\?[^"']*)?)["']""",
-        r"""https?://[^"'\s<>]+\.(?:png|jpg|jpeg|webp)(?:\?[^"'\s<>]*)?""",
-    ]
-    for pat in patterns:
-        for m in re.finditer(pat, html_text, re.IGNORECASE):
-            raw_u = m.group(1) if m.lastindex else m.group(0)
-            full_u = urllib.parse.urljoin(page_url, html.unescape(raw_u))
-            if any(skip in full_u.lower() for skip in ("logo", "icon", "favicon", "sprite", "avatar")):
-                continue
-            if full_u not in urls:
-                urls.append(full_u)
+    for m in re.finditer(r'https?://[^\s"\'<>]+\.(?:png|jpg|jpeg|gif|webp)(?:\?[^\s"\'<>]*)?', html_text, re.IGNORECASE):
+        full_u = urllib.parse.urljoin(page_url, html.unescape(m.group(0)))
+        if any(skip in full_u.lower() for skip in ("logo", "icon", "favicon", "sprite", "avatar")):
+            continue
+        if full_u not in urls:
+            urls.append(full_u)
     return urls
 
 
@@ -455,7 +487,7 @@ def fetch_bulletins(
     for ep in BULLETIN_ENDPOINTS:
         bid = ep["id"]
         url = ep["url"]
-        raw_bytes, headers, err = http_get_bytes(url)
+        raw_bytes, headers, err, wire_len = http_get_bytes(url)
         now_iso = utc_now_iso()
 
         if raw_bytes is None:
@@ -495,6 +527,7 @@ def fetch_bulletins(
             "fetchedAtUtc": now_iso,
             "lastAttemptUtc": now_iso,
             "maxAgeMin": ep["maxAgeMin"],
+            "wireBytes": wire_len,
             "changed": changed,
             "digest": digest,
             "localFile": f"ukmo_cache/{txt_path.name}",
@@ -524,7 +557,7 @@ def fetch_layers(
             continue
 
         now_iso = utc_now_iso()
-        raw_bytes, headers, err = http_get_bytes(layer["baseUrl"])
+        raw_bytes, headers, err, wire_len = http_get_bytes(layer["baseUrl"])
         if raw_bytes is None:
             prior = results.get(lid, {})
             results[lid] = {
@@ -544,9 +577,8 @@ def fetch_layers(
         candidate_imgs = discover_chart_image_urls(html_text, layer["baseUrl"])
         cached_images: List[str] = []
 
-        # Cache up to 4 chart/synoptic raster assets when exposed in page HTML (e.g. surface-pressure)
         for idx, img_url in enumerate(candidate_imgs[:4]):
-            img_bytes, _, img_err = http_get_bytes(img_url)
+            img_bytes, _, img_err, _ = http_get_bytes(img_url)
             if img_bytes and len(img_bytes) > 1024:
                 ext = ".png"
                 low_u = img_url.lower()
@@ -575,6 +607,7 @@ def fetch_layers(
             "fetchedAtUtc": now_iso,
             "lastAttemptUtc": now_iso,
             "maxAgeMin": layer["maxAgeMin"],
+            "wireBytes": wire_len,
             "cachedImages": cached_images,
             "candidateImageCount": len(candidate_imgs),
             "summaryLines": summary_lines,
@@ -584,8 +617,8 @@ def fetch_layers(
 
 
 def build_kindle_summary(geo: Dict[str, Any], bulletins: Dict[str, Any], fetched_at: str) -> str:
-    inshore_lines = bulletins.get("inshore", {}).get("lines", [])
-    shipping_lines = bulletins.get("shipping", {}).get("lines", [])
+    inshore_lines = filter_chrome(bulletins.get("inshore", {}).get("lines", []))
+    shipping_lines = filter_chrome(bulletins.get("shipping", {}).get("lines", []))
     inshore_snip = " ".join(inshore_lines[:3])[:140] if inshore_lines else "Inshore bulletin pending sync."
     shipping_snip = " ".join(shipping_lines[:3])[:140] if shipping_lines else "Shipping bulletin pending sync."
     lat_str = f"{abs(geo['lat']):.2f}{'N' if geo['lat'] >= 0 else 'S'}"
@@ -658,8 +691,11 @@ def main() -> int:
     )
 
     now_iso = utc_now_iso()
+    total_wire_bytes = sum(int(v.get("wireBytes", 0) or 0) for v in layers.values()) + sum(
+        int(v.get("wireBytes", 0) or 0) for v in bulletins.values()
+    )
     manifest: Dict[str, Any] = {
-        "schemaVersion": "1.0.0",
+        "schemaVersion": "1.1.0",
         "fetchedAtUtc": now_iso,
         "syncTier": args.tier,
         "schedulePolicy": {
@@ -668,6 +704,11 @@ def main() -> int:
             "synopticMinutes": 180,
             "bulletinsMinutes": 360,
             "preDepartureFullCheck": True,
+        },
+        "transferStats": {
+            "wireBytes": total_wire_bytes,
+            "wireKiB": round(total_wire_bytes / 1024.0, 2),
+            "gzipRequested": True,
         },
         "geoContext": geo,
         "layers": layers,
@@ -683,6 +724,7 @@ def main() -> int:
     print(f"[ukmo_cache] Geo: {geo['regionLabel']} ({geo['lat']}, {geo['lon']}) [{geo['source']}]")
     print(f"[ukmo_cache] Area: {geo['shippingArea']} | Inshore: {geo['inshoreArea']} | TX: {geo['transmitter']}")
     print(f"[ukmo_cache] Departure Ready: {dep['departureReady']} | Issues: {dep['issues'] or 'None'}")
+    print(f"[ukmo_cache] Wire bytes: {total_wire_bytes} ({round(total_wire_bytes / 1024.0, 1)} KiB, gzip enabled)")
     print(f"[ukmo_cache] Manifest written: {manifest_path}")
     return 0
 
