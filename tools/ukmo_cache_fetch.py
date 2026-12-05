@@ -39,7 +39,7 @@ SOLENT_DEFAULT = {
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0.0.0 Safari/537.36 GeminiAX-MarineCache/1.2"
+    "Chrome/131.0.0.0 Safari/537.36 GeminiAX-MarineCache/1.3"
 )
 
 CHROME_NOISE = {
@@ -88,7 +88,9 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "lon_min": -1.85,
         "lon_max": -0.60,
         "shippingArea": "Wight",
+        "adjacentShipping": ["Portland", "Dover"],
         "inshoreArea": "Lyme Regis to Selsey Bill",
+        "adjacentInshore": ["Start Point to Lyme Regis", "Selsey Bill to North Foreland"],
         "highSeasArea": "METAREA 1 · Wight / Northern Biscay",
         "beachArea": "Portsmouth / Cowes / Hurst Point",
         "transmitter": "Niton [I] · 518 kHz",
@@ -102,7 +104,9 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "lon_min": -3.60,
         "lon_max": -1.85,
         "shippingArea": "Portland",
+        "adjacentShipping": ["Wight", "Plymouth"],
         "inshoreArea": "Start Point to Lyme Regis",
+        "adjacentInshore": ["Lyme Regis to Selsey Bill", "Land's End to Start Point"],
         "highSeasArea": "METAREA 1 · Portland / Plymouth",
         "beachArea": "Weymouth / Portland Harbour",
         "transmitter": "Niton [I] · 518 kHz",
@@ -116,7 +120,9 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "lon_min": -6.20,
         "lon_max": -3.60,
         "shippingArea": "Plymouth",
+        "adjacentShipping": ["Portland", "Sole"],
         "inshoreArea": "Land's End to Start Point",
+        "adjacentInshore": ["Start Point to Lyme Regis"],
         "highSeasArea": "METAREA 1 · Plymouth / Biscay",
         "beachArea": "Plymouth Sound / Falmouth",
         "transmitter": "Niton [I] / Corsen [A] · 518 kHz",
@@ -130,7 +136,9 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "lon_min": -0.60,
         "lon_max": 2.10,
         "shippingArea": "Dover",
+        "adjacentShipping": ["Wight", "Thames"],
         "inshoreArea": "Selsey Bill to North Foreland",
+        "adjacentInshore": ["Lyme Regis to Selsey Bill", "North Foreland to Harwich"],
         "highSeasArea": "METAREA 1 · Dover / Thames",
         "beachArea": "Dover / Eastbourne / Brighton",
         "transmitter": "North Foreland [G] · 518 kHz",
@@ -144,7 +152,9 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "lon_min": 0.40,
         "lon_max": 2.40,
         "shippingArea": "Thames",
+        "adjacentShipping": ["Dover", "Humber"],
         "inshoreArea": "North Foreland to Harwich",
+        "adjacentInshore": ["Selsey Bill to North Foreland"],
         "highSeasArea": "METAREA 1 · Thames / Humber",
         "beachArea": "Southend / Walton-on-the-Naze",
         "transmitter": "North Foreland [G] · 518 kHz",
@@ -157,14 +167,59 @@ GEO_REGIONS: List[Dict[str, Any]] = [
         "lat_max": 49.60,
         "lon_min": -10.50,
         "lon_max": -3.00,
-        "shippingArea": "Sole / Biscay",
+        "shippingArea": "Sole",
+        "adjacentShipping": ["Plymouth", "Fastnet"],
         "inshoreArea": "Offshore (>12 nm · Refer to High Seas)",
+        "adjacentInshore": ["Land's End to Start Point"],
         "highSeasArea": "METAREA 2 · Sole & Biscay North",
         "beachArea": "Offshore Passage (No Beach)",
         "transmitter": "Corsen [A] / Niton [I] · 518 kHz",
         "obsStations": ["Brittany Buoy 62163", "Gascogne Buoy 62001"],
     },
 ]
+
+KNOWN_AREAS = [
+    "Wight", "Portland", "Plymouth", "Dover", "Thames", "Humber", "Sole",
+    "Fastnet", "Irish Sea", "Lundy", "Shannon", "Rockall", "Malin", "Hebrides",
+    "Bailey", "Fair Isle", "Faeroes", "Southeast Iceland", "Utsire", "Forties",
+    "Cromarty", "Forth", "Tyne", "Dogger", "Fisher", "German Bight",
+]
+
+WIND_DIR_MAP: Dict[str, str] = {
+    "north-northeast": "NNE",
+    "north northeast": "NNE",
+    "north-northwest": "NNW",
+    "north northwest": "NNW",
+    "northeast": "NE",
+    "northwest": "NW",
+    "east-northeast": "ENE",
+    "east northeast": "ENE",
+    "east-southeast": "ESE",
+    "east southeast": "ESE",
+    "south-southeast": "SSE",
+    "south southeast": "SSE",
+    "south-southwest": "SSW",
+    "south southwest": "SSW",
+    "west-southwest": "WSW",
+    "west southwest": "WSW",
+    "west-northwest": "WNW",
+    "west northwest": "WNW",
+    "southeast": "SE",
+    "southwest": "SW",
+    "northeasterly": "NE",
+    "northwesterly": "NW",
+    "southeasterly": "SE",
+    "southwesterly": "SW",
+    "northerly": "N",
+    "easterly": "E",
+    "southerly": "S",
+    "westerly": "W",
+    "north": "N",
+    "east": "E",
+    "south": "S",
+    "west": "W",
+    "variable": "VARIABLE",
+}
 
 UKV_LAYERS: List[Dict[str, Any]] = [
     {
@@ -384,7 +439,9 @@ def resolve_geo_context(lat: Optional[float], lon: Optional[float]) -> Dict[str,
         "regionId": matched["id"],
         "regionLabel": matched["label"],
         "shippingArea": matched["shippingArea"],
+        "adjacentShipping": matched.get("adjacentShipping", []),
         "inshoreArea": matched["inshoreArea"],
+        "adjacentInshore": matched.get("adjacentInshore", []),
         "highSeasArea": matched["highSeasArea"],
         "beachArea": matched["beachArea"],
         "transmitter": matched["transmitter"],
@@ -478,6 +535,400 @@ def extract_section_lines(
     return usable[: min(len(usable), window)]
 
 
+def _parse_met_time(time_str: str, date_str: Optional[str], fallback_dt: dt.datetime) -> str:
+    hh, mm = 0, 0
+    m_hm = re.match(r"^(\d{1,2}):(\d{2})$", time_str.strip())
+    if m_hm:
+        hh = min(23, int(m_hm.group(1)))
+        mm = min(59, int(m_hm.group(2)))
+    base_date = fallback_dt.date()
+    if date_str:
+        m_d = re.search(r"(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})", date_str)
+        if m_d:
+            try:
+                parsed_d = dt.datetime.strptime(
+                    f"{int(m_d.group(1)):02d} {m_d.group(2).title()} {m_d.group(3)}",
+                    "%d %b %Y",
+                ).date()
+                base_date = parsed_d
+            except ValueError:
+                pass
+    return dt.datetime(
+        base_date.year, base_date.month, base_date.day, hh, mm, tzinfo=dt.timezone.utc
+    ).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def extract_timing_and_synopsis(lines: List[str], fetched_at_utc: str) -> Tuple[Dict[str, Any], Optional[str]]:
+    clean = filter_chrome(lines)
+    joined = " ".join(clean)
+    try:
+        fetched_dt = dt.datetime.strptime(fetched_at_utc, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=dt.timezone.utc
+        )
+    except ValueError:
+        fetched_dt = dt.datetime.now(dt.timezone.utc)
+
+    issued_at_utc = fetched_at_utc
+    valid_from_utc: Optional[str] = None
+    valid_to_utc: Optional[str] = None
+    window_label: Optional[str] = None
+
+    m_issued = re.search(
+        r"issued\s+at[:\s]+(\d{1,2}:\d{2})\s*\(?utc\)?(?:\s+on\s+([A-Za-z]+\s+\d{1,2}\s+[A-Za-z]{3}\s+\d{4}))?",
+        joined,
+        re.IGNORECASE,
+    )
+    if m_issued:
+        issued_at_utc = _parse_met_time(m_issued.group(1), m_issued.group(2), fetched_dt)
+
+    m_period = re.search(
+        r"(?:for\s+the\s+period\s+)?(\d{1,2}:\d{2})\s*\(?utc\)?\s+on\s+([A-Za-z]+\s+\d{1,2}\s+[A-Za-z]{3}\s+\d{4})\s+to\s+(\d{1,2}:\d{2})\s*\(?utc\)?\s+on\s+([A-Za-z]+\s+\d{1,2}\s+[A-Za-z]{3}\s+\d{4})",
+        joined,
+        re.IGNORECASE,
+    )
+    if m_period:
+        t1, d1, t2, d2 = m_period.groups()
+        valid_from_utc = _parse_met_time(t1, d1, fetched_dt)
+        valid_to_utc = _parse_met_time(t2, d2, fetched_dt)
+        window_label = f"{t1} UTC {d1} to {t2} UTC {d2}"
+    elif "24 hour forecast" in joined.lower():
+        window_label = "24h Forecast + Outlook"
+
+    general_synopsis: Optional[str] = None
+    for idx, line in enumerate(clean):
+        low = line.lower()
+        if "general synopsis" in low or "general situation" in low:
+            chunk = clean[idx : min(len(clean), idx + 4)]
+            syn_text = " ".join(chunk)
+            general_synopsis = syn_text[:420]
+            break
+
+    return (
+        {
+            "issuedAtUtc": issued_at_utc,
+            "validFromUtc": valid_from_utc,
+            "validToUtc": valid_to_utc,
+            "windowLabel": window_label,
+        },
+        general_synopsis,
+    )
+
+
+def _extract_wind_dir(text: str) -> Optional[str]:
+    low = text.lower()
+    for phrase in sorted(WIND_DIR_MAP.keys(), key=len, reverse=True):
+        if re.search(r"\b" + re.escape(phrase) + r"\b", low):
+            return WIND_DIR_MAP[phrase]
+    return None
+
+
+def _extract_force_range(text: str) -> Tuple[Optional[int], Optional[int]]:
+    low = text.lower()
+    forces: List[int] = []
+    for m in re.finditer(r"\bforce\s+(\d{1,2})(?:\s*(?:to|-|or)\s*(\d{1,2}))?\b", low):
+        forces.append(int(m.group(1)))
+        if m.group(2):
+            forces.append(int(m.group(2)))
+    if not forces and any(k in low for k in ("wind", "variable", "breeze", "gale", "storm", "calm")):
+        for m in re.finditer(r"\b([0-9]|1[0-2])\s*(?:to|-|or)\s*([0-9]|1[0-2])\b", low):
+            forces.append(int(m.group(1)))
+            forces.append(int(m.group(2)))
+    if not forces:
+        return None, None
+    clamped = [max(0, min(12, f)) for f in forces]
+    return min(clamped), max(clamped)
+
+
+def _extract_shift(text: str) -> Dict[str, Optional[str]]:
+    low = text.lower()
+    for pat, kind in [
+        (r"\b(backing\s+[a-z\-]+(?:\s+(?:or\s+[a-z\-]+\s+)?\d{1,2}\s*(?:to|or)\s*\d{1,2})?)\b", "backing"),
+        (r"\b(veering\s+[a-z\-]+(?:\s+(?:or\s+[a-z\-]+\s+)?\d{1,2}\s*(?:to|or)\s*\d{1,2})?)\b", "veering"),
+        (r"\b(becoming\s+[a-z\-]+(?:\s+(?:or\s+[a-z\-]+\s+)?\d{1,2}\s*(?:to|or)\s*\d{1,2})?)\b", "steady"),
+    ]:
+        m = re.search(pat, low)
+        if m:
+            raw_s = m.group(1).strip()
+            resolved_kind = kind
+            if "veer" in raw_s:
+                resolved_kind = "veering"
+            elif "back" in raw_s:
+                resolved_kind = "backing"
+            return {"type": resolved_kind, "raw": raw_s}
+    if "variable" in low:
+        return {"type": "variable", "raw": "variable"}
+    return {"type": None, "raw": None}
+
+
+def _extract_gust_note(text: str) -> Optional[str]:
+    m = re.search(r"([^.!?]*\b(?:gust(?:s|ing)?|occasionally\s+\d{1,2}|squall(?:s|y)?)\b[^.!?]*)", text, re.IGNORECASE)
+    return m.group(1).strip() if m else None
+
+
+def _extract_sea_state(text: str) -> Tuple[Optional[str], Optional[str]]:
+    low = text.lower()
+    ordered = [
+        ("Phenomenal", "phenomenal"),
+        ("Very High", "very high"),
+        ("High", "high"),
+        ("Very Rough", "very rough"),
+        ("Rough", "rough"),
+        ("Moderate", "moderate"),
+        ("Slight", "slight"),
+        ("Smooth", "smooth"),
+    ]
+    for label, needle in ordered:
+        if re.search(r"\b" + re.escape(needle) + r"\b", low):
+            m_sent = re.search(
+                r"([^.!?]*\b(?:" + re.escape(needle) + r"|sea\s+state|swell)\b[^.!?]*\.?)",
+                text,
+                re.IGNORECASE,
+            )
+            raw_s = m_sent.group(1).strip() if m_sent else label
+            return label, raw_s
+    return None, None
+
+
+def _extract_weather_tags(text: str) -> Tuple[List[str], Optional[str]]:
+    low = text.lower()
+    rules = [
+        ("Squalls", r"\bsquall(?:s|y)?\b"),
+        ("Thunder", r"\bthunder(?:storm|y)?\b"),
+        ("Fog", r"\bfog(?:gy)?\b"),
+        ("Mist", r"\bmist(?:y)?\b"),
+        ("Drizzle", r"\bdrizzle\b"),
+        ("Showers", r"\bshower(?:s|y)?\b"),
+        ("Rain", r"\brain(?:s|y)?\b"),
+        ("Haze", r"\bhaze\b"),
+        ("Fair", r"\bfair\b"),
+    ]
+    tags: List[str] = []
+    for tag, pat in rules:
+        if re.search(pat, low):
+            tags.append(tag)
+    m_w = re.search(r"([^.!?]*\b(?:" + "|".join(r for _, r in rules) + r")\b[^.!?]*\.?)", low)
+    raw_w = m_w.group(1).strip() if m_w else (", ".join(tags) if tags else None)
+    return tags, raw_w
+
+
+def _extract_visibility(text: str) -> Tuple[Optional[str], Optional[str]]:
+    low = text.lower()
+    for label, pat in [
+        ("Very Poor", r"\bvery poor\b"),
+        ("Fog", r"\bfog\b"),
+        ("Poor", r"\bpoor\b"),
+        ("Moderate", r"\bmoderate\b"),
+        ("Good", r"\bgood\b"),
+    ]:
+        if re.search(pat, low):
+            m_v = re.search(r"([^.!?]*\b(?:visibility|" + pat + r")\b[^.!?]*\.?)", text, re.IGNORECASE)
+            raw_v = m_v.group(1).strip() if m_v else label
+            return label, raw_v
+    return None, None
+
+
+def _parse_block_fields(
+    block_text: str,
+    scope_used: str,
+    source_area_label: str,
+    fallback_applied: bool,
+) -> Dict[str, Any]:
+    wind_dir = _extract_wind_dir(block_text)
+    force_min, force_max = _extract_force_range(block_text)
+    shift = _extract_shift(block_text)
+    gust_note = _extract_gust_note(block_text)
+    sea_state, sea_state_raw = _extract_sea_state(block_text)
+    weather_tags, weather_raw = _extract_weather_tags(block_text)
+    visibility, visibility_raw = _extract_visibility(block_text)
+
+    wind_summary: Optional[str] = None
+    m_wind = re.search(
+        r"([^.!?]*\b(?:wind|variable|force\s+\d|northerly|southerly|easterly|westerly|north|south|east|west)\b[^.!?]*\.?)",
+        block_text,
+        re.IGNORECASE,
+    )
+    if m_wind:
+        wind_summary = m_wind.group(1).strip()
+
+    has_core = any(
+        x is not None for x in (wind_dir, force_min, force_max, sea_state, visibility)
+    )
+
+    return {
+        "hasCoreData": has_core,
+        "scopeUsed": scope_used,
+        "sourceAreaLabel": source_area_label,
+        "fallbackApplied": fallback_applied,
+        "windSummary": wind_summary,
+        "windDir": wind_dir,
+        "forceMin": force_min,
+        "forceMax": force_max,
+        "shift": shift,
+        "gustNote": gust_note,
+        "seaState": sea_state,
+        "seaStateRaw": sea_state_raw,
+        "weatherTags": weather_tags,
+        "weatherRaw": weather_raw,
+        "visibility": visibility,
+        "visibilityRaw": visibility_raw,
+    }
+
+
+def _find_area_slice_text(clean_lines: List[str], area_name: str, window: int = 12) -> Optional[str]:
+    target = area_name.strip().lower()
+    if not target:
+        return None
+    for idx, line in enumerate(clean_lines):
+        low = line.lower().strip()
+        if low == target or low.startswith(target + " ") or (target in low and len(line) < 90):
+            return " ".join(clean_lines[idx : min(len(clean_lines), idx + window)])
+    return None
+
+
+def parse_bulletin_structured(
+    bid: str,
+    lines: List[str],
+    geo: Dict[str, Any],
+    fetched_at_utc: str,
+    matched_lines: List[str],
+) -> Dict[str, Any]:
+    clean = filter_chrome(lines)
+    timing, general_synopsis = extract_timing_and_synopsis(clean, fetched_at_utc)
+
+    primary_key = geo["shippingArea"] if bid != "inshore" else geo["inshoreArea"]
+    adjacent_candidates: List[str] = (
+        list(geo.get("adjacentShipping", []))
+        if bid != "inshore"
+        else list(geo.get("adjacentInshore", []))
+    )
+    for k in KNOWN_AREAS:
+        if k.lower() != primary_key.lower() and k not in adjacent_candidates:
+            adjacent_candidates.append(k)
+
+    areas: Dict[str, Any] = {}
+    primary_parsed: Optional[Dict[str, Any]] = None
+
+    # Tier 1: Exact target area
+    exact_text = _find_area_slice_text(clean, primary_key, window=12)
+    if exact_text:
+        cand = _parse_block_fields(
+            exact_text,
+            scope_used="EXACT_AREA",
+            source_area_label=primary_key,
+            fallback_applied=False,
+        )
+        if cand["hasCoreData"]:
+            primary_parsed = cand
+
+    # Tier 2: Wider / adjacent area escalation if exact area had no core fields
+    if primary_parsed is None:
+        for adj_name in adjacent_candidates:
+            adj_text = _find_area_slice_text(clean, adj_name, window=10)
+            if not adj_text:
+                continue
+            cand = _parse_block_fields(
+                adj_text,
+                scope_used="ADJACENT_REGION",
+                source_area_label=adj_name,
+                fallback_applied=True,
+            )
+            if cand["hasCoreData"]:
+                primary_parsed = cand
+                break
+
+    # Tier 3: Synopsis / bulletin-wide fallback if still empty
+    if primary_parsed is None:
+        syn_pool = " ".join(
+            [s for s in (general_synopsis, " ".join(matched_lines), " ".join(clean[:24])) if s]
+        )
+        cand = _parse_block_fields(
+            syn_pool,
+            scope_used="SYNOPTIC_FALLBACK",
+            source_area_label=geo.get("highSeasArea") or geo.get("regionLabel") or "Synopsis",
+            fallback_applied=True,
+        )
+        primary_parsed = cand
+
+    areas[primary_key] = primary_parsed
+
+    # Also parse any other clearly present known sea areas for multi-area inspection
+    for other_area in KNOWN_AREAS:
+        if other_area.lower() == primary_key.lower() or len(areas) >= 8:
+            continue
+        other_text = _find_area_slice_text(clean, other_area, window=8)
+        if other_text:
+            other_p = _parse_block_fields(
+                other_text,
+                scope_used="EXACT_AREA",
+                source_area_label=other_area,
+                fallback_applied=False,
+            )
+            if other_p["hasCoreData"]:
+                areas[other_area] = other_p
+
+    # Gale / Storm / Strong Wind warning scan
+    scan_corpus = " ".join([general_synopsis or "", " ".join(matched_lines), " ".join(clean[:40])]).lower()
+    matched_keywords: List[str] = []
+    severity = "NONE"
+
+    hazard_checks: List[Tuple[str, str, str]] = [
+        ("STORM", "Hurricane force 12", r"\bhurricane\s+force\s+12\b"),
+        ("STORM", "Violent storm force 11", r"\bviolent\s+storm\s+force\s+11\b"),
+        ("STORM", "Storm force 10", r"\bstorm\s+force\s+10\b"),
+        ("GALE", "Severe gale force 9", r"\bsevere\s+gale\s+force\s+9\b"),
+        ("GALE", "Gale warning / Force 8+", r"\b(?:gale\s+warning|gales?\s+imminent|gale\s+force\s+8|force\s+(?:8|9|10|11|12))\b"),
+        ("STRONG_WIND", "Strong wind / Squalls", r"\b(?:strong\s+wind|force\s+(?:6|7)|squall(?:s|y)?)\b"),
+    ]
+    sev_rank = {"NONE": 0, "STRONG_WIND": 1, "GALE": 2, "STORM": 3}
+
+    for lvl, label_kw, pat in hazard_checks:
+        if re.search(pat, scan_corpus):
+            matched_keywords.append(label_kw)
+            if sev_rank[lvl] > sev_rank[severity]:
+                severity = lvl
+
+    affected_areas: List[str] = []
+    for a_name, a_info in areas.items():
+        a_blob = " ".join(
+            [
+                str(a_info.get("windSummary") or ""),
+                str(a_info.get("gustNote") or ""),
+                " ".join(a_info.get("weatherTags") or []),
+            ]
+        ).lower()
+        f_max = a_info.get("forceMax")
+        if (isinstance(f_max, int) and f_max >= 6) or any(
+            tok in a_blob for tok in ("gale", "storm", "force 8", "force 9", "force 10", "squall")
+        ):
+            affected_areas.append(a_name)
+
+    has_warning = severity != "NONE"
+    headline: Optional[str] = None
+    if has_warning:
+        area_tag = ", ".join(affected_areas[:3]) if affected_areas else primary_key
+        f_min = primary_parsed.get("forceMin")
+        f_max = primary_parsed.get("forceMax")
+        force_tag = (
+            f" F{f_min}-{f_max}"
+            if isinstance(f_min, int) and isinstance(f_max, int)
+            else ""
+        )
+        headline = f"{severity}{force_tag} · {area_tag}"
+
+    return {
+        "timing": timing,
+        "generalSynopsis": general_synopsis,
+        "warnings": {
+            "hasWarning": has_warning,
+            "severity": severity,
+            "matchedKeywords": matched_keywords,
+            "affectedAreas": affected_areas,
+            "headline": headline,
+        },
+        "areas": areas,
+    }
+
+
 def discover_chart_image_urls(html_text: str, page_url: str) -> List[str]:
     urls: List[str] = []
     for m in re.finditer(r'https?://[^\s"\'<>]+\.(?:png|jpg|jpeg|gif|webp)(?:\?[^\s"\'<>]*)?', html_text, re.IGNORECASE):
@@ -557,6 +1008,7 @@ def fetch_bulletins(
             window=14,
             fallback_lines=fallback_map.get(bid),
         )
+        parsed_block = parse_bulletin_structured(bid, lines, geo, now_iso, matched_lines)
         digest = hashlib.sha256("\n".join(matched_lines).encode("utf-8")).hexdigest()[:16]
 
         prev_entry = results.get(bid, {})
@@ -578,6 +1030,7 @@ def fetch_bulletins(
             "digest": digest,
             "localFile": f"ukmo_cache/{txt_path.name}",
             "lines": matched_lines,
+            "parsed": parsed_block,
         }
 
     return results
@@ -668,18 +1121,31 @@ def fetch_layers(
 
 
 def build_kindle_summary(geo: Dict[str, Any], bulletins: Dict[str, Any], fetched_at: str) -> str:
-    inshore_lines = filter_chrome(bulletins.get("inshore", {}).get("lines", []))
-    shipping_lines = filter_chrome(bulletins.get("shipping", {}).get("lines", []))
+    inshore_entry = bulletins.get("inshore", {})
+    shipping_entry = bulletins.get("shipping", {})
+    inshore_lines = filter_chrome(inshore_entry.get("lines", []))
+    shipping_lines = filter_chrome(shipping_entry.get("lines", []))
     inshore_snip = " ".join(inshore_lines[:3])[:140] if inshore_lines else "Inshore bulletin pending sync."
     shipping_snip = " ".join(shipping_lines[:3])[:140] if shipping_lines else "Shipping bulletin pending sync."
     lat_str = f"{abs(geo['lat']):.2f}{'N' if geo['lat'] >= 0 else 'S'}"
     lon_str = f"{abs(geo['lon']):.2f}{'E' if geo['lon'] >= 0 else 'W'}"
-    return (
+
+    warn_headline = None
+    for b_id in ("shipping", "inshore", "high-seas"):
+        w = (bulletins.get(b_id, {}).get("parsed") or {}).get("warnings") or {}
+        if w.get("hasWarning") and w.get("headline"):
+            warn_headline = w["headline"]
+            break
+
+    base = (
         f"UKMO SYNC {fetched_at} | POS {lat_str} {lon_str} ({geo['source']})\n"
         f"AREA: {geo['shippingArea'].upper()} | INSHORE: {geo['inshoreArea']} | TX: {geo['transmitter']}\n"
         f"INSHORE: {inshore_snip}\n"
         f"SHIPPING: {shipping_snip}"
     )
+    if warn_headline:
+        return f"WARN: {warn_headline}\n{base}"
+    return base
 
 
 def evaluate_departure_readiness(manifest: Dict[str, Any]) -> Dict[str, Any]:
@@ -746,7 +1212,7 @@ def main() -> int:
         int(v.get("wireBytes", 0) or 0) for v in bulletins.values()
     )
     manifest: Dict[str, Any] = {
-        "schemaVersion": "1.2.0",
+        "schemaVersion": "1.3.0",
         "fetchedAtUtc": now_iso,
         "syncTier": args.tier,
         "schedulePolicy": {
