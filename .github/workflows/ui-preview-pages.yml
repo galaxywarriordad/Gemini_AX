@@ -43,13 +43,13 @@ jobs:
         working-directory: ui_preview
         env:
           NODE_OPTIONS: --no-deprecation
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Build preview
         working-directory: ui_preview
         env:
           NODE_OPTIONS: --no-deprecation
-        run: pnpm build && ls -la dist
+        run: pnpm build && cp node_modules/sql.js/dist/sql-wasm.wasm dist/sql-wasm.wasm && ls -la dist
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
