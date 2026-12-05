@@ -1,4 +1,14 @@
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+import { normalize360, safeNum } from '@/lib/marineMath';
+
+export type ShardBand = 'passage' | 'detail' | 'ocean_fallback';
+
+export interface Wgs84Bounds {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
 
 export interface MbtilesSliceEntry {
   filename: string;
@@ -20,21 +30,45 @@ export interface MbtilesSliceEntry {
       max_y_xyz: number;
     };
   };
-  wgs84_bounds: {
-    west: number;
-    south: number;
-    east: number;
-    north: number;
-  };
+  wgs84_bounds: Wgs84Bounds;
   tile_count?: number;
   size_bytes?: number;
 }
 
-export interface MbtilesManifest {
-  generated_for_dir?: string;
+export interface ShardIndexEntry {
+  id: string;
+  band: ShardBand | string;
+  url: string;
+  zooms?: number[];
+  wgs84_bounds?: Wgs84Bounds | null;
+  slice_count?: number;
+}
+
+export interface ShardManifest {
+  band?: ShardBand | string;
+  zooms?: number[];
   slice_count?: number;
   total_tiles?: number;
   slices: MbtilesSliceEntry[];
+}
+
+export interface RootLayerManifest {
+  schemaVersion?: number;
+  source?: string;
+  defaultZoom?: number;
+  allowedZooms?: number[];
+  oceanFallbackZooms?: number[];
+  bounds?: Wgs84Bounds | null;
+  shards?: ShardIndexEntry[];
+  slices?: MbtilesSliceEntry[];
+}
+
+export interface LoadedLayerManifest {
+  defaultZoom: number;
+  allowedZooms: number[];
+  bounds: Wgs84Bounds | null;
+  shards: ShardIndexEntry[];
+  inlineSlices: MbtilesSliceEntry[];
 }
 
 export interface ViewportBounds {
@@ -60,6 +94,17 @@ export interface ResolvedTileResult {
   };
 }
 
+export interface SliceManagerOptions {
+  baseDirUrl: string;
+  wasmUrl?: string;
+  maxOpenDbs?: number;
+  maxCachedUrls?: number;
+  includeOceanFallback?: boolean;
+  allowedZooms?: number[];
+}
+
+const DEFAULT_LIVE_ZOOMS = [10, 12, 14, 16, 18];
+
 let sqlPromise: Promise<SqlJsStatic> | null = null;
 
 function getSqlJs(wasmUrl = './sql-wasm.wasm'): Promise<SqlJsStatic> {
@@ -71,28 +116,79 @@ function getSqlJs(wasmUrl = './sql-wasm.wasm'): Promise<SqlJsStatic> {
   return sqlPromise;
 }
 
-export async function loadMbtilesManifest(
+export async function loadRootLayerManifest(
   manifestUrl: string,
-  signal?: AbortSignal
-): Promise<MbtilesManifest | null> {
+  signal?: AbortSignal,
+  includeOceanFallback = false
+): Promise<LoadedLayerManifest | null> {
   try {
     const res = await fetch(manifestUrl, { cache: 'no-cache', signal });
     if (!res.ok) return null;
-    const data = (await res.json()) as MbtilesManifest;
-    if (!Array.isArray(data.slices)) return null;
-    return data;
+    const raw = (await res.json()) as RootLayerManifest;
+
+    const rawAllowed =
+      Array.isArray(raw.allowedZooms) && raw.allowedZooms.length > 0
+        ? raw.allowedZooms.filter(
+            (z): z is number => typeof z === 'number' && Number.isFinite(z)
+          )
+        : DEFAULT_LIVE_ZOOMS;
+
+    const filteredAllowed = includeOceanFallback
+      ? Array.from(new Set([...rawAllowed, ...(raw.oceanFallbackZooms ?? [])])).sort(
+          (a, b) => a - b
+        )
+      : rawAllowed.filter((z) => z !== 8).sort((a, b) => a - b);
+
+    const shards = Array.isArray(raw.shards)
+      ? raw.shards.filter((s) => {
+          if (!s || typeof s.url !== 'string') return false;
+          if (!includeOceanFallback && s.band === 'ocean_fallback') return false;
+          return true;
+        })
+      : [];
+
+    const inlineSlices = Array.isArray(raw.slices)
+      ? raw.slices.filter((sl) => includeOceanFallback || sl.zoom_range?.min !== 8)
+      : [];
+
+    const defaultZoom =
+      typeof raw.defaultZoom === 'number' &&
+      Number.isFinite(raw.defaultZoom) &&
+      (includeOceanFallback || raw.defaultZoom !== 8)
+        ? raw.defaultZoom
+        : filteredAllowed.includes(12)
+          ? 12
+          : (filteredAllowed[0] ?? 12);
+
+    return {
+      defaultZoom,
+      allowedZooms: filteredAllowed.length > 0 ? filteredAllowed : DEFAULT_LIVE_ZOOMS,
+      bounds: raw.bounds ?? null,
+      shards,
+      inlineSlices,
+    };
   } catch {
     return null;
   }
 }
 
-function boundsIntersect(a: ViewportBounds, b: ViewportBounds): boolean {
+function boundsIntersect(a: Wgs84Bounds | null | undefined, b: ViewportBounds): boolean {
+  if (!a) return true;
   return !(
     a.east < b.west ||
     a.west > b.east ||
     a.north < b.south ||
     a.south > b.north
   );
+}
+
+function makeBoundsKey(bounds: ViewportBounds): string {
+  return `${bounds.west.toFixed(3)},${bounds.south.toFixed(3)},${bounds.east.toFixed(3)},${bounds.north.toFixed(3)}`;
+}
+
+function shardMatchesZoom(shard: ShardIndexEntry, z: number): boolean {
+  if (!Array.isArray(shard.zooms) || shard.zooms.length === 0) return true;
+  return shard.zooms.includes(z);
 }
 
 function tileWithinSliceBounds(
@@ -102,6 +198,7 @@ function tileWithinSliceBounds(
   yXyz: number,
   yTms: number
 ): boolean {
+  if (z < slice.zoom_range.min || z > slice.zoom_range.max) return false;
   const tb = slice.tile_bounds;
   if (!tb) return true;
   if (tb.xyz) {
@@ -124,7 +221,7 @@ function tileWithinSliceBounds(
       return false;
     }
   }
-  return z >= slice.zoom_range.min && z <= slice.zoom_range.max;
+  return true;
 }
 
 function detectImageMime(bytes: Uint8Array): string {
@@ -166,41 +263,143 @@ export class MbtilesSliceManager {
   private readonly wasmUrl: string;
   private readonly maxOpenDbs: number;
   private readonly maxCachedUrls: number;
+  private readonly includeOceanFallback: boolean;
+  private readonly allowedZoomSet: Set<number>;
+
   private readonly dbCache = new Map<string, Database>();
   private readonly dbLoading = new Map<string, Promise<Database | null>>();
   private readonly tileCache = new Map<string, ResolvedTileResult | null>();
-  private slices: MbtilesSliceEntry[] = [];
+  private readonly shardCache = new Map<string, MbtilesSliceEntry[]>();
+  private readonly shardLoading = new Map<string, Promise<MbtilesSliceEntry[]>>();
+  private readonly candidateCache = new Map<string, MbtilesSliceEntry[]>();
 
-  constructor(
-    baseDirUrl: string,
-    wasmUrl = './sql-wasm.wasm',
-    maxOpenDbs = 8,
-    maxCachedUrls = 512
-  ) {
-    this.baseDirUrl = baseDirUrl.endsWith('/') ? baseDirUrl : `${baseDirUrl}/`;
-    this.wasmUrl = wasmUrl;
-    this.maxOpenDbs = maxOpenDbs;
-    this.maxCachedUrls = maxCachedUrls;
+  private shardIndex: ShardIndexEntry[] = [];
+  private inlineSlices: MbtilesSliceEntry[] = [];
+
+  constructor(options: SliceManagerOptions) {
+    this.baseDirUrl = options.baseDirUrl.endsWith('/')
+      ? options.baseDirUrl
+      : `${options.baseDirUrl}/`;
+    this.wasmUrl = options.wasmUrl ?? './sql-wasm.wasm';
+    this.maxOpenDbs = options.maxOpenDbs ?? 8;
+    this.maxCachedUrls = options.maxCachedUrls ?? 512;
+    this.includeOceanFallback = options.includeOceanFallback ?? false;
+    this.allowedZoomSet = new Set(
+      (options.allowedZooms ?? DEFAULT_LIVE_ZOOMS).filter(
+        (z) => this.includeOceanFallback || z !== 8
+      )
+    );
   }
 
-  setManifest(manifest: MbtilesManifest | null): void {
-    this.slices = manifest?.slices ?? [];
+  setRootManifest(manifest: LoadedLayerManifest | null): void {
+    this.shardIndex = manifest?.shards ?? [];
+    this.inlineSlices = (manifest?.inlineSlices ?? []).filter((sl) =>
+      this.allowedZoomSet.has(sl.zoom_range.min)
+    );
+    this.candidateCache.clear();
   }
 
-  findMatchingSlices(z: number, bounds: ViewportBounds): MbtilesSliceEntry[] {
-    return this.slices.filter(
+  private resolveShardUrl(url: string): string {
+    if (
+      url.startsWith('http://') ||
+      url.startsWith('https://') ||
+      url.startsWith('/')
+    ) {
+      return url;
+    }
+    const cleaned = url.replace(/^\.\//, '');
+    return `${this.baseDirUrl}${cleaned}`;
+  }
+
+  private async loadShardSlices(
+    shard: ShardIndexEntry,
+    signal?: AbortSignal
+  ): Promise<MbtilesSliceEntry[]> {
+    const resolvedUrl = this.resolveShardUrl(shard.url);
+    const cached = this.shardCache.get(resolvedUrl);
+    if (cached) return cached;
+
+    const inflight = this.shardLoading.get(resolvedUrl);
+    if (inflight) return inflight;
+
+    const task = (async (): Promise<MbtilesSliceEntry[]> => {
+      try {
+        const res = await fetch(resolvedUrl, { cache: 'no-cache', signal });
+        if (!res.ok) return [];
+        const payload = (await res.json()) as ShardManifest;
+        const list = Array.isArray(payload.slices)
+          ? payload.slices.filter((sl) => this.allowedZoomSet.has(sl.zoom_range.min))
+          : [];
+        this.shardCache.set(resolvedUrl, list);
+        this.candidateCache.clear();
+        return list;
+      } catch {
+        return [];
+      } finally {
+        this.shardLoading.delete(resolvedUrl);
+      }
+    })();
+
+    this.shardLoading.set(resolvedUrl, task);
+    return task;
+  }
+
+  async findMatchingSlices(
+    z: number,
+    bounds: ViewportBounds,
+    signal?: AbortSignal
+  ): Promise<MbtilesSliceEntry[]> {
+    if (!this.allowedZoomSet.has(z)) return [];
+
+    const cacheKey = `${z}|${makeBoundsKey(bounds)}`;
+    const cachedCandidates = this.candidateCache.get(cacheKey);
+    if (cachedCandidates) return cachedCandidates;
+
+    const matched: MbtilesSliceEntry[] = this.inlineSlices.filter(
       (s) =>
         z >= s.zoom_range.min &&
         z <= s.zoom_range.max &&
         boundsIntersect(s.wgs84_bounds, bounds)
     );
+
+    const candidateShards = this.shardIndex.filter(
+      (sh) => shardMatchesZoom(sh, z) && boundsIntersect(sh.wgs84_bounds, bounds)
+    );
+
+    if (candidateShards.length > 0) {
+      const shardLists = await Promise.all(
+        candidateShards.map((sh) => this.loadShardSlices(sh, signal))
+      );
+
+      for (const list of shardLists) {
+        for (const s of list) {
+          if (
+            z >= s.zoom_range.min &&
+            z <= s.zoom_range.max &&
+            boundsIntersect(s.wgs84_bounds, bounds)
+          ) {
+            matched.push(s);
+          }
+        }
+      }
+    }
+
+    if (!signal?.aborted) {
+      this.candidateCache.set(cacheKey, matched);
+      if (this.candidateCache.size > 128) {
+        const oldest = this.candidateCache.keys().next().value;
+        if (oldest) this.candidateCache.delete(oldest);
+      }
+    }
+
+    return matched;
   }
 
   private async openSliceDb(
     slice: MbtilesSliceEntry,
     signal?: AbortSignal
   ): Promise<Database | null> {
-    const sliceUrl = `${this.baseDirUrl}${slice.filename}`;
+    const sliceUrl = this.resolveShardUrl(slice.filename);
     const existing = this.dbCache.get(sliceUrl);
     if (existing) {
       this.dbCache.delete(sliceUrl);
@@ -243,6 +442,7 @@ export class MbtilesSliceManager {
       try {
         oldestDb?.close();
       } catch {
+        // Ignore close errors on evicted database
       }
     }
   }
@@ -256,7 +456,8 @@ export class MbtilesSliceManager {
     }
     this.tileCache.set(cacheKey, result);
 
-    while (this.tileCache.size > this.maxCachedUrls) {
+    // Keep a generous URL pool during active panning so adjacent viewports don't hit revoked blobs
+    while (this.tileCache.size > this.maxCachedUrls * 2) {
       const oldestKey = this.tileCache.keys().next().value;
       if (!oldestKey) break;
       const prev = this.tileCache.get(oldestKey);
@@ -272,14 +473,16 @@ export class MbtilesSliceManager {
     bounds: ViewportBounds,
     signal?: AbortSignal
   ): Promise<string | null> {
+    if (!this.allowedZoomSet.has(z)) return null;
     const n = Math.pow(2, z);
     if (y < 0 || y >= n) return null;
     const wrappedX = ((x % n) + n) % n;
     const tmsRow = n - 1 - y;
 
-    const candidates = this.findMatchingSlices(z, bounds).filter((s) =>
+    const candidates = (await this.findMatchingSlices(z, bounds, signal)).filter((s) =>
       tileWithinSliceBounds(s, z, wrappedX, y, tmsRow)
     );
+
     for (const slice of candidates) {
       if (signal?.aborted) return null;
       const db = await this.openSliceDb(slice, signal);
@@ -294,9 +497,7 @@ export class MbtilesSliceManager {
           const row = stmt.getAsObject() as { tile_data?: unknown };
           if (row.tile_data instanceof Uint8Array && row.tile_data.byteLength > 0) {
             const mime = detectImageMime(row.tile_data);
-            return URL.createObjectURL(
-              new Blob([row.tile_data], { type: mime })
-            );
+            return URL.createObjectURL(new Blob([row.tile_data], { type: mime }));
           }
         }
       } finally {
@@ -309,50 +510,44 @@ export class MbtilesSliceManager {
   async getTileResult(
     tile: TileRequest,
     bounds: ViewportBounds,
-    maxFallbackLevels = 4,
+    maxFallbackLevels = 2,
     signal?: AbortSignal
   ): Promise<ResolvedTileResult | null> {
-    const cacheKey = `${this.baseDirUrl}|${tile.z}/${tile.x}/${tile.y}`;
+    const z = Math.round(safeNum(tile.z, 12));
+    const x = Math.round(safeNum(tile.x, 0));
+    const y = Math.round(safeNum(tile.y, 0));
+    if (!this.allowedZoomSet.has(z)) return null;
+
+    const cacheKey = `${this.baseDirUrl}|${z}/${x}/${y}`;
     if (this.tileCache.has(cacheKey)) {
       return this.tileCache.get(cacheKey) ?? null;
     }
 
-    const exactUrl = await this.queryExactXyzBlob(
-      tile.z,
-      tile.x,
-      tile.y,
-      bounds,
-      signal
-    );
+    const exactUrl = await this.queryExactXyzBlob(z, x, y, bounds, signal);
     if (exactUrl) {
       const res: ResolvedTileResult = { url: exactUrl };
       this.cacheTileResult(cacheKey, res);
       return res;
     }
 
-    const minCheckZ = Math.max(0, tile.z - maxFallbackLevels);
-    const curN = Math.pow(2, tile.z);
-    const wrappedX = ((tile.x % curN) + curN) % curN;
+    const minCheckZ = Math.max(10, z - maxFallbackLevels);
+    const curN = Math.pow(2, z);
+    const wrappedX = Math.round(normalize360(x)) % curN;
 
-    for (let pz = tile.z - 1; pz >= minCheckZ; pz--) {
+    for (let pz = z - 1; pz >= minCheckZ; pz--) {
+      if (!this.allowedZoomSet.has(pz)) continue;
       if (signal?.aborted) return null;
-      const dz = tile.z - pz;
+      const dz = z - pz;
       const scale = Math.pow(2, dz);
       const pn = Math.pow(2, pz);
       const px = Math.floor(wrappedX / scale) % pn;
-      const py = Math.floor(tile.y / scale);
+      const py = Math.floor(y / scale);
       if (py < 0 || py >= pn) continue;
 
-      const parentUrl = await this.queryExactXyzBlob(
-        pz,
-        px,
-        py,
-        bounds,
-        signal
-      );
+      const parentUrl = await this.queryExactXyzBlob(pz, px, py, bounds, signal);
       if (parentUrl) {
         const subX = wrappedX - px * scale;
-        const subY = tile.y - py * scale;
+        const subY = y - py * scale;
         const u0 = subX / scale;
         const v0 = subY / scale;
         const u1 = (subX + 1) / scale;
@@ -375,11 +570,14 @@ export class MbtilesSliceManager {
       if (entry?.url) URL.revokeObjectURL(entry.url);
     }
     this.tileCache.clear();
+    this.shardCache.clear();
+    this.candidateCache.clear();
 
     for (const db of this.dbCache.values()) {
       try {
         db.close();
       } catch {
+        // Ignore close errors on dispose
       }
     }
     this.dbCache.clear();

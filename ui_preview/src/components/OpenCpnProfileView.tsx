@@ -1,8 +1,13 @@
 import { type Dispatch, type SetStateAction } from 'react';
+import {
+  type ChartOrientation,
+  computeSafetyDepthM,
+  DEFAULT_BUFFER_M,
+  DEFAULT_DRAFT_M,
+  normalizeChartOrientation,
+  safeNum,
+} from '@/lib/marineMath';
 import { button, type NavProfile } from '@/types/marineUi';
-
-const DEFAULT_DRAFT_M = 2.0;
-const DEFAULT_BUFFER_M = 0.8;
 
 type BooleanProfileKey =
   | 'showHeading'
@@ -33,11 +38,6 @@ const PROFILE_TOGGLES: ReadonlyArray<{
   { key: 'anchoringA', label: 'Anchor watch & WGS84 check', code: 'A' },
 ];
 
-function safeNum(val: unknown, fallback: number): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
-}
-
 export function OpenCpnProfileView({
   navProfile,
   setNavProfile,
@@ -49,10 +49,10 @@ export function OpenCpnProfileView({
 }) {
   const draftM = safeNum(navProfile?.draftM, DEFAULT_DRAFT_M);
   const bufferM = safeNum(navProfile?.bufferM, DEFAULT_BUFFER_M);
-  const resolvedSafetyDepth = safeNum(safetyDepthNum, draftM + bufferM);
-  const orientation = navProfile?.orientation === 'Head-Up' ? 'Head-Up' : 'North-Up';
+  const resolvedSafetyDepth = safeNum(safetyDepthNum, computeSafetyDepthM(navProfile));
+  const orientation = normalizeChartOrientation(navProfile?.orientation, 'North-Up');
 
-  const setOrientation = (next: 'North-Up' | 'Head-Up') => {
+  const setOrientation = (next: ChartOrientation) => {
     setNavProfile((prev) => ({
       ...prev,
       orientation: next,
@@ -108,8 +108,8 @@ export function OpenCpnProfileView({
       <div className="grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="flex items-center justify-between rounded-xl border border-[#38BDF8]/30 bg-[#0D0E12] px-2.5 py-1.5">
           <span className="text-[10px] font-bold text-[#38BDF8]">ORIENTATION</span>
-          <div className="flex gap-1">
-            {(['North-Up', 'Head-Up'] as const).map((mode) => {
+          <div className="flex flex-wrap gap-1">
+            {(['North-Up', 'Course-Up', 'Head-Up'] as const).map((mode) => {
               const active = orientation === mode;
               return (
                 <button

@@ -5,6 +5,17 @@ import {
   evaluateShoalCoupling,
 } from '@/components/HelmGauges';
 import {
+  clampNum,
+  inferBaroTrend,
+  normalize360,
+  RO_LOAD_W_AT_12V8,
+  safeNum,
+  TYPICAL_QUIET_OFFSHORE_WH_DAY,
+  UK_SOLAR_YIELD_MAX,
+  UK_SOLAR_YIELD_MIN,
+  USABLE_BANK_WH_80_DOD,
+} from '@/lib/marineMath';
+import {
   button,
   initialForecastSlots,
   MET_OFFICE_WEATHER,
@@ -14,14 +25,24 @@ import {
   type TelemetryState,
 } from '@/types/marineUi';
 
-const USABLE_BANK_WH_80_DOD = 2867;
-const TYPICAL_QUIET_OFFSHORE_WH_DAY = 675;
-const UK_SOLAR_YIELD_MIN = 2.55;
-const UK_SOLAR_YIELD_MAX = 3.4;
-const RO_LOAD_W_AT_12V8 = 245;
-
 const MODEL_SOURCES = ['Met Office', 'Open-Meteo', 'EUMETSAT'] as const;
 type WeatherModelSource = (typeof MODEL_SOURCES)[number];
+
+export interface MetOfficeCoastalBulletin {
+  seaArea: string;
+  inshoreArea: string;
+  warningSummary: string;
+  windSeaVis: string;
+  issueValidUtc: string;
+}
+
+const DEFAULT_COASTAL_BULLETIN: MetOfficeCoastalBulletin = {
+  seaArea: 'Wight',
+  inshoreArea: 'Solent / Hurst to Bembridge',
+  warningSummary: 'No gale warning · Strong coastal breeze watch',
+  windSeaVis: 'SW 4–5 veer W 5, slight/mod sea, good vis',
+  issueValidUtc: 'ISS 12:00Z · VAL 24H',
+};
 
 export interface UnifiedWeatherPowerState {
   batteryPct: number;
@@ -86,20 +107,6 @@ export interface MultiModelDisagreementResult {
   flagged: boolean;
 }
 
-function safeNum(val: unknown, fallback: number): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function clamp(val: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, val));
-}
-
-function normalize360(deg: number): number {
-  const res = deg % 360;
-  return res < 0 ? res + 360 : res;
-}
-
 export function evaluateGustSquall(windKn: unknown, gustKn: unknown): GustSquallEvaluation {
   const safeWind = Math.max(0, safeNum(windKn, 0));
   const safeGust = Math.max(safeWind, safeNum(gustKn, safeWind));
@@ -157,7 +164,10 @@ export function evaluateMultiModelDisagreement(
   forecastsBySource: Record<WeatherModelSource, ForecastSlot[]>
 ): MultiModelDisagreementResult {
   const rows = MODEL_SOURCES.map((src) => {
-    const list = forecastsBySource?.[src] ?? initialForecastSlots[src] ?? initialForecastSlots['Met Office'];
+    const list =
+      forecastsBySource?.[src] ??
+      initialForecastSlots[src] ??
+      initialForecastSlots['Met Office'];
     const slot = list[slotIdx] ?? list[0] ?? initialForecastSlots['Met Office'][0];
     return {
       source: src,
@@ -224,7 +234,7 @@ export function resolveUnifiedTelemetry(
   const nav = raw?.nav ?? {};
 
   const batteryV = safeNum(tp?.batteryV ?? raw?.batteryV, 13.3);
-  const batteryPct = clamp(
+  const batteryPct = clampNum(
     safeNum(tp?.batteryPct ?? raw?.batteryPct, ((batteryV - 12.0) / 1.4) * 100),
     0,
     100
@@ -255,10 +265,7 @@ export function resolveUnifiedTelemetry(
 
   const oldestBaro = baroHistory3h[0];
   const baroDelta3h = +(rawBaroHpa - oldestBaro).toFixed(1);
-  const baroTrend: TelemetryState['baroTrend'] =
-    hw?.baroTrend ??
-    raw?.baroTrend ??
-    (baroDelta3h <= -1.5 ? 'FALLING' : baroDelta3h >= 1.5 ? 'RISING' : 'STEADY');
+  const baroTrend = inferBaroTrend(baroDelta3h, hw?.baroTrend ?? raw?.baroTrend);
 
   const windKn = Math.max(0, safeNum(hw?.windKn ?? nav?.windKn ?? raw?.windKn, 16.0));
   const windAngleDeg = safeNum(
@@ -304,7 +311,7 @@ export function computePassageRunwayAndWeather({
   windKn,
   windShiftDeg3h,
 }: UnifiedWeatherPowerState): PassageRunwayResult {
-  const clampedPct = clamp(safeNum(batteryPct, 84), 0, 100);
+  const clampedPct = clampNum(safeNum(batteryPct, 84), 0, 100);
   const remainingWh = (clampedPct / 100) * USABLE_BANK_WH_80_DOD;
 
   const netPowerW = safeNum(netCurrentA, 0) * safeNum(batteryV, 13.2);
@@ -312,8 +319,8 @@ export function computePassageRunwayAndWeather({
     netPowerW < -0.5 ? Math.max(0.1, remainingWh / Math.abs(netPowerW)) : null;
 
   const safeArrayW = Math.max(100, safeNum(solarArrayRatingW, 280));
-  const instantaneousRatio = clamp(safeNum(solarW, 0) / safeArrayW, 0, 1.15);
-  const effectiveYieldWhPerWDay = clamp(
+  const instantaneousRatio = clampNum(safeNum(solarW, 0) / safeArrayW, 0, 1.15);
+  const effectiveYieldWhPerWDay = clampNum(
     UK_SOLAR_YIELD_MIN + instantaneousRatio * (UK_SOLAR_YIELD_MAX - UK_SOLAR_YIELD_MIN),
     UK_SOLAR_YIELD_MIN,
     UK_SOLAR_YIELD_MAX
@@ -404,7 +411,7 @@ function BaroWindSolarRunwayDial({
   const rOuter = 50;
   const rInner = 35;
 
-  const baroNorm = clamp((unified.baroHpa - 985) / 50, 0, 1);
+  const baroNorm = clampNum((unified.baroHpa - 985) / 50, 0, 1);
   const baroDeg = -150 + baroNorm * 120;
   const baroRad = ((baroDeg - 90) * Math.PI) / 180;
   const bx = cx + (rOuter - 7) * Math.cos(baroRad);
@@ -415,7 +422,7 @@ function BaroWindSolarRunwayDial({
   const wx = cx + (rInner - 6) * Math.cos(windRad);
   const wy = cy + (rInner - 6) * Math.sin(windRad);
 
-  const socFrac = clamp(unified.batteryPct, 0, 100) / 100;
+  const socFrac = clampNum(unified.batteryPct, 0, 100) / 100;
   const circumference = 2 * Math.PI * rOuter;
   const strokeDashoffset = circumference * (1 - socFrac);
 
@@ -440,14 +447,7 @@ function BaroWindSolarRunwayDial({
           role="img"
           aria-label="Barometric tendency, wind shift, and LiFePO4 solar runway dial"
         >
-          <circle
-            cx={cx}
-            cy={cy}
-            r={rOuter}
-            fill="#05080D"
-            stroke="#1E293B"
-            strokeWidth="5"
-          />
+          <circle cx={cx} cy={cy} r={rOuter} fill="#05080D" stroke="#1E293B" strokeWidth="5" />
           <circle
             cx={cx}
             cy={cy}
@@ -490,34 +490,13 @@ function BaroWindSolarRunwayDial({
             strokeDasharray="3 2"
           />
           <circle cx={wx} cy={wy} r="3.2" fill="#22C55E" />
-          <text
-            x={cx}
-            y={cy - 3}
-            textAnchor="middle"
-            fontSize="7"
-            fontWeight="700"
-            fill="#94A3B8"
-          >
+          <text x={cx} y={cy - 3} textAnchor="middle" fontSize="7" fontWeight="700" fill="#94A3B8">
             RUNWAY
           </text>
-          <text
-            x={cx}
-            y={cy + 7}
-            textAnchor="middle"
-            fontSize="8.5"
-            fontWeight="800"
-            fill="#F8FAFC"
-          >
+          <text x={cx} y={cy + 7} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#F8FAFC">
             {runwayText}
           </text>
-          <text
-            x={cx}
-            y={cy + 16}
-            textAnchor="middle"
-            fontSize="7.5"
-            fontWeight="700"
-            fill="#22C55E"
-          >
+          <text x={cx} y={cy + 16} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#22C55E">
             {Math.round(unified.batteryPct)}% · {Math.round(runway.remainingWh)}Wh
           </text>
         </svg>
@@ -565,11 +544,13 @@ function SquallModelConfidenceSubsection({
   baroEval,
   modelSpread,
   primarySource,
+  bulletin,
 }: {
   gustEval: GustSquallEvaluation;
   baroEval: BaroDropEvaluation;
   modelSpread: MultiModelDisagreementResult;
   primarySource: WeatherModelSource;
+  bulletin: MetOfficeCoastalBulletin;
 }) {
   const gustBoxStyle =
     gustEval.level === 'ALERT'
@@ -661,6 +642,14 @@ function SquallModelConfidenceSubsection({
           );
         })}
       </div>
+
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 rounded border border-[#38BDF8]/25 bg-[#090A0D] px-2 py-1 text-[8px] text-[#CBD5E1]">
+        <span className="truncate">
+          <b className="text-[#38BDF8]">{bulletin.seaArea} / {bulletin.inshoreArea}:</b>{' '}
+          {bulletin.warningSummary} · {bulletin.windSeaVis}
+        </span>
+        <span className="shrink-0 text-[#F59E0B]">{bulletin.issueValidUtc}</span>
+      </div>
     </section>
   );
 }
@@ -674,6 +663,7 @@ export function WeatherForecastPanel({
   staleFeed,
   telemetryStatus,
   onNotify,
+  bulletin = DEFAULT_COASTAL_BULLETIN,
 }: {
   telemetry: TelemetryState;
   onUpdateBaro: (
@@ -685,6 +675,7 @@ export function WeatherForecastPanel({
   staleFeed: boolean;
   telemetryStatus: string;
   onNotify: (msg: string) => void;
+  bulletin?: MetOfficeCoastalBulletin;
 }) {
   const [source, setSource] = useState<WeatherModelSource>('Met Office');
   const [viewMode, setViewMode] = useState<'forecast' | 'satellite'>('forecast');
@@ -746,7 +737,10 @@ export function WeatherForecastPanel({
   const slotBaroDelta3h = useMemo(() => {
     if (safeSlotIdx === 0) return unified.baroDelta3h;
     const prevSlot = slots[Math.max(0, safeSlotIdx - 1)] ?? activeSlot;
-    return +(safeNum(activeSlot.baroHpa, unified.baroHpa) - safeNum(prevSlot.baroHpa, unified.baroHpa)).toFixed(1);
+    return +(
+      safeNum(activeSlot.baroHpa, unified.baroHpa) -
+      safeNum(prevSlot.baroHpa, unified.baroHpa)
+    ).toFixed(1);
   }, [safeSlotIdx, slots, activeSlot, unified.baroDelta3h, unified.baroHpa]);
 
   const baroEval = useMemo(
@@ -760,15 +754,14 @@ export function WeatherForecastPanel({
   );
 
   const applyBarometerReading = (nextHpa: number) => {
-    const clampedHpa = Math.max(970, Math.min(1050, Math.round(nextHpa)));
+    const clampedHpa = Math.round(clampNum(nextHpa, 970, 1050));
     const baseHistory =
       Array.isArray(telemetry?.baroHistory3h) && telemetry.baroHistory3h.length >= 2
         ? telemetry.baroHistory3h
         : [clampedHpa, clampedHpa, clampedHpa, clampedHpa];
     const nextHistory = [...baseHistory.slice(1), clampedHpa];
     const delta = clampedHpa - nextHistory[0];
-    const nextTrend: TelemetryState['baroTrend'] =
-      delta <= -2 ? 'FALLING' : delta >= 2 ? 'RISING' : 'STEADY';
+    const nextTrend = inferBaroTrend(delta);
     onUpdateBaro(clampedHpa, nextHistory, nextTrend);
   };
 
@@ -794,7 +787,7 @@ export function WeatherForecastPanel({
   const stepBaro = (delta: number) => {
     const next = unified.baroHpa + delta;
     applyBarometerReading(next);
-    onNotify(`Barometer updated to ${Math.max(970, Math.min(1050, Math.round(next)))} hPa.`);
+    onNotify(`Barometer updated to ${Math.round(clampNum(next, 970, 1050))} hPa.`);
   };
 
   return (
@@ -879,6 +872,7 @@ export function WeatherForecastPanel({
         baroEval={baroEval}
         modelSpread={modelSpread}
         primarySource={source}
+        bulletin={bulletin}
       />
 
       {viewMode === 'forecast' ? (
@@ -912,7 +906,7 @@ export function WeatherForecastPanel({
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-1 font-mono text-[9px]">
+            <div className="grid grid-cols-2 gap-1 font-mono text-[9px] sm:grid-cols-4">
               <div className="rounded bg-[#090A0D] p-1">
                 <span className="block text-[8px] text-[#94A3B8]">WIND/GUST</span>
                 <span className="font-bold text-[#F8FAFC]">

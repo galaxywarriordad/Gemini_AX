@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GNSS_MAX_AGE_MS, NAV_MAX_AGE_MS } from '@/lib/marineMath';
 import { button } from '@/types/marineUi';
 
 export type SteeringModeSelection = 'windvane_0w' | 'pypilot_armed';
@@ -73,7 +74,6 @@ export function SteeringAndRadioProfilesView({
   return (
     <div className="flex h-full flex-col justify-between overflow-y-auto bg-[#090A0D] p-2.5 text-[#F59E0B] tabular-nums">
       <div className="grid gap-2 sm:grid-cols-2">
-        {/* Steering Profile */}
         <div className="rounded-lg border border-[#F59E0B]/35 bg-[#0D0E12] p-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#38BDF8]">STEERING PROFILE</span>
@@ -152,7 +152,9 @@ export function SteeringAndRadioProfilesView({
             <div className="flex justify-between">
               <span className="text-[#94A3B8]">GNSS / Nav fresh</span>
               <span className={gnssFresh && navFresh ? 'text-[#22C55E]' : 'text-[#EF4444]'}>
-                {gnssFresh && navFresh ? 'FRESH (<=5s / <=2s)' : 'STALE'}
+                {gnssFresh && navFresh
+                  ? `FRESH (<=${GNSS_MAX_AGE_MS}ms / <=${NAV_MAX_AGE_MS}ms)`
+                  : 'STALE'}
               </span>
             </div>
             <div className="flex justify-between">
@@ -164,7 +166,6 @@ export function SteeringAndRadioProfilesView({
           </div>
         </div>
 
-        {/* Radio / SDR & MSI Bearer Profile */}
         <div className="rounded-lg border border-[#38BDF8]/35 bg-[#0B1926]/65 p-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#38BDF8]">RADIO / SDR &amp; MSI</span>

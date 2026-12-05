@@ -1,21 +1,20 @@
 import { useState } from 'react';
 import { ApplianceHealthStrip } from '@/components/App_epaper';
 import {
-  button,
-  type TelemetryState,
-} from '@/types/marineUi';
-
-const DEFAULT_BATTERY_PCT = 84;
-const DEFAULT_BATTERY_V = 13.3;
-const DEFAULT_NET_CURRENT_A = 6.8;
-const DEFAULT_SOLAR_W = 145;
-const DEFAULT_FREEZER_TEMP_C = -18.0;
-const DEFAULT_TANK_PCT = 78;
-const DEFAULT_RO_PCT = 82;
-const DEFAULT_CHARGE_SOURCE: TelemetryState['chargeSource'] = 'solar';
-const DEFAULT_BILGE_DRY = true;
-const LOW_SOC_THRESHOLD_PCT = 35;
-const LOW_BATTERY_THRESHOLD_V = 12.4;
+  DEFAULT_BATTERY_PCT,
+  DEFAULT_BATTERY_V,
+  DEFAULT_BILGE_DRY,
+  DEFAULT_CHARGE_SOURCE,
+  DEFAULT_FREEZER_TEMP_C,
+  DEFAULT_NET_CURRENT_A,
+  DEFAULT_RO_PCT,
+  DEFAULT_SOLAR_W,
+  DEFAULT_TANK_PCT,
+  LOW_BATTERY_THRESHOLD_V,
+  LOW_SOC_THRESHOLD_PCT,
+  safeNum,
+} from '@/lib/marineMath';
+import { button, type TelemetryState } from '@/types/marineUi';
 
 export function VesselSubsystemsPanel({
   telemetry,
@@ -35,17 +34,27 @@ export function VesselSubsystemsPanel({
   const [bilgeOverride, setBilgeOverride] = useState(false);
 
   const tp = telemetry?.trafficPower;
-  const batteryPct = Number(tp?.batteryPct ?? telemetry?.batteryPct ?? DEFAULT_BATTERY_PCT);
-  const batteryV = Number(tp?.batteryV ?? telemetry?.batteryV ?? DEFAULT_BATTERY_V);
-  const netCurrentA = Number(tp?.netCurrentA ?? telemetry?.netCurrentA ?? DEFAULT_NET_CURRENT_A);
-  const solarW = Number(tp?.solarW ?? telemetry?.solarW ?? DEFAULT_SOLAR_W);
-  const freezerTempC = Number(
-    tp?.freezerTempC ?? telemetry?.freezerTempC ?? DEFAULT_FREEZER_TEMP_C
+  const batteryPct = safeNum(
+    tp?.batteryPct ?? telemetry?.batteryPct,
+    DEFAULT_BATTERY_PCT
   );
-  const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? DEFAULT_TANK_PCT);
-  const roPct = Number(tp?.roPct ?? telemetry?.roPct ?? DEFAULT_RO_PCT);
-  const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? DEFAULT_CHARGE_SOURCE;
-  const baseBilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? DEFAULT_BILGE_DRY;
+  const batteryV = safeNum(tp?.batteryV ?? telemetry?.batteryV, DEFAULT_BATTERY_V);
+  const netCurrentA = safeNum(
+    tp?.netCurrentA ?? telemetry?.netCurrentA,
+    DEFAULT_NET_CURRENT_A
+  );
+  const solarW = safeNum(tp?.solarW ?? telemetry?.solarW, DEFAULT_SOLAR_W);
+  const freezerTempC = safeNum(
+    tp?.freezerTempC ?? telemetry?.freezerTempC,
+    DEFAULT_FREEZER_TEMP_C
+  );
+  const tankPct = safeNum(tp?.tankPct ?? telemetry?.tankPct, DEFAULT_TANK_PCT);
+  const roPct = safeNum(tp?.roPct ?? telemetry?.roPct, DEFAULT_RO_PCT);
+  const chargeSource =
+    tp?.chargeSource ?? telemetry?.chargeSource ?? DEFAULT_CHARGE_SOURCE;
+  const baseBilgeDry = Boolean(
+    tp?.bilgeDry ?? telemetry?.bilgeDry ?? DEFAULT_BILGE_DRY
+  );
   const bilgeDry = bilgeOverride ? false : baseBilgeDry;
 
   const lowBattery =

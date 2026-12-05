@@ -1,25 +1,29 @@
 import { useMemo, useState, type PointerEvent } from 'react';
 import { computeSetDriftLeeway, evaluateShoalCoupling } from '@/components/HelmGauges';
 import {
+  AIS_STALE_THRESHOLD_MS,
+  clampNum,
+  CPA_ALERT_THRESHOLD_NM,
+  DEFAULT_BUFFER_M,
+  DEFAULT_DRAFT_M,
+  DEFAULT_FOUR_COLOUR_DEPTH,
+  DEFAULT_HDG_DEG,
+  DEFAULT_SOUNDINGS_S,
+  GNSS_MAX_AGE_MS,
+  NAV_MAX_AGE_MS,
+  normalize360,
+  normalizeChartOrientation,
+  polarToSvg,
+  safeNum,
+} from '@/lib/marineMath';
+import {
   button,
   chartDeck,
   flacTracks,
-  targets,
   type MarineStreamHealth,
   type NavProfile,
   type TelemetryState,
 } from '@/types/marineUi';
-
-const DEFAULT_HDG_DEG = 252;
-const DEFAULT_DRAFT_M = 2.0;
-const DEFAULT_BUFFER_M = 0.8;
-const DEFAULT_FOUR_COLOUR_DEPTH = true;
-const DEFAULT_SOUNDINGS_S = true;
-
-const AIS_STALE_THRESHOLD_MS = 600000;
-const GNSS_MAX_AGE_MS = 5000;
-const NAV_MAX_AGE_MS = 2000;
-const CPA_ALERT_THRESHOLD_NM = 1.0;
 
 type CpaWatchTone = 'alert' | 'staleAis' | 'delayedNav' | 'nominal';
 
@@ -58,28 +62,6 @@ export interface CpaWatchClassification {
   detail: string;
   tone: CpaWatchTone;
   listenOnlyNote: string;
-}
-
-function safeNum(val: unknown, fallback: number): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function normalize360(deg: number): number {
-  const res = safeNum(deg, 0) % 360;
-  return res < 0 ? res + 360 : res;
-}
-
-function degToRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-function polarToSvg(cx: number, cy: number, r: number, bearingDeg: number) {
-  const rad = degToRad(normalize360(bearingDeg) - 90);
-  return {
-    x: cx + r * Math.cos(rad),
-    y: cy + r * Math.sin(rad),
-  };
 }
 
 export function evaluateStreamHealth({
@@ -154,15 +136,15 @@ export function computeTargetCpaGeometry({
   ownCogDeg: number;
 }) {
   const rng = Math.max(0.05, safeNum(rangeNm, 1.5));
-  const brgRad = degToRad(normalize360(bearingDeg));
+  const brgRad = (normalize360(bearingDeg) * Math.PI) / 180;
   const rx0 = rng * Math.sin(brgRad);
   const ry0 = rng * Math.cos(brgRad);
 
-  const ownCogRad = degToRad(normalize360(ownCogDeg));
+  const ownCogRad = (normalize360(ownCogDeg) * Math.PI) / 180;
   const vxOwn = Math.max(0, safeNum(ownSogKn, 5.5)) * Math.sin(ownCogRad);
   const vyOwn = Math.max(0, safeNum(ownSogKn, 5.5)) * Math.cos(ownCogRad);
 
-  const tgtCrsRad = degToRad(normalize360(targetCourseDeg));
+  const tgtCrsRad = (normalize360(targetCourseDeg) * Math.PI) / 180;
   const vxTgt = Math.max(0, safeNum(targetSpeedKn, 8.0)) * Math.sin(tgtCrsRad);
   const vyTgt = Math.max(0, safeNum(targetSpeedKn, 8.0)) * Math.cos(tgtCrsRad);
 
@@ -426,7 +408,7 @@ export function WatchMainView({
   const windPt = polarToSvg(130, 130, Math.min(96, 24 + windKn * 2.4), windBearing);
   const gustPt = polarToSvg(130, 130, Math.min(100, 24 + gustKn * 2.4), windBearing);
 
-  const clampedDrop = Math.max(-4, Math.min(4, baroDelta3h));
+  const clampedDrop = clampNum(baroDelta3h, -4, 4);
   const baroBarH = Math.max(4, (Math.abs(clampedDrop) / 4) * 52);
 
   const q1ToneClass =
@@ -451,7 +433,6 @@ export function WatchMainView({
 
   return (
     <div className="grid h-full min-h-0 w-full grid-cols-1 grid-rows-[60fr_40fr] gap-1.5 overflow-hidden bg-[#090A0D] p-1.5 text-[#F59E0B] tabular-nums sm:grid-cols-2">
-      {/* Q1: Traffic & CPA Guard */}
       <section
         aria-label="Traffic and CPA Guard"
         className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#38BDF8]/35 bg-[#0D0E12] p-1.5"
@@ -601,7 +582,6 @@ export function WatchMainView({
         </div>
       </section>
 
-      {/* Q2: Course, Set/Drift & Shoal Coupling */}
       <section
         aria-label="Course, Set/Drift and Shoal Coupling"
         className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#38BDF8]/35 bg-[#0D0E12] p-1.5"
@@ -688,7 +668,6 @@ export function WatchMainView({
         </div>
       </section>
 
-      {/* Q3: Weather, Squall & Model Spread */}
       <section
         aria-label="Weather, Squall and Model Spread"
         className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#F59E0B]/35 bg-[#0D0E12] p-1.5"
@@ -778,7 +757,6 @@ export function WatchMainView({
         </div>
       </section>
 
-      {/* Q4: Helm & Passage Diagram */}
       <section
         aria-label="Helm and Passage Diagram"
         className="flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-[#22C55E]/35 bg-[#0D0E12] p-1.5"
@@ -1127,18 +1105,15 @@ export function SwipeChartDeck({
     ((Number(chartIndex) % chartDeck.length) + chartDeck.length) % chartDeck.length;
   const active = chartDeck[safeIndex] ?? chartDeck[0];
 
-  const draftM = Number(navProfile?.draftM ?? DEFAULT_DRAFT_M);
-  const bufferM = Number(navProfile?.bufferM ?? DEFAULT_BUFFER_M);
+  const draftM = safeNum(navProfile?.draftM, DEFAULT_DRAFT_M);
+  const bufferM = safeNum(navProfile?.bufferM, DEFAULT_BUFFER_M);
   const safetyDepth = (draftM + bufferM).toFixed(1);
-  const orientation = navProfile?.orientation ?? 'North-Up';
-  const fourColourDepth = navProfile?.fourColourDepth ?? DEFAULT_FOUR_COLOUR_DEPTH;
-  const soundingsS = navProfile?.soundingsS ?? DEFAULT_SOUNDINGS_S;
+  const orientation = normalizeChartOrientation(navProfile?.orientation, 'North-Up');
+  const fourColourDepth = Boolean(navProfile?.fourColourDepth ?? DEFAULT_FOUR_COLOUR_DEPTH);
+  const soundingsS = Boolean(navProfile?.soundingsS ?? DEFAULT_SOUNDINGS_S);
 
-  const rawHdg = Number(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg ?? DEFAULT_HDG_DEG);
-  const hdg3 = String(Math.round(Number.isFinite(rawHdg) ? rawHdg : DEFAULT_HDG_DEG)).padStart(
-    3,
-    '0'
-  );
+  const rawHdg = safeNum(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg, DEFAULT_HDG_DEG);
+  const hdg3 = String(Math.round(rawHdg)).padStart(3, '0');
 
   const go = (delta: number) => {
     const next = (safeIndex + delta + chartDeck.length) % chartDeck.length;

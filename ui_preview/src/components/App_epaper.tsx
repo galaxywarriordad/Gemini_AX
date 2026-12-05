@@ -1,19 +1,21 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Icon } from '@/components/Icons';
+import {
+  DEFAULT_BATTERY_PCT,
+  DEFAULT_BATTERY_V,
+  DEFAULT_BILGE_DRY,
+  DEFAULT_CHARGE_SOURCE,
+  DEFAULT_COG_DEG,
+  DEFAULT_DEPTH_M,
+  DEFAULT_FREEZER_TEMP_C,
+  DEFAULT_HDG_DEG,
+  DEFAULT_NET_CURRENT_A,
+  DEFAULT_SOG_KN,
+  DEFAULT_TANK_PCT,
+  DEFAULT_WIND_KN,
+  safeNum,
+} from '@/lib/marineMath';
 import type { TelemetryState } from '@/types/marineUi';
-
-const DEFAULT_BATTERY_V = 13.3;
-const DEFAULT_BATTERY_PCT = 84;
-const DEFAULT_NET_CURRENT_A = 6.8;
-const DEFAULT_CHARGE_SOURCE: TelemetryState['chargeSource'] = 'solar';
-const DEFAULT_FREEZER_TEMP_C = -18.0;
-const DEFAULT_TANK_PCT = 78;
-const DEFAULT_BILGE_DRY = true;
-const DEFAULT_HDG_DEG = 251;
-const DEFAULT_COG_DEG = 243;
-const DEFAULT_SOG_KN = 5.6;
-const DEFAULT_WIND_KN = 16.7;
-const DEFAULT_DEPTH_M = 12.9;
 
 export type EpaperDisplayLayer = 'view2_basic' | 'view1_advance' | 'view3_menu';
 export type EpaperThemeMode = 'mono-1bit' | 'paper-white' | 'dark-bridge';
@@ -97,6 +99,7 @@ export interface AdvanceEpaperPreset {
   freezerBadge: string;
   roInhibitBadge: string;
   roInhibitActive: boolean;
+  pumpLineLabel?: string;
   pumpBadge: string;
 }
 
@@ -553,17 +556,42 @@ function buildMenuSections(
           label: 'Watch Summary',
           rows: [
             ['MODE / WATCH', `${preset.modeMotion} · ${preset.watchkeeper}`],
-            ['COG / SOG / HDG', `${fmtDeg3(preset.cogDeg)} · ${preset.sogKn !== null ? `${preset.sogKn.toFixed(1)}kn` : '---kn'} · ${fmtDeg3(preset.hdgDeg)}`],
-            ['CPA / UKC', `${preset.cpaNm !== null ? `${preset.cpaNm.toFixed(2)}nm` : '---nm'} · UKC ${ukcStr}`],
-            ['BANK / RUNWAY', `${preset.socPct !== null ? `${preset.socPct}%` : '---%'} (${preset.usableWh ?? '---'}/${preset.bankCapWh}Wh) · ${preset.runwayLabel}`],
+            [
+              'COG / SOG / HDG',
+              `${fmtDeg3(preset.cogDeg)} · ${
+                preset.sogKn !== null ? `${preset.sogKn.toFixed(1)}kn` : '---kn'
+              } · ${fmtDeg3(preset.hdgDeg)}`,
+            ],
+            [
+              'CPA / UKC',
+              `${preset.cpaNm !== null ? `${preset.cpaNm.toFixed(2)}nm` : '---nm'} · UKC ${ukcStr}`,
+            ],
+            [
+              'BANK / RUNWAY',
+              `${preset.socPct !== null ? `${preset.socPct}%` : '---%'} (${
+                preset.usableWh ?? '---'
+              }/${preset.bankCapWh}Wh) · ${preset.runwayLabel}`,
+            ],
           ],
         },
         {
           id: 'ov-calc',
           label: 'Calc & Guardrails',
           rows: [
-            ['CALC UKC', `depth ${preset.depthM ?? '---'} - (draft ${preset.draftM} + buf ${preset.bufferM}) = ${ukcStr}`],
-            ['CALC SPREAD/dP', `spread ${preset.spreadKt !== null ? fmtSigned(preset.spreadKt, 0, 'kt') : '---'} · baro ${preset.baroDelta3h !== null ? fmtSigned(preset.baroDelta3h, 1, 'hPa/3h') : '---'}`],
+            [
+              'CALC UKC',
+              `depth ${preset.depthM ?? '---'} - (draft ${preset.draftM} + buf ${preset.bufferM}) = ${ukcStr}`,
+            ],
+            [
+              'CALC SPREAD/dP',
+              `spread ${
+                preset.spreadKt !== null ? fmtSigned(preset.spreadKt, 0, 'kt') : '---'
+              } · baro ${
+                preset.baroDelta3h !== null
+                  ? fmtSigned(preset.baroDelta3h, 1, 'hPa/3h')
+                  : '---'
+              }`,
+            ],
             ['STEER / AUTH', 'NO_AUTOPILOT_WRITE · StandbyAtBoot · Backup Aid'],
             ['HEALTH', `${preset.gnssHealth} · ${preset.navHealth}`],
           ],
@@ -575,7 +603,12 @@ function buildMenuSections(
             ['CUBIE WI-FI 6', docked ? 'DOCK READY' : 'rfkill BLOCKED (OFFSHORE)'],
             ['BLE 5 REPEATER', 'ESP32-S3 · 5V BUCK RAIL · 3.3V LOGIC'],
             ['STARLINK', starlinkActive ? 'ON-DEMAND ACTIVE (57V)' : '0 W OFF-DEMAND'],
-            ['WATCHDOG', `${preset.watchdogLive ? 'WDG:LIVE' : 'WDG:STALE'} · AGE ${preset.ageSec ?? '---'}s`],
+            [
+              'WATCHDOG',
+              `${preset.watchdogLive ? 'WDG:LIVE' : 'WDG:STALE'} · AGE ${
+                preset.ageSec ?? '---'
+              }s`,
+            ],
           ],
         },
       ],
@@ -589,7 +622,12 @@ function buildMenuSections(
           label: 'Traffic & CPA',
           rows: [
             ['AIS FEED', `${preset.aisHeader} · ${preset.aisFooter}`],
-            ['CPA / TCPA', `${preset.cpaNm !== null ? `${preset.cpaNm.toFixed(2)}nm` : '---nm'} / ${preset.tcpaMin !== null ? `${preset.tcpaMin.toFixed(1)}m` : '---m'}`],
+            [
+              'CPA / TCPA',
+              `${preset.cpaNm !== null ? `${preset.cpaNm.toFixed(2)}nm` : '---nm'} / ${
+                preset.tcpaMin !== null ? `${preset.tcpaMin.toFixed(1)}m` : '---m'
+              }`,
+            ],
             ['<1NM / CLOSING', `${preset.targetCountBadge} · ${preset.closingBadge}`],
             ['AIS AGE WINDOW', `${preset.aisAgeText} (max ${preset.aisWindowText})`],
           ],
@@ -599,7 +637,12 @@ function buildMenuSections(
           label: 'Dial Targets',
           rows: [
             ['RADAR RANGE', '5.0 nm polar scope (1 / 3 / 5 nm rings)'],
-            ['PLOTTED BLIPS', preset.blips.length > 0 ? `${preset.blips.length} active target(s)` : 'No plotted blips in frame'],
+            [
+              'PLOTTED BLIPS',
+              preset.blips.length > 0
+                ? `${preset.blips.length} active target(s)`
+                : 'No plotted blips in frame',
+            ],
             ['PRIORITY TIER', `PRI:${preset.priority}`],
             ['ADVISORY NOTE', 'Visual aid only · Maintain visual lookout'],
           ],
@@ -614,9 +657,22 @@ function buildMenuSections(
           id: 'nav-vectors',
           label: 'Vectors & UKC',
           rows: [
-            ['SOG / STW', `${preset.sogKn !== null ? `${preset.sogKn.toFixed(1)}kn` : '---kn'} / ${preset.stwKn !== null ? `${preset.stwKn.toFixed(1)}kn` : '---kn'}`],
-            ['SET / DRIFT', `${fmtDeg3(preset.setDeg)} / ${preset.driftKn !== null ? `${preset.driftKn.toFixed(1)}kn` : '---kn'}`],
-            ['LEEWAY / UKC', `${preset.leewayDeg !== null ? `${preset.leewayDeg}°` : '---°'} / ${ukcStr}`],
+            [
+              'SOG / STW',
+              `${preset.sogKn !== null ? `${preset.sogKn.toFixed(1)}kn` : '---kn'} / ${
+                preset.stwKn !== null ? `${preset.stwKn.toFixed(1)}kn` : '---kn'
+              }`,
+            ],
+            [
+              'SET / DRIFT',
+              `${fmtDeg3(preset.setDeg)} / ${
+                preset.driftKn !== null ? `${preset.driftKn.toFixed(1)}kn` : '---kn'
+              }`,
+            ],
+            [
+              'LEEWAY / UKC',
+              `${preset.leewayDeg !== null ? `${preset.leewayDeg}°` : '---°'} / ${ukcStr}`,
+            ],
             ['SHOAL / TIDE', `${preset.shoalBadge} · ${preset.tideStatusText}`],
           ],
         },
@@ -624,7 +680,12 @@ function buildMenuSections(
           id: 'nav-wp',
           label: 'Waypoint & Fix',
           rows: [
-            ['ACTIVE WAYPOINT', `${preset.waypointCode ?? '---'} · ${preset.waypointNm !== null ? `${preset.waypointNm.toFixed(1)}nm` : '---nm'}`],
+            [
+              'ACTIVE WAYPOINT',
+              `${preset.waypointCode ?? '---'} · ${
+                preset.waypointNm !== null ? `${preset.waypointNm.toFixed(1)}nm` : '---nm'
+              }`,
+            ],
             ['TTW / ETA UTC', `${preset.waypointTtw ?? '---'} / ETA ${preset.etaUtc ?? '---'}`],
             ['GNSS FIX', preset.gnssHealth],
             ['NAV STREAM', preset.navHealth],
@@ -640,9 +701,23 @@ function buildMenuSections(
           id: 'wx-wind',
           label: 'Wind & Baro',
           rows: [
-            ['WIND / GUST', `${preset.windKt ?? '---'}G${preset.gustKt ?? '---'}kt (${preset.spreadKt !== null ? fmtSigned(preset.spreadKt, 0, 'k') : '---'})`],
+            [
+              'WIND / GUST',
+              `${preset.windKt ?? '---'}G${preset.gustKt ?? '---'}kt (${
+                preset.spreadKt !== null ? fmtSigned(preset.spreadKt, 0, 'k') : '---'
+              })`,
+            ],
             ['WIND DIR', fmtDeg3(preset.windDirDeg)],
-            ['BARO / 3H', `${preset.baroHpa !== null ? `${preset.baroHpa.toFixed(1)}hPa` : '----.-hPa'} ${preset.baroDelta3h !== null ? fmtSigned(preset.baroDelta3h, 1, '/3h') : '---/3h'}`],
+            [
+              'BARO / 3H',
+              `${
+                preset.baroHpa !== null ? `${preset.baroHpa.toFixed(1)}hPa` : '----.-hPa'
+              } ${
+                preset.baroDelta3h !== null
+                  ? fmtSigned(preset.baroDelta3h, 1, '/3h')
+                  : '---/3h'
+              }`,
+            ],
             ['SQUALL STATE', preset.squallBadge],
           ],
         },
@@ -666,7 +741,12 @@ function buildMenuSections(
           id: 'pwr-bank',
           label: 'Bank & Solar',
           rows: [
-            ['FOGSTAR 280AH', `${preset.socPct !== null ? `${preset.socPct}%` : '---%'} · ${preset.usableWh ?? '---'}/${preset.bankCapWh}Wh (@80% DoD)`],
+            [
+              'FOGSTAR 280AH',
+              `${preset.socPct !== null ? `${preset.socPct}%` : '---%'} · ${
+                preset.usableWh ?? '---'
+              }/${preset.bankCapWh}Wh (@80% DoD)`,
+            ],
             ['SOLAR / NET', `${preset.solarW ?? '---'}W · ${preset.netWhDayLabel}`],
             ['EST. RUNWAY', preset.runwayLabel],
             ['ALERT FLAG', preset.powerAlert ? 'LOW RUNWAY / HIGH DRAW' : 'NOMINAL'],
@@ -677,8 +757,16 @@ function buildMenuSections(
           label: 'Freezer & RO Hold',
           rows: [
             ['COLD CHAIN', preset.freezerBadge],
-            ['RO INHIBIT', `${preset.roInhibitBadge} (INHIBIT:${preset.roInhibitActive ? 'TRUE' : 'FALSE'})`],
-            ['PUMPS / BILGE', `${preset.pumpLineLabel} · ${preset.pumpBadge}`],
+            [
+              'RO INHIBIT',
+              `${preset.roInhibitBadge} (INHIBIT:${
+                preset.roInhibitActive ? 'TRUE' : 'FALSE'
+              })`,
+            ],
+            [
+              'PUMPS / BILGE',
+              `${preset.pumpLineLabel ?? 'CHUBBY 1 -> RO -> CHUBBY 2'} · ${preset.pumpBadge}`,
+            ],
             ['5V BUCK FEED', '12.8V -> 5.0V 5A · 16AWG · 3-5A FUSE'],
           ],
         },
@@ -760,13 +848,11 @@ export function ExteriorEpaperSection({
   onRefresh: () => void;
   onNotify: (message: string) => void;
 }) {
-  // View 2 (Basic Cockpit Repeater) is default; View 1 (Advance) is locked as-is; View 3 adds interactive Menu/Submenus + Rotation
   const [activeLayer, setActiveLayer] = useState<EpaperDisplayLayer>('view2_basic');
   const [epaperMode, setEpaperMode] = useState<'passage' | 'anchor'>('passage');
   const [epaperOneBit, setEpaperOneBit] = useState(true);
   const [starlinkOnDemand, setStarlinkOnDemand] = useState(false);
 
-  // View 1 (Advance) controls — locked layout
   const [advanceTheme, setAdvanceTheme] = useState<EpaperThemeMode>('mono-1bit');
   const [advanceScale, setAdvanceScale] = useState<number>(1);
   const [selectedPresetKey, setSelectedPresetKey] =
@@ -779,7 +865,6 @@ export function ExteriorEpaperSection({
     { id: 'h-4', utc: '16:57:02Z', code: 'BOOT_1BIT_1X1', digest: '#7e51c8' },
   ]);
 
-  // View 3 (Interactive Menu / Submenus & Rotation) state
   const [menuScreenIdx, setMenuScreenIdx] = useState<number>(0);
   const [submenuIdx, setSubmenuIdx] = useState<number>(0);
   const [rotationDeg, setRotationDeg] = useState<EpaperRotationDeg>(0);
@@ -822,42 +907,44 @@ export function ExteriorEpaperSection({
   const hydro = telemetry?.hydroWeather;
   const tp = telemetry?.trafficPower;
 
-  const batteryV = Number(tp?.batteryV ?? telemetry?.batteryV ?? DEFAULT_BATTERY_V);
-  const batteryPct = Number(tp?.batteryPct ?? telemetry?.batteryPct ?? DEFAULT_BATTERY_PCT);
-  const netCurrentA = Number(
-    tp?.netCurrentA ?? telemetry?.netCurrentA ?? DEFAULT_NET_CURRENT_A
+  const batteryV = safeNum(tp?.batteryV ?? telemetry?.batteryV, DEFAULT_BATTERY_V);
+  const batteryPct = safeNum(tp?.batteryPct ?? telemetry?.batteryPct, DEFAULT_BATTERY_PCT);
+  const netCurrentA = safeNum(
+    tp?.netCurrentA ?? telemetry?.netCurrentA,
+    DEFAULT_NET_CURRENT_A
   );
   const chargeSource = tp?.chargeSource ?? telemetry?.chargeSource ?? DEFAULT_CHARGE_SOURCE;
-  const freezerTempC = Number(
-    tp?.freezerTempC ?? telemetry?.freezerTempC ?? DEFAULT_FREEZER_TEMP_C
+  const freezerTempC = safeNum(
+    tp?.freezerTempC ?? telemetry?.freezerTempC,
+    DEFAULT_FREEZER_TEMP_C
   );
-  const tankPct = Number(tp?.tankPct ?? telemetry?.tankPct ?? DEFAULT_TANK_PCT);
-  const bilgeDry = tp?.bilgeDry ?? telemetry?.bilgeDry ?? DEFAULT_BILGE_DRY;
+  const tankPct = safeNum(tp?.tankPct ?? telemetry?.tankPct, DEFAULT_TANK_PCT);
+  const bilgeDry = Boolean(tp?.bilgeDry ?? telemetry?.bilgeDry ?? DEFAULT_BILGE_DRY);
 
   const hdg3 = String(
-    Math.round(Number(nav?.hdgDeg ?? telemetry?.hdgDeg ?? DEFAULT_HDG_DEG))
+    Math.round(safeNum(nav?.hdgDeg ?? telemetry?.hdgDeg, DEFAULT_HDG_DEG))
   ).padStart(3, '0');
   const cog3 = String(
-    Math.round(Number(nav?.cogDeg ?? telemetry?.cogDeg ?? DEFAULT_COG_DEG))
+    Math.round(safeNum(nav?.cogDeg ?? telemetry?.cogDeg, DEFAULT_COG_DEG))
   ).padStart(3, '0');
-  const sogStr = Number(nav?.sogKn ?? telemetry?.sogKn ?? DEFAULT_SOG_KN).toFixed(1);
-  const windStr = Number(
-    hydro?.windKn ?? telemetry?.windKn ?? DEFAULT_WIND_KN
+  const sogStr = safeNum(nav?.sogKn ?? telemetry?.sogKn, DEFAULT_SOG_KN).toFixed(1);
+  const windStr = safeNum(
+    hydro?.windKn ?? telemetry?.windKn,
+    DEFAULT_WIND_KN
   ).toFixed(1);
-  const depthStr = Number(
-    nav?.depthM ?? telemetry?.depthM ?? DEFAULT_DEPTH_M
+  const depthStr = safeNum(
+    nav?.depthM ?? telemetry?.depthM,
+    DEFAULT_DEPTH_M
   ).toFixed(1);
   const netStr = `${netCurrentA >= 0 ? '+' : ''}${netCurrentA.toFixed(1)}A`;
 
-  // Calculated metrics for View 2 (Basic)
-  const basicDepthNum = Number(nav?.depthM ?? telemetry?.depthM ?? DEFAULT_DEPTH_M);
+  const basicDepthNum = safeNum(nav?.depthM ?? telemetry?.depthM, DEFAULT_DEPTH_M);
   const basicUkcNum = Number.isFinite(basicDepthNum)
     ? +(basicDepthNum - (activePreset.draftM + activePreset.bufferM)).toFixed(1)
     : null;
   const basicNetW = Math.round(batteryV * netCurrentA);
   const basicUsableWh = Math.round((batteryPct / 100) * activePreset.bankCapWh);
 
-  // Dark Bridge inverts black and white on e-paper canvases
   const isDarkBridge = advanceTheme === 'dark-bridge';
   const isAdvancePaperWhite = advanceTheme === 'paper-white';
 
@@ -898,6 +985,12 @@ export function ExteriorEpaperSection({
       setMenuScreenIdx(0);
       setSubmenuIdx(0);
     }
+  };
+
+  const handleResetMenu = () => {
+    setMenuScreenIdx(0);
+    setSubmenuIdx(0);
+    setRotationDeg(0);
   };
 
   const handleDialStep = (delta: number) => {
@@ -1922,7 +2015,6 @@ export function ExteriorEpaperSection({
             </div>
           </div>
 
-          {/* Physical Control & Rotation Bar */}
           <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
             <button
               type="button"
@@ -1937,6 +2029,13 @@ export function ExteriorEpaperSection({
               className="rounded border border-white/20 bg-[#090A0D] px-2.5 py-1 text-[#CBD5E1]"
             >
               Back
+            </button>
+            <button
+              type="button"
+              onClick={handleResetMenu}
+              className="rounded border border-white/20 bg-[#090A0D] px-2.5 py-1 text-[#CBD5E1]"
+            >
+              Reset (0:0)
             </button>
             <button
               type="button"
@@ -1981,7 +2080,6 @@ export function ExteriorEpaperSection({
             </button>
           </div>
 
-          {/* Screen 0-4 Tabs & Submenu Pills */}
           <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
             {menuSections.map((sec) => (
               <button
@@ -2020,7 +2118,6 @@ export function ExteriorEpaperSection({
             ))}
           </div>
 
-          {/* Rotatable E-Paper Canvas (792x272 Landscape / 272x792 Portrait) */}
           <div className="overflow-x-auto">
             <div
               style={{

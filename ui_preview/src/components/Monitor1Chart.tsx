@@ -5,26 +5,25 @@ import {
   useRef,
   useState,
   type PointerEvent,
-  type WheelEvent,
 } from 'react';
+import {
+  clampNum,
+  computeSafetyDepthM,
+  cycleChartOrientation,
+  DEFAULT_COG_DEG,
+  DEFAULT_DEPTH_M,
+  DEFAULT_HDG_DEG,
+  DEFAULT_SOG_KN,
+  normalizeChartOrientation,
+  safeNum,
+} from '@/lib/marineMath';
 import type { NavProfile, TelemetryState } from '@/types/marineUi';
 import {
-  DEFAULT_KAP_DEMO_MANIFEST,
-  KAP_DEMO_MANIFEST_URL,
-  loadKapDemoManifest,
-  parseKapTileEntry,
-  type KapDemoManifest,
-  type KapZoomIndexEntry,
-  type ParsedKapTileEntry,
-} from './kapDemoManifest';
-import {
-  loadMbtilesManifest,
+  loadRootLayerManifest,
   MbtilesSliceManager,
+  type LoadedLayerManifest,
   type ResolvedTileResult,
 } from './mbtilesSliceLoader';
-
-export type { KapDemoManifest, KapZoomIndexEntry };
-export { DEFAULT_KAP_DEMO_MANIFEST, KAP_DEMO_MANIFEST_URL };
 
 export interface DemoChartTilesProps {
   night: boolean;
@@ -56,6 +55,8 @@ export interface MetOfficeOverlayData {
   tileUrlTemplate?: string | null;
 }
 
+type LayerMode = 'osm' | 'charts' | 'aerial';
+
 interface TileCoord {
   x: number;
   y: number;
@@ -66,10 +67,9 @@ interface TileCoord {
   heightPx: number;
 }
 
-interface MapOffset {
+interface MapPanOffset {
   dLat: number;
   dLon: number;
-  zoomOffset: number;
 }
 
 const SOLENT_DEFAULT_CENTER = {
@@ -77,18 +77,45 @@ const SOLENT_DEFAULT_CENTER = {
   lon: -1.135,
 };
 
+const LIVE_ZOOM_STEPS = [10, 12, 14, 16, 18] as const;
+type LiveZoomLevel = (typeof LIVE_ZOOM_STEPS)[number];
+
+const ZOOM_TO_SCALE_LABEL: Record<LiveZoomLevel, string> = {
+  10: '1:250,000',
+  12: '1:50,000',
+  14: '1:12,000',
+  16: '1:4,000',
+  18: '1:1,500',
+};
+
 const GRID_COLS = 4;
 const GRID_ROWS = 4;
 
-const SATELLITE_TILE_TEMPLATE =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const CHARTS_MANIFEST_URL = './charts/charts_manifest.json';
-const CHARTS_BASE_DIR_URL = './charts/';
+const LAYER_MANIFEST_URLS: Record<LayerMode, string> = {
+  osm: './OSM/manifest.json',
+  charts: './charts/manifest.json',
+  aerial: './aerial/manifest.json',
+};
+
+const LAYER_BASE_DIRS: Record<LayerMode, string> = {
+  osm: './OSM/',
+  charts: './charts/',
+  aerial: './aerial/',
+};
+
 const SQL_WASM_URL = './sql-wasm.wasm';
 
-function safeNum(val: unknown, fallback: number): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
+function snapToLiveZoom(z: number): LiveZoomLevel {
+  let closest: LiveZoomLevel = LIVE_ZOOM_STEPS[1];
+  let bestDiff = Math.abs(z - closest);
+  for (const step of LIVE_ZOOM_STEPS) {
+    const diff = Math.abs(z - step);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      closest = step;
+    }
+  }
+  return closest;
 }
 
 function latLonToTileFloat(lat: number, lon: number, zoom: number) {
@@ -117,7 +144,7 @@ function computeTileGrid(
   cols = GRID_COLS,
   rows = GRID_ROWS
 ): TileCoord[] {
-  const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
+  const clampedLat = clampNum(lat, -85.0511, 85.0511);
   const { xFloat, yFloat, n } = latLonToTileFloat(clampedLat, lon, zoom);
 
   const safeW = Math.max(1, width);
@@ -161,37 +188,6 @@ function computeTileGrid(
   return tiles;
 }
 
-function scaleToZoom(chartScaleK: number): number {
-  const denom = Math.max(1000, chartScaleK);
-  if (denom <= 5000) return 15;
-  if (denom <= 12000) return 14;
-  if (denom <= 25000) return 13;
-  if (denom <= 50000) return 12;
-  if (denom <= 100000) return 11;
-  if (denom <= 250000) return 10;
-  return 8;
-}
-
-function buildTileUrl(template: string, t: TileCoord): string {
-  const n = Math.pow(2, t.z);
-  return template
-    .replaceAll('{z}', String(t.z))
-    .replaceAll('{x}', String(t.x))
-    .replaceAll('{y}', String(t.y))
-    .replaceAll('{-y}', String(n - 1 - t.y));
-}
-
-function buildKapEntryUrl(template: string, entry: ParsedKapTileEntry): string {
-  const n = Math.pow(2, entry.z);
-  return template
-    .replaceAll('{file}', entry.fileName)
-    .replaceAll('{raw}', entry.raw)
-    .replaceAll('{z}', String(entry.z))
-    .replaceAll('{x}', String(entry.x))
-    .replaceAll('{y}', String(entry.y))
-    .replaceAll('{-y}', String(n - 1 - entry.y));
-}
-
 function buildMetOfficeTileUrl(
   template: string | null | undefined,
   t: TileCoord,
@@ -231,7 +227,7 @@ function buildMetOfficeTileUrl(
 function MbtilesCropTile({
   tile,
   resolved,
-  opacityClass = 'opacity-90',
+  opacityClass = 'opacity-95',
 }: {
   tile: TileCoord;
   resolved: ResolvedTileResult;
@@ -314,55 +310,66 @@ export function DemoChartTilesContainer({
   const rafRef = useRef<number | null>(null);
   const pendingPanRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const failedUrlsRef = useRef<Set<string>>(new Set());
-  const chartsManagerRef = useRef<MbtilesSliceManager | null>(null);
+  const managersRef = useRef<Partial<Record<LayerMode, MbtilesSliceManager>>>({});
 
-  if (!chartsManagerRef.current) {
-    chartsManagerRef.current = new MbtilesSliceManager(
-      CHARTS_BASE_DIR_URL,
-      SQL_WASM_URL
-    );
-  }
+  const getManager = useCallback((mode: LayerMode): MbtilesSliceManager => {
+    if (!managersRef.current[mode]) {
+      managersRef.current[mode] = new MbtilesSliceManager({
+        baseDirUrl: LAYER_BASE_DIRS[mode],
+        wasmUrl: SQL_WASM_URL,
+        maxOpenDbs: 8,
+        maxCachedUrls: 512,
+        includeOceanFallback: false,
+        allowedZooms: [...LIVE_ZOOM_STEPS],
+      });
+    }
+    return managersRef.current[mode]!;
+  }, []);
 
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
     width: 640,
     height: 420,
   });
-  const [showCharts, setShowCharts] = useState<boolean>(true);
-  const [showSatellite, setShowSatellite] = useState<boolean>(false);
-  const [showKapDemo, setShowKapDemo] = useState<boolean>(false);
-  const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
-  const [manifestLoaded, setManifestLoaded] = useState<boolean>(false);
-  const [chartsManifestReady, setChartsManifestReady] = useState<boolean>(false);
-  const [chartTileResults, setChartTileResults] = useState<
+  const [activeLayer, setActiveLayer] = useState<LayerMode>('osm');
+  const [activeZoom, setActiveZoom] = useState<LiveZoomLevel>(12);
+  const [manifests, setManifests] = useState<
+    Partial<Record<LayerMode, LoadedLayerManifest>>
+  >({});
+  const [resolvedTiles, setResolvedTiles] = useState<
     Record<string, ResolvedTileResult>
   >({});
   const [showMetOffice, setShowMetOffice] = useState<boolean>(true);
-  const [mapOffset, setMapOffset] = useState<MapOffset>({
-    dLat: 0,
-    dLon: 0,
-    zoomOffset: 0,
-  });
+  const [panOffset, setPanOffset] = useState<MapPanOffset>({ dLat: 0, dLon: 0 });
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [errorTick, setErrorTick] = useState<number>(0);
 
-  const selectChartsView = useCallback(() => {
-    setShowCharts(true);
-    setShowSatellite(false);
-    setShowKapDemo(false);
-  }, []);
+  const orientation = normalizeChartOrientation(navProfile?.orientation, 'North-Up');
 
-  const selectSatelliteView = useCallback(() => {
-    setShowSatellite(true);
-    setShowCharts(false);
-    setShowKapDemo(false);
-    setChartTileResults({});
-  }, []);
+  const selectLayer = useCallback(
+    (mode: LayerMode) => {
+      setActiveLayer(mode);
+      setResolvedTiles({});
+      setPanOffset({ dLat: 0, dLon: 0 });
+      const loaded = manifests[mode];
+      if (loaded) {
+        setActiveZoom(snapToLiveZoom(loaded.defaultZoom));
+      } else {
+        setActiveZoom(12);
+      }
+    },
+    [manifests]
+  );
 
-  const selectKapDemoView = useCallback(() => {
-    setShowKapDemo(true);
-    setShowCharts(false);
-    setShowSatellite(false);
-    setChartTileResults({});
+  const stepZoom = useCallback((deltaIndex: -1 | 1) => {
+    setActiveZoom((prev) => {
+      const idx = LIVE_ZOOM_STEPS.indexOf(prev);
+      const currentIdx = idx >= 0 ? idx : 1;
+      const nextIdx = Math.max(
+        0,
+        Math.min(LIVE_ZOOM_STEPS.length - 1, currentIdx + deltaIndex)
+      );
+      return LIVE_ZOOM_STEPS[nextIdx];
+    });
   }, []);
 
   const markUrlFailed = useCallback((url: string | null | undefined) => {
@@ -376,13 +383,12 @@ export function DemoChartTilesContainer({
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
-      const nextW = rect.width;
-      const nextH = rect.height;
-      if (nextW > 0 && nextH > 0) {
+      if (rect.width > 0 && rect.height > 0) {
         setCanvasSize((prev) =>
-          Math.abs(prev.width - nextW) < 0.5 && Math.abs(prev.height - nextH) < 0.5
+          Math.abs(prev.width - rect.width) < 0.5 &&
+          Math.abs(prev.height - rect.height) < 0.5
             ? prev
-            : { width: nextW, height: nextH }
+            : { width: rect.width, height: rect.height }
         );
       }
     };
@@ -398,37 +404,39 @@ export function DemoChartTilesContainer({
 
   useEffect(() => {
     const controller = new AbortController();
-    loadKapDemoManifest(KAP_DEMO_MANIFEST_URL, controller.signal).then(
-      ({ manifest: loaded, loaded: ok }) => {
-        if (controller.signal.aborted) return;
-        setManifest(loaded);
-        setManifestLoaded(ok);
+    const modes: LayerMode[] = ['osm', 'charts', 'aerial'];
+
+    Promise.all(
+      modes.map(async (mode) => {
+        const loaded = await loadRootLayerManifest(
+          LAYER_MANIFEST_URLS[mode],
+          controller.signal,
+          false
+        );
+        if (loaded && !controller.signal.aborted) {
+          getManager(mode).setRootManifest(loaded);
+        }
+        return [mode, loaded] as const;
+      })
+    ).then((pairs) => {
+      if (controller.signal.aborted) return;
+      const next: Partial<Record<LayerMode, LoadedLayerManifest>> = {};
+      for (const [m, info] of pairs) {
+        if (info) next[m] = info;
       }
-    );
+      setManifests(next);
+      if (next.osm) {
+        setActiveZoom(snapToLiveZoom(next.osm.defaultZoom));
+      }
+    });
+
     return () => {
       controller.abort();
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      Object.values(managersRef.current).forEach((mgr) => mgr?.dispose());
+      managersRef.current = {};
     };
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    loadMbtilesManifest(CHARTS_MANIFEST_URL, controller.signal).then(
-      (chartsManifest) => {
-        if (controller.signal.aborted) return;
-        chartsManagerRef.current?.setManifest(chartsManifest);
-        setChartsManifestReady(
-          Boolean(chartsManifest && chartsManifest.slices.length > 0)
-        );
-      }
-    );
-
-    return () => {
-      controller.abort();
-      chartsManagerRef.current?.dispose();
-      chartsManagerRef.current = null;
-    };
-  }, []);
+  }, [getManager]);
 
   const moData: MetOfficeOverlayData | undefined = (
     telemetry as TelemetryState & { metOffice?: MetOfficeOverlayData }
@@ -436,11 +444,10 @@ export function DemoChartTilesContainer({
 
   const telLat = safeNum(telemetry?.latDeg, SOLENT_DEFAULT_CENTER.lat);
   const telLon = safeNum(telemetry?.lonDeg, SOLENT_DEFAULT_CENTER.lon);
-  const telScaleK = safeNum(telemetry?.chartScaleK, 100000);
-  const telCog = safeNum(telemetry?.cogDeg, 242);
-  const telHdg = safeNum(telemetry?.hdgDeg, 252);
-  const telSog = safeNum(telemetry?.sogKn, 5.2);
-  const telDepth = safeNum(telemetry?.depthM, 12.8);
+  const telCog = safeNum(telemetry?.cogDeg, DEFAULT_COG_DEG);
+  const telHdg = safeNum(telemetry?.hdgDeg, DEFAULT_HDG_DEG);
+  const telSog = safeNum(telemetry?.sogKn, DEFAULT_SOG_KN);
+  const telDepth = safeNum(telemetry?.depthM, DEFAULT_DEPTH_M);
   const telWpBearing = safeNum(telemetry?.wpBearingDeg, 195);
   const telWpNm = safeNum(telemetry?.wpNm, 3.4);
 
@@ -453,66 +460,51 @@ export function DemoChartTilesContainer({
   const moSourceLabel = moData?.sourceLabel || 'MET OFFICE - SOLENT / WIGHT';
   const moTemplate = moData?.tileUrlTemplate ?? null;
 
-  const activeLat = Math.max(-85, Math.min(85, telLat + mapOffset.dLat));
-  const activeLon = Math.max(-180, Math.min(180, telLon + mapOffset.dLon));
-
-  const zoom = Math.max(
-    8,
-    Math.min(18, scaleToZoom(telScaleK) + mapOffset.zoomOffset)
-  );
+  const activeLat = clampNum(telLat + panOffset.dLat, -85, 85);
+  const activeLon = clampNum(telLon + panOffset.dLon, -180, 180);
 
   const tiles = useMemo(
     () =>
       computeTileGrid(
         activeLat,
         activeLon,
-        zoom,
+        activeZoom,
         canvasSize.width,
         canvasSize.height,
         GRID_COLS,
         GRID_ROWS
       ),
-    [activeLat, activeLon, zoom, canvasSize.width, canvasSize.height]
+    [activeLat, activeLon, activeZoom, canvasSize.width, canvasSize.height]
   );
 
-  const exactKapByKey = useMemo(() => {
-    const map = new Map<string, ParsedKapTileEntry>();
-    for (const raw of manifest.availableTiles || []) {
-      const parsed = parseKapTileEntry(raw);
-      if (parsed && !map.has(parsed.key)) {
-        map.set(parsed.key, parsed);
-      }
-    }
-    return map;
-  }, [manifest.availableTiles]);
-
   const viewBounds = useMemo(() => {
-    const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
+    const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, activeZoom);
     const tileW = Math.max(1, canvasSize.width / GRID_COLS);
     const tileH = Math.max(1, canvasSize.height / GRID_ROWS);
     const halfCols = canvasSize.width / (2 * tileW);
     const halfRows = canvasSize.height / (2 * tileH);
-    const nw = tileToLatLon(xFloat - halfCols, yFloat - halfRows, zoom);
-    const se = tileToLatLon(xFloat + halfCols, yFloat + halfRows, zoom);
+    const nw = tileToLatLon(xFloat - halfCols, yFloat - halfRows, activeZoom);
+    const se = tileToLatLon(xFloat + halfCols, yFloat + halfRows, activeZoom);
     return {
       north: nw.lat,
       south: se.lat,
       west: nw.lon,
       east: se.lon,
     };
-  }, [activeLat, activeLon, zoom, canvasSize.width, canvasSize.height]);
+  }, [activeLat, activeLon, activeZoom, canvasSize.width, canvasSize.height]);
 
-  const chartsActive = showCharts && chartsManifestReady;
+  const layerManifestReady = Boolean(manifests[activeLayer]);
 
   useEffect(() => {
-    const mgr = chartsManagerRef.current;
-    if (!chartsActive || !mgr || !tiles.length) {
-      setChartTileResults({});
+    if (!layerManifestReady || !tiles.length) {
+      setResolvedTiles({});
       return;
     }
 
     let cancelled = false;
     const controller = new AbortController();
+    const mgr = getManager(activeLayer);
+    const fallbackDepth = activeZoom === 18 ? 1 : 2;
 
     Promise.all(
       tiles.map(async (t) => {
@@ -520,7 +512,7 @@ export function DemoChartTilesContainer({
         const res = await mgr.getTileResult(
           { z: t.z, x: t.x, y: t.y },
           viewBounds,
-          6,
+          fallbackDepth,
           controller.signal
         );
         return [key, res] as const;
@@ -531,48 +523,28 @@ export function DemoChartTilesContainer({
       for (const [k, r] of entries) {
         if (r) next[k] = r;
       }
-      setChartTileResults(next);
+      setResolvedTiles(next);
     });
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [chartsActive, tiles, viewBounds]);
+  }, [activeLayer, activeZoom, layerManifestReady, tiles, viewBounds, getManager]);
 
-  const kapExactEntries = useMemo(() => {
-    void errorTick;
-    if (!showKapDemo) return [];
-    const matched: Array<{ tile: TileCoord; key: string; src: string }> = [];
-    for (const t of tiles) {
-      const key = `${t.z}/${t.x}/${t.y}`;
-      const entry = exactKapByKey.get(key);
-      if (!entry) continue;
-      const src = buildKapEntryUrl(manifest.tileUrlTemplate, entry);
-      if (failedUrlsRef.current.has(src)) continue;
-      matched.push({ tile: t, key, src });
-    }
-    return matched;
-  }, [errorTick, showKapDemo, tiles, exactKapByKey, manifest.tileUrlTemplate]);
+  const renderedTileCount = useMemo(
+    () =>
+      tiles.reduce((acc, t) => acc + (resolvedTiles[`${t.z}-${t.x}-${t.y}`] ? 1 : 0), 0),
+    [tiles, resolvedTiles]
+  );
 
-  const satAllFailed = useMemo(() => {
-    void errorTick;
-    if (!showSatellite || !tiles.length) return false;
-    return tiles.every((t) =>
-      failedUrlsRef.current.has(buildTileUrl(SATELLITE_TILE_TEMPLATE, t))
-    );
-  }, [errorTick, showSatellite, tiles]);
-
-  const satelliteActive = showSatellite && !satAllFailed;
-
-  const draftM = safeNum(navProfile?.draftM, 2.0);
-  const bufferM = safeNum(navProfile?.bufferM, 0.8);
-  const safetyDepth = (draftM + bufferM).toFixed(1);
-  const ukcNum = telDepth - (draftM + bufferM);
+  const safetyDepthNum = computeSafetyDepthM(navProfile);
+  const safetyDepth = safetyDepthNum.toFixed(1);
+  const ukcNum = telDepth - safetyDepthNum;
   const ukcLabel = `${ukcNum >= 0 ? '+' : ''}${ukcNum.toFixed(1)}m`;
   const cogPad = String(Math.round(telCog)).padStart(3, '0');
   const hdgPad = String(Math.round(telHdg)).padStart(3, '0');
-  const scaleLabel = `1:${Math.max(1, Math.round(telScaleK / 1000))},000`;
+  const scaleLabel = ZOOM_TO_SCALE_LABEL[activeZoom];
 
   const latDeg = Math.abs(activeLat).toFixed(4);
   const latHem = activeLat >= 0 ? 'N' : 'S';
@@ -582,7 +554,7 @@ export function DemoChartTilesContainer({
   const cogRad = ((telCog - 90) * Math.PI) / 180;
   const hdgRad = ((telHdg - 90) * Math.PI) / 180;
   const wpRad = ((telWpBearing - 90) * Math.PI) / 180;
-  const wpDistNorm = Math.min(1.15, Math.max(0.2, telWpNm / 8));
+  const wpDistNorm = clampNum(telWpNm / 8, 0.2, 1.15);
 
   const cogX = 240 + Math.cos(cogRad) * 92;
   const cogY = 128 + Math.sin(cogRad) * 92;
@@ -622,17 +594,16 @@ export function DemoChartTilesContainer({
 
       const tilePxW = Math.max(1, canvasSize.width / GRID_COLS);
       const tilePxH = Math.max(1, canvasSize.height / GRID_ROWS);
-      const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
+      const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, activeZoom);
       const nextPos = tileToLatLon(
         xFloat - accDx / tilePxW,
         yFloat - accDy / tilePxH,
-        zoom
+        activeZoom
       );
 
-      setMapOffset((prev) => ({
-        ...prev,
-        dLat: Math.max(-15, Math.min(15, prev.dLat + (nextPos.lat - activeLat))),
-        dLon: Math.max(-25, Math.min(25, prev.dLon + (nextPos.lon - activeLon))),
+      setPanOffset((prev) => ({
+        dLat: clampNum(prev.dLat + (nextPos.lat - activeLat), -15, 15),
+        dLon: clampNum(prev.dLon + (nextPos.lon - activeLon), -25, 25),
       }));
     });
   };
@@ -641,23 +612,17 @@ export function DemoChartTilesContainer({
     setDragStart(null);
   };
 
-  const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const step = e.deltaY < 0 ? 1 : -1;
-    setMapOffset((prev) => ({
-      ...prev,
-      zoomOffset: Math.max(-4, Math.min(8, prev.zoomOffset + step)),
-    }));
-  };
-
   const handleReset = () => {
+    void errorTick;
     failedUrlsRef.current.clear();
     setErrorTick((n) => n + 1);
-    setMapOffset({ dLat: 0, dLon: 0, zoomOffset: 0 });
-    selectChartsView();
+    setPanOffset({ dLat: 0, dLon: 0 });
+    selectLayer('osm');
   };
 
-  const activeKapCount = kapExactEntries.length;
+  const canZoomOut = LIVE_ZOOM_STEPS.indexOf(activeZoom) > 0;
+  const canZoomIn =
+    LIVE_ZOOM_STEPS.indexOf(activeZoom) < LIVE_ZOOM_STEPS.length - 1;
 
   return (
     <div
@@ -672,19 +637,29 @@ export function DemoChartTilesContainer({
             type="button"
             onClick={() =>
               onUpdateNavProfile?.({
-                orientation:
-                  navProfile.orientation === 'North-Up' ? 'Course-Up' : 'North-Up',
+                orientation: cycleChartOrientation(orientation),
               })
             }
             className="rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1.5 py-0.5 font-bold text-[#38BDF8]"
           >
-            {navProfile.orientation.toUpperCase()}
+            {orientation.toUpperCase()}
           </button>
           <button
             type="button"
-            onClick={selectChartsView}
+            onClick={() => selectLayer('osm')}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
-              chartsActive
+              activeLayer === 'osm'
+                ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
+                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
+            }`}
+          >
+            OSM
+          </button>
+          <button
+            type="button"
+            onClick={() => selectLayer('charts')}
+            className={`rounded border px-1.5 py-0.5 font-semibold ${
+              activeLayer === 'charts'
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
@@ -693,26 +668,43 @@ export function DemoChartTilesContainer({
           </button>
           <button
             type="button"
-            onClick={selectSatelliteView}
+            onClick={() => selectLayer('aerial')}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
-              satelliteActive
+              activeLayer === 'aerial'
                 ? 'border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
-            Satellite
+            Aerial
           </button>
-          <button
-            type="button"
-            onClick={selectKapDemoView}
-            className={`rounded border px-1.5 py-0.5 font-semibold ${
-              showKapDemo
-                ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
-                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#F59E0B]'
-            }`}
-          >
-            KAP-Demo
-          </button>
+          <div className="inline-flex items-center gap-0.5 rounded border border-[#38BDF8]/40 bg-[#0B1926] px-0.5 py-0.5">
+            <button
+              type="button"
+              disabled={!canZoomOut}
+              onClick={() => stepZoom(-1)}
+              aria-label="Zoom out"
+              title="Zoom out"
+              className="h-4 w-4 rounded bg-[#090A0D] text-[10px] font-bold leading-none text-[#38BDF8] hover:bg-[#1E293B] disabled:opacity-35"
+            >
+              -
+            </button>
+            <span
+              data-testid="zoom-level-badge"
+              className="px-1 text-[9px] font-bold text-[#FBBF24]"
+            >
+              Z{activeZoom}
+            </span>
+            <button
+              type="button"
+              disabled={!canZoomIn}
+              onClick={() => stepZoom(1)}
+              aria-label="Zoom in"
+              title="Zoom in"
+              className="h-4 w-4 rounded bg-[#090A0D] text-[10px] font-bold leading-none text-[#38BDF8] hover:bg-[#1E293B] disabled:opacity-35"
+            >
+              +
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setShowMetOffice((v) => !v)}
@@ -765,7 +757,6 @@ export function DemoChartTilesContainer({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
-        onWheel={handleWheel}
         className="relative h-full min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[#152232] active:cursor-grabbing"
       >
         <div
@@ -777,68 +768,19 @@ export function DemoChartTilesContainer({
         />
 
         <div className="pointer-events-none absolute inset-0 h-full w-full">
-          {satelliteActive &&
-            tiles.map((t) => {
-              const k = `${t.z}-${t.x}-${t.y}`;
-              const url = buildTileUrl(SATELLITE_TILE_TEMPLATE, t);
-              const failed = failedUrlsRef.current.has(url);
-              return (
-                <img
-                  key={`sat-${k}`}
-                  src={url}
-                  alt=""
-                  draggable={false}
-                  decoding="async"
-                  onError={() => markUrlFailed(url)}
-                  style={{
-                    position: 'absolute',
-                    left: `${t.leftPx}px`,
-                    top: `${t.topPx}px`,
-                    width: `${t.widthPx + 0.5}px`,
-                    height: `${t.heightPx + 0.5}px`,
-                    display: failed ? 'none' : 'block',
-                    transform: 'translateZ(0)',
-                  }}
-                  className="pointer-events-none object-fill opacity-100"
-                />
-              );
-            })}
-
-          {showKapDemo &&
-            kapExactEntries.map(({ tile: t, key, src }) => (
-              <img
-                key={`kap-${key}-${t.leftPx}-${t.topPx}`}
-                src={src}
-                alt=""
-                draggable={false}
-                decoding="async"
-                onError={() => markUrlFailed(src)}
-                style={{
-                  position: 'absolute',
-                  left: `${t.leftPx}px`,
-                  top: `${t.topPx}px`,
-                  width: `${t.widthPx + 0.5}px`,
-                  height: `${t.heightPx + 0.5}px`,
-                  transform: 'translateZ(0)',
-                }}
-                className="pointer-events-none object-fill opacity-100"
+          {tiles.map((t) => {
+            const k = `${t.z}-${t.x}-${t.y}`;
+            const resolved = resolvedTiles[k];
+            if (!resolved) return null;
+            return (
+              <MbtilesCropTile
+                key={`${activeLayer}-${k}`}
+                tile={t}
+                resolved={resolved}
+                opacityClass="opacity-95"
               />
-            ))}
-
-          {chartsActive &&
-            tiles.map((t) => {
-              const k = `${t.z}-${t.x}-${t.y}`;
-              const resolved = chartTileResults[k];
-              if (!resolved) return null;
-              return (
-                <MbtilesCropTile
-                  key={`cht-${k}`}
-                  tile={t}
-                  resolved={resolved}
-                  opacityClass="opacity-90"
-                />
-              );
-            })}
+            );
+          })}
 
           {showMetOffice &&
             moTemplate &&
@@ -875,60 +817,12 @@ export function DemoChartTilesContainer({
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
-          <line
-            x1="120"
-            y1="0"
-            x2="120"
-            y2="256"
-            stroke={gridStroke}
-            strokeWidth="0.7"
-            opacity="0.55"
-          />
-          <line
-            x1="240"
-            y1="0"
-            x2="240"
-            y2="256"
-            stroke={gridStroke}
-            strokeWidth="0.7"
-            opacity="0.55"
-          />
-          <line
-            x1="360"
-            y1="0"
-            x2="360"
-            y2="256"
-            stroke={gridStroke}
-            strokeWidth="0.7"
-            opacity="0.55"
-          />
-          <line
-            x1="0"
-            y1="64"
-            x2="480"
-            y2="64"
-            stroke={gridStroke}
-            strokeWidth="0.7"
-            opacity="0.55"
-          />
-          <line
-            x1="0"
-            y1="128"
-            x2="480"
-            y2="128"
-            stroke={gridStroke}
-            strokeWidth="0.7"
-            opacity="0.55"
-          />
-          <line
-            x1="0"
-            y1="192"
-            x2="480"
-            y2="192"
-            stroke={gridStroke}
-            strokeWidth="0.7"
-            opacity="0.55"
-          />
+          <line x1="120" y1="0" x2="120" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="240" y1="0" x2="240" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="360" y1="0" x2="360" y2="256" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="0" y1="64" x2="480" y2="64" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="0" y1="128" x2="480" y2="128" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
+          <line x1="0" y1="192" x2="480" y2="192" stroke={gridStroke} strokeWidth="0.7" opacity="0.55" />
 
           <path
             d="M 48 196 Q 160 174, 270 186 T 448 180"
@@ -939,26 +833,8 @@ export function DemoChartTilesContainer({
             opacity="0.85"
           />
 
-          <circle
-            cx="240"
-            cy="128"
-            r="44"
-            fill="none"
-            stroke={ringStroke}
-            strokeWidth="0.9"
-            strokeDasharray="3 3"
-            opacity="0.65"
-          />
-          <circle
-            cx="240"
-            cy="128"
-            r="84"
-            fill="none"
-            stroke={ringStroke}
-            strokeWidth="0.9"
-            strokeDasharray="3 3"
-            opacity="0.45"
-          />
+          <circle cx="240" cy="128" r="44" fill="none" stroke={ringStroke} strokeWidth="0.9" strokeDasharray="3 3" opacity="0.65" />
+          <circle cx="240" cy="128" r="84" fill="none" stroke={ringStroke} strokeWidth="0.9" strokeDasharray="3 3" opacity="0.45" />
 
           <polyline
             fill="none"
@@ -967,80 +843,26 @@ export function DemoChartTilesContainer({
             points="92,190 175,156 240,128 335,88 395,74"
           />
 
-          <circle
-            cx="175"
-            cy="156"
-            r="3.5"
-            fill="#F59E0B"
-            stroke="#090A0D"
-            strokeWidth="1"
-          />
-          <circle
-            cx="335"
-            cy="88"
-            r="3.5"
-            fill="#22C55E"
-            stroke="#090A0D"
-            strokeWidth="1"
-          />
+          <circle cx="175" cy="156" r="3.5" fill="#F59E0B" stroke="#090A0D" strokeWidth="1" />
+          <circle cx="335" cy="88" r="3.5" fill="#22C55E" stroke="#090A0D" strokeWidth="1" />
 
-          <line
-            x1="240"
-            y1="128"
-            x2={cogX}
-            y2={cogY}
-            stroke="#22C55E"
-            strokeWidth="1.8"
-          />
-          <line
-            x1="240"
-            y1="128"
-            x2={hdgX}
-            y2={hdgY}
-            stroke="#38BDF8"
-            strokeWidth="1.5"
-            strokeDasharray="3 2"
-          />
-          <line
-            x1="240"
-            y1="128"
-            x2={wpX}
-            y2={wpY}
-            stroke="#F59E0B"
-            strokeWidth="1.2"
-            strokeDasharray="2 2"
-          />
+          <line x1="240" y1="128" x2={cogX} y2={cogY} stroke="#22C55E" strokeWidth="1.8" />
+          <line x1="240" y1="128" x2={hdgX} y2={hdgY} stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="3 2" />
+          <line x1="240" y1="128" x2={wpX} y2={wpY} stroke="#F59E0B" strokeWidth="1.2" strokeDasharray="2 2" />
 
-          <circle
-            cx="398"
-            cy="58"
-            r="16"
-            fill="#090A0D"
-            fillOpacity="0.7"
-            stroke="#38BDF8"
-            strokeWidth="1"
-          />
-          <line
-            x1="398"
-            y1="58"
-            x2={windEndX}
-            y2={windEndY}
-            stroke="#FBBF24"
-            strokeWidth="2"
-          />
+          <circle cx="398" cy="58" r="16" fill="#090A0D" fillOpacity="0.7" stroke="#38BDF8" strokeWidth="1" />
+          <line x1="398" y1="58" x2={windEndX} y2={windEndY} stroke="#FBBF24" strokeWidth="2" />
 
-          <circle
-            cx="240"
-            cy="128"
-            r="5"
-            fill="#38BDF8"
-            stroke="#FFFFFF"
-            strokeWidth="1.5"
-          />
+          <circle cx="240" cy="128" r="5" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.5" />
         </svg>
 
-        <div className="pointer-events-none absolute left-2.5 top-2.5 rounded border border-[#F59E0B]/70 bg-[#261B0A]/95 px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#FBBF24]">
-          UI PREVIEW ONLY — NOT FOR NAVIGATION
+        <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
+          <span className="rounded border border-[#F59E0B]/70 bg-[#261B0A]/95 px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#FBBF24]">
+            UI PREVIEW ONLY — NOT FOR NAVIGATION
+          </span>
+          <span className="rounded border border-[#38BDF8]/80 bg-[#090A0D]/95 px-2 py-0.5 font-mono text-[9px] font-bold text-[#38BDF8]">
+            Z: {activeZoom} ({scaleLabel})
+          </span>
         </div>
 
         {showMetOffice && (
@@ -1072,14 +894,14 @@ export function DemoChartTilesContainer({
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-[#F59E0B]/30 bg-[#090A0D]/95 px-2.5 py-1 font-mono text-[8.5px]">
           <span className="text-[#38BDF8]">
-            4x4 TILES - {latDeg}
+            4x4 TILES - Z:{activeZoom} - {latDeg}
             {latHem} {lonDeg}
             {lonHem} - {viewBounds.north.toFixed(2)}..{viewBounds.south.toFixed(2)} - SAF{' '}
             {safetyDepth}m - UKC {ukcLabel} - {scaleLabel}
           </span>
           <span className="text-[#CBD5E1]">
-            4x4 - KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) - CHT:
-            {chartsActive ? 'ON' : 'OFF'} - SAT:{satelliteActive ? 'ON' : 'OFF'} - MO:
+            LAYER:{activeLayer.toUpperCase()} - Z:{activeZoom} - TILES:{renderedTileCount}/
+            {tiles.length} - {layerManifestReady ? 'M:OK' : 'M:NO_MANIFEST'} - MO:
             {showMetOffice ? 'DATA' : 'OFF'}
           </span>
         </div>

@@ -1,31 +1,25 @@
 import { useMemo, useState } from 'react';
+import {
+  clampNum,
+  DEFAULT_BATTERY_PCT,
+  DEFAULT_BILGE_DRY,
+  DEFAULT_FREEZER_TEMP_C,
+  DEFAULT_HDG_DEG,
+  DEFAULT_RO_PCT,
+  DEFAULT_SOLAR_W,
+  normalize360,
+  polarToSvg,
+  RO_LOAD_W_AT_12V8,
+  safeNum,
+  TYPICAL_QUIET_OFFSHORE_WH_DAY,
+  UK_SOLAR_YIELD_MAX,
+  UK_SOLAR_YIELD_MIN,
+  USABLE_BANK_WH_80_DOD,
+} from '@/lib/marineMath';
 import type { TelemetryState } from '@/types/marineUi';
 
-const USABLE_BANK_WH_80_DOD = 2867;
 const FREEZER_ECO_W = 45;
 const COOLBOX_W = 0;
-
-function safeNum(val: unknown, fallback: number): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function normalize360(deg: number): number {
-  const res = safeNum(deg, 0) % 360;
-  return res < 0 ? res + 360 : res;
-}
-
-function degToRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-function polarToSvg(cx: number, cy: number, r: number, bearingDeg: number) {
-  const rad = degToRad(normalize360(bearingDeg) - 90);
-  return {
-    x: cx + r * Math.cos(rad),
-    y: cy + r * Math.sin(rad),
-  };
-}
 
 export function PumpsAndWaterView({
   telemetry,
@@ -42,16 +36,18 @@ export function PumpsAndWaterView({
 
   const batteryPct = safeNum(
     telemetry?.trafficPower?.batteryPct ?? telemetry?.batteryPct,
-    84
+    DEFAULT_BATTERY_PCT
   );
-  const solarW = safeNum(telemetry?.trafficPower?.solarW ?? telemetry?.solarW, 165);
+  const solarW = safeNum(telemetry?.trafficPower?.solarW ?? telemetry?.solarW, DEFAULT_SOLAR_W);
   const freezerTempC = safeNum(
     telemetry?.trafficPower?.freezerTempC ?? telemetry?.freezerTempC,
-    -18.0
+    DEFAULT_FREEZER_TEMP_C
   );
-  const roPct = safeNum(telemetry?.trafficPower?.roPct ?? telemetry?.roPct, 0);
-  const bilgeDry = Boolean(telemetry?.trafficPower?.bilgeDry ?? telemetry?.bilgeDry ?? true);
-  const hdg = safeNum(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg, 252);
+  const roPct = safeNum(telemetry?.trafficPower?.roPct ?? telemetry?.roPct, DEFAULT_RO_PCT);
+  const bilgeDry = Boolean(
+    telemetry?.trafficPower?.bilgeDry ?? telemetry?.bilgeDry ?? DEFAULT_BILGE_DRY
+  );
+  const hdg = safeNum(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg, DEFAULT_HDG_DEG);
   const windAngleDeg = safeNum(
     telemetry?.hydroWeather?.windAngleDeg ?? telemetry?.windAngleDeg,
     -35
@@ -64,10 +60,15 @@ export function PumpsAndWaterView({
     : [baroHpa, baroHpa];
   const baroDelta3h = +(baroHpa - safeNum(hist3h[0], baroHpa)).toFixed(1);
 
-  const remainingWh = Math.round((batteryPct / 100) * USABLE_BANK_WH_80_DOD);
-  const estDailySolarWh = Math.round(280 * (2.6 + (Math.min(solarW, 300) / 300) * 0.75));
-  const roDrawW = roPct > 0 ? Math.round((roPct / 100) * 245) : 0;
-  const estDailyLoadWh = Math.round(675 + (roPct > 0 ? 180 : 0));
+  const remainingWh = Math.round((clampNum(batteryPct, 0, 100) / 100) * USABLE_BANK_WH_80_DOD);
+  const solarRatio = clampNum(Math.max(0, solarW) / 280, 0, 1.15);
+  const yieldWhPerW =
+    UK_SOLAR_YIELD_MIN + solarRatio * (UK_SOLAR_YIELD_MAX - UK_SOLAR_YIELD_MIN);
+  const estDailySolarWh = Math.round(280 * yieldWhPerW * (0.45 + 0.55 * solarRatio));
+  const roDrawW = roPct > 0 ? Math.round((roPct / 100) * RO_LOAD_W_AT_12V8) : 0;
+  const estDailyLoadWh = Math.round(
+    TYPICAL_QUIET_OFFSHORE_WH_DAY + (roPct > 0 ? 180 : 0)
+  );
   const netDailyWh = estDailySolarWh - estDailyLoadWh;
   const runwayText =
     netDailyWh >= 0
@@ -76,13 +77,13 @@ export function PumpsAndWaterView({
 
   const freezerInhibitRo = roPct > 0;
   const socCirc = 2 * Math.PI * 96;
-  const socOffset = socCirc * (1 - Math.max(0, Math.min(100, batteryPct)) / 100);
+  const socOffset = socCirc * (1 - clampNum(batteryPct, 0, 100) / 100);
   const windBearing = normalize360(hdg + windAngleDeg);
   const baroNeedlePt = polarToSvg(
     120,
     120,
     62,
-    310 + Math.max(-35, Math.min(35, baroDelta3h * 12))
+    310 + clampNum(baroDelta3h * 12, -35, 35)
   );
   const windNeedlePt = polarToSvg(120, 120, 62, windBearing);
 

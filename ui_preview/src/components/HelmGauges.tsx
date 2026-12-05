@@ -1,4 +1,11 @@
 import { useState } from 'react';
+import {
+  degToRad,
+  normalize360,
+  radToDeg,
+  safeNum,
+  wrap180,
+} from '@/lib/marineMath';
 import type { TelemetryState } from '@/types/marineUi';
 
 export type ShoalAlertLevel = 'NOMINAL' | 'CAUTION' | 'WARNING';
@@ -25,28 +32,6 @@ export interface ShoalCouplingResult {
   reasons: string[];
 }
 
-function safeNum(val: unknown, fallback: number): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-export function normalize360(deg: number): number {
-  return ((deg % 360) + 360) % 360;
-}
-
-export function wrap180(deg: number): number {
-  const a = (((deg + 180) % 360) + 360) % 360 - 180;
-  return a === -180 ? 180 : a;
-}
-
-function toRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-function toDeg(rad: number): number {
-  return (rad * 180) / Math.PI;
-}
-
 export function computeSetDriftLeeway({
   stw,
   hdg,
@@ -63,15 +48,15 @@ export function computeSetDriftLeeway({
   const sOg = Math.max(0, safeNum(sog, 0));
   const cOg = normalize360(safeNum(cog, 0));
 
-  const waterN = sTw * Math.cos(toRad(hDg));
-  const waterE = sTw * Math.sin(toRad(hDg));
-  const groundN = sOg * Math.cos(toRad(cOg));
-  const groundE = sOg * Math.sin(toRad(cOg));
+  const waterN = sTw * Math.cos(degToRad(hDg));
+  const waterE = sTw * Math.sin(degToRad(hDg));
+  const groundN = sOg * Math.cos(degToRad(cOg));
+  const groundE = sOg * Math.sin(degToRad(cOg));
 
   const driftN = groundN - waterN;
   const driftE = groundE - waterE;
   const driftKn = Math.hypot(driftN, driftE);
-  const setDeg = driftKn < 0.03 ? 0 : normalize360(toDeg(Math.atan2(driftE, driftN)));
+  const setDeg = driftKn < 0.03 ? 0 : normalize360(radToDeg(Math.atan2(driftE, driftN)));
   const leewayDeg = wrap180(cOg - hDg);
 
   return {
@@ -121,7 +106,7 @@ export function evaluateShoalCoupling({
   const cOg = normalize360(safeNum(cog, 0));
 
   const keelClearanceM = +(depth - (draft + buf)).toFixed(2);
-  const setToShoalAngleRad = toRad(wrap180(set - shoalBearing));
+  const setToShoalAngleRad = degToRad(wrap180(set - shoalBearing));
   const driftTowardShoalKn = +(drift * Math.cos(setToShoalAngleRad)).toFixed(2);
   const cogToShoalDiff = Math.abs(wrap180(cOg - shoalBearing));
   const closingShoalByTrack = cogToShoalDiff < 55;
@@ -432,11 +417,11 @@ export function SailSteerRoseCard({
   const awaAbs = Math.min(180, Math.round(Math.abs(awaSigned)));
   const awsKn = safeNum(hydro?.windKn ?? telemetry?.windKn, 16.0);
 
-  const awaRad = toRad(awaSigned);
-  const twx = awsKn * Math.sin(awaRad) - sogKn * Math.sin(toRad(leewayDeg));
-  const twy = awsKn * Math.cos(awaRad) - sogKn * Math.cos(toRad(leewayDeg));
+  const awaRad = degToRad(awaSigned);
+  const twx = awsKn * Math.sin(awaRad) - sogKn * Math.sin(degToRad(leewayDeg));
+  const twy = awsKn * Math.cos(awaRad) - sogKn * Math.cos(degToRad(leewayDeg));
   const twsKn = Math.max(0, +Math.hypot(twx, twy).toFixed(1));
-  const twaSigned = toDeg(Math.atan2(twx, twy));
+  const twaSigned = radToDeg(Math.atan2(twx, twy));
   const twaAbs = Math.min(180, Math.round(Math.abs(twaSigned)));
   const twaSide = twaSigned < 0 ? 'P' : 'S';
 
@@ -476,7 +461,7 @@ export function SailSteerRoseCard({
   const setTipDeg = mapAngleToDeg(setRelDeg);
 
   const toPt = (degFromTop: number, r: number) => {
-    const rad = toRad(degFromTop - 90);
+    const rad = degToRad(degFromTop - 90);
     return {
       x: 110 + Math.cos(rad) * r,
       y: 110 + Math.sin(rad) * r,
@@ -752,7 +737,7 @@ export function SailSteerRoseCard({
 }
 
 export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
-  const rad = toRad(angleDeg - 90);
+  const rad = degToRad(angleDeg - 90);
   const tipX = 90 + Math.cos(rad) * 74;
   const tipY = 90 + Math.sin(rad) * 74;
   const pointerColor = angleDeg < 0 ? '#EF4444' : '#22C55E';
@@ -827,8 +812,8 @@ export function WindDialGauge({ angleDeg }: { angleDeg: number }) {
 }
 
 export function HeadingCogDial({ hdgDeg, cogDeg }: { hdgDeg: number; cogDeg: number }) {
-  const hRad = toRad(hdgDeg - 90);
-  const cRad = toRad(cogDeg - 90);
+  const hRad = degToRad(hdgDeg - 90);
+  const cRad = degToRad(cogDeg - 90);
   const hX = 90 + Math.cos(hRad) * 74;
   const hY = 90 + Math.sin(hRad) * 74;
   const cX = 90 + Math.cos(cRad) * 65;
