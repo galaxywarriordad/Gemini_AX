@@ -137,14 +137,14 @@ function computeTileGrid(
   const tiles: TileCoord[] = [];
   for (let rawY = startY; rawY <= endY; rawY++) {
     if (rawY < 0 || rawY >= n) continue;
-    const topPx = Math.floor((rawY - topLeftYFloat) * tileH);
-    const bottomPx = Math.floor((rawY + 1 - topLeftYFloat) * tileH);
-    const heightPx = Math.max(1, bottomPx - topPx);
+    const topPx = Math.round((rawY - topLeftYFloat) * tileH);
+    const nextTopPx = Math.round((rawY + 1 - topLeftYFloat) * tileH);
+    const heightPx = Math.max(1, nextTopPx - topPx);
 
     for (let rawX = startX; rawX <= endX; rawX++) {
-      const leftPx = Math.floor((rawX - topLeftXFloat) * tileW);
-      const rightPx = Math.floor((rawX + 1 - topLeftXFloat) * tileW);
-      const widthPx = Math.max(1, rightPx - leftPx);
+      const leftPx = Math.round((rawX - topLeftXFloat) * tileW);
+      const nextLeftPx = Math.round((rawX + 1 - topLeftXFloat) * tileW);
+      const widthPx = Math.max(1, nextLeftPx - leftPx);
       const wrappedX = ((rawX % n) + n) % n;
 
       tiles.push({
@@ -226,77 +226,6 @@ function buildMetOfficeTileUrl(
       '{bbox4326}',
       `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`
     );
-}
-
-function MbtilesCropTile({
-  tile,
-  resolved,
-  opacityClass = 'opacity-100',
-}: {
-  tile: TileCoord;
-  resolved: ResolvedTileResult;
-  opacityClass?: string;
-}) {
-  if (!resolved.crop) {
-    return (
-      <img
-        src={resolved.url}
-        alt=""
-        draggable={false}
-        decoding="async"
-        style={{
-          position: 'absolute',
-          left: `${tile.leftPx}px`,
-          top: `${tile.topPx}px`,
-          width: `${tile.widthPx}px`,
-          height: `${tile.heightPx}px`,
-          transform: 'translateZ(0)',
-        }}
-        className={`pointer-events-none object-fill ${opacityClass}`}
-      />
-    );
-  }
-
-  const { u0, v0, u1, v1 } = resolved.crop;
-  const spanU = Math.max(1e-6, u1 - u0);
-  const spanV = Math.max(1e-6, v1 - v0);
-  const scaleX = 1 / spanU;
-  const scaleY = 1 / spanV;
-  const innerLeftPx = -(u0 * scaleX * tile.widthPx);
-  const innerTopPx = -(v0 * scaleY * tile.heightPx);
-  const innerWidthPx = scaleX * tile.widthPx;
-  const innerHeightPx = scaleY * tile.heightPx;
-
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: `${tile.leftPx}px`,
-        top: `${tile.topPx}px`,
-        width: `${tile.widthPx}px`,
-        height: `${tile.heightPx}px`,
-        overflow: 'hidden',
-        transform: 'translateZ(0)',
-      }}
-      className={`pointer-events-none ${opacityClass}`}
-    >
-      <img
-        src={resolved.url}
-        alt=""
-        draggable={false}
-        decoding="async"
-        style={{
-          position: 'absolute',
-          left: `${innerLeftPx}px`,
-          top: `${innerTopPx}px`,
-          width: `${innerWidthPx}px`,
-          height: `${innerHeightPx}px`,
-          maxWidth: 'none',
-        }}
-        className="pointer-events-none object-fill"
-      />
-    </div>
-  );
 }
 
 export function DemoChartTilesContainer({
@@ -752,105 +681,117 @@ export function DemoChartTilesContainer({
         className="relative h-full min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[#152232] active:cursor-grabbing"
       >
         <div
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute inset-0 h-full w-full"
           style={{
             background:
               'radial-gradient(circle at 55% 48%, #29415c 0%, #1c2f44 58%, #152232 100%)',
           }}
         />
 
-        {showSatellite &&
-          !satAllFailed &&
-          tiles.map((t) => {
-            const k = `${t.z}-${t.x}-${t.y}`;
-            const url = buildTileUrl(SATELLITE_TILE_TEMPLATE, t);
-            const failed = failedUrlsRef.current.has(url);
-            return (
+        <div className="pointer-events-none absolute inset-0 h-full w-full">
+          {showSatellite &&
+            !satAllFailed &&
+            tiles.map((t) => {
+              const k = `${t.z}-${t.x}-${t.y}`;
+              const url = buildTileUrl(SATELLITE_TILE_TEMPLATE, t);
+              const failed = failedUrlsRef.current.has(url);
+              return (
+                <img
+                  key={`sat-${k}`}
+                  src={url}
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  onError={() => markUrlFailed(url)}
+                  style={{
+                    position: 'absolute',
+                    left: `${t.leftPx}px`,
+                    top: `${t.topPx}px`,
+                    width: `${t.widthPx}px`,
+                    height: `${t.heightPx}px`,
+                    display: failed ? 'none' : 'block',
+                    transform: 'translateZ(0)',
+                  }}
+                  className="pointer-events-none object-fill opacity-100"
+                />
+              );
+            })}
+
+          {showKapDemo &&
+            kapExactEntries.map(({ tile: t, key, src }) => (
               <img
-                key={`sat-${k}`}
-                src={url}
+                key={`kap-${key}-${t.leftPx}-${t.topPx}`}
+                src={src}
                 alt=""
                 draggable={false}
                 decoding="async"
-                onError={() => markUrlFailed(url)}
+                onError={() => markUrlFailed(src)}
                 style={{
                   position: 'absolute',
                   left: `${t.leftPx}px`,
                   top: `${t.topPx}px`,
                   width: `${t.widthPx}px`,
                   height: `${t.heightPx}px`,
-                  display: failed ? 'none' : 'block',
                   transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none object-fill opacity-100"
               />
-            );
-          })}
+            ))}
 
-        {showKapDemo &&
-          kapExactEntries.map(({ tile: t, key, src }) => (
-            <img
-              key={`kap-${key}-${t.leftPx}-${t.topPx}`}
-              src={src}
-              alt=""
-              draggable={false}
-              decoding="async"
-              onError={() => markUrlFailed(src)}
-              style={{
-                position: 'absolute',
-                left: `${t.leftPx}px`,
-                top: `${t.topPx}px`,
-                width: `${t.widthPx}px`,
-                height: `${t.heightPx}px`,
-                transform: 'translateZ(0)',
-              }}
-              className="pointer-events-none object-fill opacity-100"
-            />
-          ))}
+          {osmActive &&
+            tiles.map((t) => {
+              const k = `${t.z}-${t.x}-${t.y}`;
+              const resolved = osmTileResults[k];
+              if (!resolved) return null;
+              return (
+                <img
+                  key={`osm-mbt-${k}`}
+                  src={resolved.url}
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  style={{
+                    position: 'absolute',
+                    left: `${t.leftPx}px`,
+                    top: `${t.topPx}px`,
+                    width: `${t.widthPx}px`,
+                    height: `${t.heightPx}px`,
+                    transform: 'translateZ(0)',
+                  }}
+                  className="pointer-events-none object-fill opacity-90"
+                />
+              );
+            })}
 
-        {osmActive &&
-          tiles.map((t) => {
-            const k = `${t.z}-${t.x}-${t.y}`;
-            const resolved = osmTileResults[k];
-            if (!resolved) return null;
-            return (
-              <MbtilesCropTile
-                key={`osm-mbt-${k}`}
-                tile={t}
-                resolved={resolved}
-                opacityClass="opacity-100"
-              />
-            );
-          })}
-
-        {showMetOffice &&
-          moTemplate &&
-          tiles.map((t) => {
-            const k = `${t.z}-${t.x}-${t.y}`;
-            const url = buildMetOfficeTileUrl(moTemplate, t, activeLat, activeLon);
-            if (!url) return null;
-            const failed = failedUrlsRef.current.has(url);
-            return (
-              <img
-                key={`mo-${k}`}
-                src={url}
-                alt=""
-                draggable={false}
-                decoding="async"
-                onError={() => markUrlFailed(url)}
-                style={{
-                  position: 'absolute',
-                  left: `${t.leftPx}px`,
-                  top: `${t.topPx}px`,
-                  width: `${t.widthPx}px`,
-                  height: `${t.heightPx}px`,
-                  display: failed ? 'none' : 'block',
-                  transform: 'translateZ(0)',
-                }}
-                className="pointer-events-none object-fill opacity-60"
-              />
-            );
-          })}
+          {showMetOffice &&
+            moTemplate &&
+            tiles.map((t) => {
+              const k = `${t.z}-${t.x}-${t.y}`;
+              const url = buildMetOfficeTileUrl(moTemplate, t, activeLat, activeLon);
+              if (!url) return null;
+              const failed = failedUrlsRef.current.has(url);
+              return (
+                <img
+                  key={`mo-${k}`}
+                  src={url}
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  onError={() => markUrlFailed(url)}
+                  style={{
+                    position: 'absolute',
+                    left: `${t.leftPx}px`,
+                    top: `${t.topPx}px`,
+                    width: `${t.widthPx}px`,
+                    height: `${t.heightPx}px`,
+                    display: failed ? 'none' : 'block',
+                    transform: 'translateZ(0)',
+                  }}
+                  className="pointer-events-none object-fill opacity-60"
+                />
+              );
+            })}
+        </div>
 
         <svg
           viewBox="0 0 480 256"
