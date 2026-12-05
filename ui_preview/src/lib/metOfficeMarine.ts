@@ -8,7 +8,9 @@ export interface UkmoGeoContext {
   regionId: string;
   regionLabel: string;
   shippingArea: string;
+  adjacentShipping?: string[];
   inshoreArea: string;
+  adjacentInshore?: string[];
   highSeasArea: string;
   beachArea: string;
   transmitter: string;
@@ -32,6 +34,54 @@ export interface UkmoLayerEntry {
   summaryLines: string[];
 }
 
+export type UkmoAreaScope = 'EXACT_AREA' | 'ADJACENT_REGION' | 'SYNOPTIC_FALLBACK' | string;
+
+export interface UkmoWindShift {
+  type: 'backing' | 'veering' | 'steady' | 'variable' | null;
+  raw: string | null;
+}
+
+export interface UkmoParsedArea {
+  hasCoreData: boolean;
+  scopeUsed: UkmoAreaScope;
+  sourceAreaLabel: string;
+  fallbackApplied: boolean;
+  windSummary: string | null;
+  windDir: string | null;
+  forceMin: number | null;
+  forceMax: number | null;
+  shift: UkmoWindShift;
+  gustNote: string | null;
+  seaState: string | null;
+  seaStateRaw: string | null;
+  weatherTags: string[];
+  weatherRaw: string | null;
+  visibility: string | null;
+  visibilityRaw: string | null;
+}
+
+export interface UkmoWarningSummary {
+  hasWarning: boolean;
+  severity: 'NONE' | 'STRONG_WIND' | 'GALE' | 'STORM' | string;
+  matchedKeywords: string[];
+  affectedAreas: string[];
+  headline: string | null;
+}
+
+export interface UkmoBulletinTiming {
+  issuedAtUtc: string;
+  validFromUtc: string | null;
+  validToUtc: string | null;
+  windowLabel: string | null;
+}
+
+export interface UkmoBulletinParsed {
+  timing: UkmoBulletinTiming;
+  generalSynopsis: string | null;
+  warnings: UkmoWarningSummary;
+  areas: Record<string, UkmoParsedArea>;
+}
+
 export interface UkmoBulletinEntry {
   id: string;
   label: string;
@@ -45,6 +95,7 @@ export interface UkmoBulletinEntry {
   digest?: string;
   localFile?: string;
   lines: string[];
+  parsed?: UkmoBulletinParsed;
 }
 
 export interface UkmoTransferStats {
@@ -110,7 +161,9 @@ export const SOLENT_FALLBACK_GEO: UkmoGeoContext = {
   regionId: 'solent_wight',
   regionLabel: 'Solent / Wight',
   shippingArea: 'Wight',
+  adjacentShipping: ['Portland', 'Dover'],
   inshoreArea: 'Lyme Regis to Selsey Bill',
+  adjacentInshore: ['Start Point to Lyme Regis', 'Selsey Bill to North Foreland'],
   highSeasArea: 'METAREA 1 · Wight / Northern Biscay',
   beachArea: 'Portsmouth / Cowes / Hurst Point',
   transmitter: 'Niton [I] · 518 kHz',
@@ -123,7 +176,7 @@ export const SOLENT_FALLBACK_GEO: UkmoGeoContext = {
 };
 
 export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
-  schemaVersion: '1.2.0',
+  schemaVersion: '1.3.0',
   fetchedAtUtc: '2026-12-05T23:27:21Z',
   syncTier: 'departure',
   transferStats: {
@@ -447,6 +500,29 @@ export function sanitizeBulletinLines(lines: string[]): string[] {
   return filtered.length > 0 ? filtered : lines.slice(0, 6);
 }
 
+export function getPrimaryParsedArea(
+  bulletin: UkmoBulletinEntry | undefined,
+  geo: UkmoGeoContext
+): UkmoParsedArea | null {
+  const areas = bulletin?.parsed?.areas;
+  if (!areas) return null;
+  const preferredKeys = [geo.shippingArea, geo.inshoreArea];
+  for (const key of preferredKeys) {
+    if (key && areas[key]) return areas[key];
+  }
+  const firstKey = Object.keys(areas)[0];
+  return firstKey ? areas[firstKey] : null;
+}
+
+export function getActiveWarningHeadline(manifest: UkmoManifest | null): string | null {
+  if (!manifest?.bulletins) return null;
+  for (const bid of ['shipping', 'inshore', 'high-seas']) {
+    const w = manifest.bulletins[bid]?.parsed?.warnings;
+    if (w?.hasWarning && w.headline) return w.headline;
+  }
+  return null;
+}
+
 export function formatKindleUkmoText({
   manifest,
   telemetry,
@@ -458,7 +534,7 @@ export function formatKindleUkmoText({
 }): string {
   const geo = manifest.geoContext ?? SOLENT_FALLBACK_GEO;
   const windKn = safeNum(telemetry?.hydroWeather?.windKn ?? telemetry?.windKn, 16.0);
-  const bf = windKnToBeaufort(windKn);
+  const bf = windKnotsToBeaufort(windKn);
   const baroHpa = safeNum(telemetry?.hydroWeather?.baroHpa ?? telemetry?.baroHpa, 1016);
   const hdg = Math.round(normalize360(safeNum(telemetry?.nav?.hdgDeg ?? telemetry?.hdgDeg, 240)));
   const latDir = geo.lat >= 0 ? 'N' : 'S';
@@ -469,12 +545,17 @@ export function formatKindleUkmoText({
     inshoreClean[1] ??
     'See cached inshore bulletin';
 
-  return [
+  const warnHeadline = getActiveWarningHeadline(manifest);
+  const lines = [
     `UKMO · ${geo.shippingArea.toUpperCase()} · TX:${geo.transmitter.split('·')[0].trim()}`,
     `POS ${Math.abs(geo.lat).toFixed(2)}${latDir} ${Math.abs(geo.lon).toFixed(2)}${lonDir} (${geo.source}) · HDG ${String(hdg).padStart(3, '0')}°`,
     `WIND ${windKn.toFixed(1)}kt (F${bf.force} ${bf.name}) · BARO ${baroHpa.toFixed(0)}hPa · ${offshoreMode ? 'OFFSHORE' : 'COASTAL'}`,
     `INSHORE: ${windLine}`,
-  ].join('\n');
+  ];
+  if (warnHeadline) {
+    lines.unshift(`WARN: ${warnHeadline}`);
+  }
+  return lines.join('\n');
 }
 
 export async function loadUkmoManifest(): Promise<UkmoManifest> {
