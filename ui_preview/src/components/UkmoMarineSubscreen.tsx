@@ -12,21 +12,26 @@ import { clampNum, classifySquallRisk, computeGustSpreadKn, safeNum } from '@/li
 import type { TelemetryState } from '@/types/marineUi';
 
 export interface BurstReceipt {
-  startedAtUtc?: string;
-  endedAtUtc?: string;
-  acquireSec?: number;
-  durationSec?: number;
-  interface?: string;
-  tier?: string;
-  linkUp?: boolean;
-  exitCode?: number;
-  rxBytes?: number;
-  txBytes?: number;
-  totalBytes?: number;
-  totalKiB?: number;
+  startedAtUtc: string;
+  endedAtUtc: string;
+  acquireSec: number;
+  durationSec: number;
+  interface: string;
+  tier: string;
+  linkUp: boolean;
+  exitCode: number;
+  rxBytes: number;
+  txBytes: number;
+  totalBytes: number;
+  totalKiB: number;
 }
 
-type ReceiptLoadState = 'idle' | 'loading' | 'loaded' | 'missing' | 'error';
+export type BurstReceiptStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
+
+export interface BurstReceiptFetchResult {
+  status: Exclude<BurstReceiptStatus, 'idle' | 'loading'>;
+  receipt: BurstReceipt | null;
+}
 
 const LAYER_ORDER = [
   'surface-pressure',
@@ -50,8 +55,62 @@ const BULLETIN_ORDER = [
   'beaufort',
 ] as const;
 
-function isValidBurstReceipt(value: unknown): value is BurstReceipt {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+function isFiniteNum(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function normalizeBurstReceipt(raw: unknown): BurstReceipt | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const rxBytes = isFiniteNum(obj.rxBytes) ? obj.rxBytes : 0;
+  const txBytes = isFiniteNum(obj.txBytes) ? obj.txBytes : 0;
+  const totalBytes = isFiniteNum(obj.totalBytes) ? obj.totalBytes : rxBytes + txBytes;
+  const totalKiB = isFiniteNum(obj.totalKiB)
+    ? obj.totalKiB
+    : +(totalBytes / 1024).toFixed(2);
+
+  return {
+    startedAtUtc: typeof obj.startedAtUtc === 'string' ? obj.startedAtUtc : '',
+    endedAtUtc: typeof obj.endedAtUtc === 'string' ? obj.endedAtUtc : '',
+    acquireSec: isFiniteNum(obj.acquireSec) ? obj.acquireSec : 0,
+    durationSec: isFiniteNum(obj.durationSec) ? obj.durationSec : 0,
+    interface: typeof obj.interface === 'string' ? obj.interface : 'eth0',
+    tier: typeof obj.tier === 'string' ? obj.tier : 'departure',
+    linkUp: typeof obj.linkUp === 'boolean' ? obj.linkUp : false,
+    exitCode: isFiniteNum(obj.exitCode) ? obj.exitCode : 0,
+    rxBytes,
+    txBytes,
+    totalBytes,
+    totalKiB,
+  };
+}
+
+export async function fetchBurstReceipt(
+  signal?: AbortSignal
+): Promise<BurstReceiptFetchResult> {
+  try {
+    const res = await fetch('./ukmo_cache/last_burst_receipt.json', {
+      cache: 'no-store',
+      signal,
+    });
+    if (res.status === 404) {
+      return { status: 'missing', receipt: null };
+    }
+    if (!res.ok) {
+      return { status: 'error', receipt: null };
+    }
+    const parsed: unknown = await res.json();
+    const receipt = normalizeBurstReceipt(parsed);
+    if (!receipt) {
+      return { status: 'error', receipt: null };
+    }
+    return { status: 'ready', receipt };
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return { status: 'missing', receipt: null };
+    }
+    return { status: 'missing', receipt: null };
+  }
 }
 
 export function UkmoMarineSubscreen({
@@ -71,7 +130,7 @@ export function UkmoMarineSubscreen({
 }) {
   const [manifest, setManifest] = useState<UkmoManifest | null>(null);
   const [burstReceipt, setBurstReceipt] = useState<BurstReceipt | null>(null);
-  const [receiptState, setReceiptState] = useState<ReceiptLoadState>('idle');
+  const [receiptStatus, setReceiptStatus] = useState<BurstReceiptStatus>('idle');
   const [selectedLayerId, setSelectedLayerId] = useState<string>('surface-pressure');
   const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
@@ -86,36 +145,12 @@ export function UkmoMarineSubscreen({
       if (active) setManifest(data);
     });
 
-    setReceiptState('loading');
-    fetch('./ukmo_cache/last_burst_receipt.json', {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then((res) => {
-        if (res.status === 404) return { kind: 'missing' as const };
-        if (!res.ok) return { kind: 'error' as const };
-        return res.json().then((json: unknown) =>
-          isValidBurstReceipt(json)
-            ? { kind: 'loaded' as const, receipt: json }
-            : { kind: 'error' as const }
-        );
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          return { kind: 'aborted' as const };
-        }
-        return { kind: 'missing' as const };
-      })
-      .then((outcome) => {
-        if (!active || outcome.kind === 'aborted') return;
-        if (outcome.kind === 'loaded') {
-          setBurstReceipt(outcome.receipt);
-          setReceiptState('loaded');
-        } else {
-          setBurstReceipt(null);
-          setReceiptState(outcome.kind);
-        }
-      });
+    setReceiptStatus('loading');
+    fetchBurstReceipt(controller.signal).then((result) => {
+      if (!active || controller.signal.aborted) return;
+      setBurstReceipt(result.receipt);
+      setReceiptStatus(result.status);
+    });
 
     return () => {
       active = false;
@@ -178,13 +213,6 @@ export function UkmoMarineSubscreen({
   const lonDir = geo.lon >= 0 ? 'E' : 'W';
   const isStale = staleFeed || Boolean(activeLayer?.status?.startsWith('STALE'));
 
-  const burstKiB =
-    typeof burstReceipt?.totalKiB === 'number'
-      ? burstReceipt.totalKiB
-      : typeof burstReceipt?.totalBytes === 'number'
-      ? burstReceipt.totalBytes / 1024
-      : null;
-
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto bg-[#090A0D] p-2 text-[#F59E0B] tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-[#38BDF8]/35 bg-[#060910] px-2.5 py-1.5 font-mono text-[9.5px]">
@@ -210,12 +238,12 @@ export function UkmoMarineSubscreen({
               {manifest.transferStats.gzipRequested ? 'GZIP' : 'RAW'}
             </span>
           )}
-          {receiptState === 'loaded' && burstReceipt && burstKiB !== null && (
+          {receiptStatus === 'ready' && burstReceipt && (
             <span className="rounded border border-[#22C55E]/40 bg-[#09150E] px-1.5 py-0.5 font-bold text-[#22C55E]">
-              BURST: {burstKiB.toFixed(1)} KiB ({burstReceipt.acquireSec ?? 0}s LOCK)
+              BURST: {burstReceipt.totalKiB.toFixed(1)} KiB ({burstReceipt.acquireSec}s LOCK)
             </span>
           )}
-          {receiptState === 'error' && (
+          {receiptStatus === 'error' && (
             <span className="rounded border border-[#EF4444]/50 bg-[#240B0E] px-1.5 py-0.5 font-bold text-[#EF4444]">
               BURST RECEIPT ERR
             </span>
