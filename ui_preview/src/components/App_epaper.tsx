@@ -837,6 +837,8 @@ export function ExteriorEpaperSection({
   refresh,
   telemetry,
   docked,
+  offshoreMode = false,
+  ukmoSummary,
   onRefresh,
   onNotify,
 }: {
@@ -845,6 +847,8 @@ export function ExteriorEpaperSection({
   refresh: string;
   telemetry: TelemetryState;
   docked: boolean;
+  offshoreMode?: boolean;
+  ukmoSummary?: string;
   onRefresh: () => void;
   onNotify: (message: string) => void;
 }) {
@@ -1225,11 +1229,13 @@ export function ExteriorEpaperSection({
                 style={{ borderColor: paperInk }}
                 className="flex items-center justify-between gap-2 border-t-2 pt-1.5 text-[10px] font-extrabold"
               >
-                <span>
-                  {epaperMode === 'passage'
+                <span className="truncate">
+                  {ukmoSummary
+                    ? ukmoSummary.split('\n')[0]
+                    : epaperMode === 'passage'
                     ? `HDG ${hdg3}° · CPA 0.6nm · BILGE ${
                         bilgeDry ? 'DRY' : 'ALERT'
-                      } · NO_AUTOPILOT_WRITE`
+                      } · ${offshoreMode ? 'OFFSHORE' : 'NO_AUTOPILOT_WRITE'}`
                     : `SECTOR CLEAR · TANK ${Math.round(tankPct)}% · BILGE ${
                         bilgeDry ? 'DRY' : 'ALERT'
                       }`}
