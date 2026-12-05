@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Deterministic Starlink burst sync wrapper for Gemini_AX / Marine_AX.
 # Designed to run under marine-sync (UID 950) with etc/nftables.offshore.conf active,
-# log exact RX/TX byte deltas over the WAN interface, and allow 2+ minutes for
-# Starlink power-up and satellite/DNS acquisition.
+# log exact RX/TX byte deltas over the WAN interface, and wait continuously for
+# satellite/DNS lock without power-cycling the dish mid-acquisition.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FETCH_SCRIPT="${REPO_ROOT}/tools/ukmo_cache_fetch.py"
@@ -13,12 +13,15 @@ WAN_IFACE="${STARLINK_IFACE:-eth0}"
 SYNC_TIER="${1:-departure}"
 LAT_ARG="${UKMO_LAT:-}"
 LON_ARG="${UKMO_LON:-}"
-WAIT_SEC="${STARLINK_WAIT_SEC:-210}"
+WAIT_SEC="${STARLINK_WAIT_SEC:-330}"
 POLL_INTERVAL_SEC="${STARLINK_POLL_SEC:-5}"
+SOFT_RESET_AFTER_SEC="${STARLINK_SOFT_RESET_AFTER_SEC:-180}"
 LOCK_FILE="${STARLINK_LOCK_FILE:-/tmp/starlink_burst_sync.lock}"
 RECEIPT_FILE="${STARLINK_RECEIPT_FILE:-${OUT_DIR}/last_burst_receipt.json}"
-POST_SYNC_CMD="${STARLINK_POST_SYNC_CMD:-}"
+PRE_SYNC_CMD="${STARLINK_PRE_SYNC_CMD:-}"
+SOFT_RESET_CMD="${STARLINK_SOFT_RESET_CMD:-}"
 MAIL_QUEUE_CMD="${STARLINK_MAIL_QUEUE_CMD:-}"
+POST_SYNC_CMD="${STARLINK_POST_SYNC_CMD:-}"
 
 log() {
   printf '[starlink_burst] %s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" >&2
@@ -33,13 +36,11 @@ read_counter() {
   fi
 }
 
-cleanup() {
-  local rc="${1:-0}"
+run_post_sync() {
   if [[ -n "${POST_SYNC_CMD}" ]]; then
     log "Running post-sync hook: ${POST_SYNC_CMD}"
     eval "${POST_SYNC_CMD}" || log "WARN: post-sync hook returned non-zero"
   fi
-  return "$rc"
 }
 
 usage() {
@@ -55,14 +56,17 @@ Tiers:
   all                  Full refresh across all tiers
 
 Environment overrides:
-  STARLINK_IFACE          WAN interface name (default: eth0)
-  UKMO_OUT_DIR            Cache output dir (default: ui_preview/public/ukmo_cache)
-  UKMO_LAT / UKMO_LON     Optional GNSS coordinates (defaults to Solent in fetcher)
-  STARLINK_WAIT_SEC       Seconds to wait for dish boot + signal + DNS (default: 210)
-  STARLINK_POLL_SEC       Link poll interval in seconds (default: 5)
-  STARLINK_MAIL_QUEUE_CMD Optional text/zipped-pic mail sync command
-  STARLINK_POST_SYNC_CMD  Optional teardown/power-down hook
-  STARLINK_RECEIPT_FILE   Receipt path (default: <out_dir>/last_burst_receipt.json)
+  STARLINK_IFACE                  WAN interface name (default: eth0)
+  UKMO_OUT_DIR                    Cache output dir (default: ui_preview/public/ukmo_cache)
+  UKMO_LAT / UKMO_LON             Optional GNSS coordinates (defaults to Solent in fetcher)
+  STARLINK_WAIT_SEC               Total seconds to wait for signal + DNS (default: 330)
+  STARLINK_POLL_SEC               Link poll interval in seconds (default: 5)
+  STARLINK_SOFT_RESET_AFTER_SEC   Optional elapsed sec to run soft nudge once (default: 180)
+  STARLINK_PRE_SYNC_CMD           Optional power-on / rail-enable hook at start of burst
+  STARLINK_SOFT_RESET_CMD         Optional non-power-cycle nudge (no dish power cut)
+  STARLINK_MAIL_QUEUE_CMD         Optional text/zipped-pic mail sync command
+  STARLINK_POST_SYNC_CMD          Optional teardown hook run once at end of burst
+  STARLINK_RECEIPT_FILE           Receipt path (default: <out_dir>/last_burst_receipt.json)
 EOF
 }
 
@@ -100,8 +104,18 @@ TX_START="$(read_counter "/sys/class/net/${WAN_IFACE}/statistics/tx_bytes")"
 
 log "Starting burst sync tier=${SYNC_TIER} iface=${WAN_IFACE} uid=$(id -u) wait_budget=${WAIT_SEC}s"
 
+if [[ -n "${PRE_SYNC_CMD}" ]]; then
+  log "Running pre-sync hook: ${PRE_SYNC_CMD}"
+  if ! eval "${PRE_SYNC_CMD}"; then
+    log "ERROR: pre-sync hook failed; aborting burst"
+    run_post_sync
+    exit 5
+  fi
+fi
+
 LINK_UP=0
 ACQUIRE_SEC=0
+SOFT_RESET_DONE=0
 LAST_STATUS_LOG=0
 DEADLINE=$((START_EPOCH + WAIT_SEC))
 
@@ -126,9 +140,15 @@ PY
     fi
   fi
 
+  if [[ -n "${SOFT_RESET_CMD}" ]] && (( SOFT_RESET_DONE == 0 && ELAPSED >= SOFT_RESET_AFTER_SEC )); then
+    SOFT_RESET_DONE=1
+    log "Running non-power-cycle soft nudge after ${ELAPSED}s: ${SOFT_RESET_CMD}"
+    eval "${SOFT_RESET_CMD}" || log "WARN: soft nudge returned non-zero"
+  fi
+
   if (( ELAPSED - LAST_STATUS_LOG >= 30 )); then
     LAST_STATUS_LOG="$ELAPSED"
-    log "Waiting for Starlink boot/signal/DNS on ${WAN_IFACE} (state=${OPERSTATE}, elapsed=${ELAPSED}s/${WAIT_SEC}s)"
+    log "Waiting for Starlink signal/DNS on ${WAN_IFACE} (state=${OPERSTATE}, elapsed=${ELAPSED}s/${WAIT_SEC}s)"
   fi
 
   if (( NOW_EPOCH >= DEADLINE )); then
@@ -156,9 +176,11 @@ if (( LINK_UP == 1 )); then
     fi
   fi
 else
-  log "WARN: WAN interface ${WAN_IFACE} or DNS not ready within ${WAIT_SEC}s; skipping network fetch (existing cache preserved)"
+  log "WARN: no Starlink signal/DNS within ${WAIT_SEC}s; skipping network fetch (existing cache preserved)"
   FETCH_RC=4
 fi
+
+run_post_sync
 
 RX_END="$(read_counter "/sys/class/net/${WAN_IFACE}/statistics/rx_bytes")"
 TX_END="$(read_counter "/sys/class/net/${WAN_IFACE}/statistics/tx_bytes")"
@@ -189,4 +211,4 @@ cat > "$TMP_RECEIPT" <<EOF
 EOF
 mv "$TMP_RECEIPT" "$RECEIPT_FILE"
 
-cleanup "$FETCH_RC"
+exit "$FETCH_RC"
