@@ -26,6 +26,7 @@ export interface UkmoLayerEntry {
   fetchedAtUtc: string;
   lastAttemptUtc: string;
   maxAgeMin: number;
+  wireBytes?: number;
   cachedImages: string[];
   candidateImageCount: number;
   summaryLines: string[];
@@ -39,10 +40,17 @@ export interface UkmoBulletinEntry {
   fetchedAtUtc: string;
   lastAttemptUtc?: string;
   maxAgeMin: number;
+  wireBytes?: number;
   changed?: boolean;
   digest?: string;
   localFile?: string;
   lines: string[];
+}
+
+export interface UkmoTransferStats {
+  wireBytes: number;
+  wireKiB: number;
+  gzipRequested: boolean;
 }
 
 export interface UkmoManifest {
@@ -56,6 +64,7 @@ export interface UkmoManifest {
     bulletinsMinutes: number;
     preDepartureFullCheck: boolean;
   };
+  transferStats?: UkmoTransferStats;
   geoContext: UkmoGeoContext;
   layers: Record<string, UkmoLayerEntry>;
   bulletins: Record<string, UkmoBulletinEntry>;
@@ -114,9 +123,14 @@ export const SOLENT_FALLBACK_GEO: UkmoGeoContext = {
 };
 
 export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
-  schemaVersion: '1.0.0',
-  fetchedAtUtc: '2026-12-05T22:30:27Z',
+  schemaVersion: '1.2.0',
+  fetchedAtUtc: '2026-12-05T23:27:21Z',
   syncTier: 'departure',
+  transferStats: {
+    wireBytes: 311223,
+    wireKiB: 303.93,
+    gzipRequested: true,
+  },
   geoContext: SOLENT_FALLBACK_GEO,
   layers: {
     'surface-pressure': {
@@ -125,8 +139,8 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       tier: 'synoptic',
       upstreamUrl: 'https://weather.metoffice.gov.uk/maps-and-charts/surface-pressure',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:16Z',
-      lastAttemptUtc: '2026-12-05T22:30:16Z',
+      fetchedAtUtc: '2026-12-05T23:27:08Z',
+      lastAttemptUtc: '2026-12-05T23:27:08Z',
       maxAgeMin: 240,
       cachedImages: [
         'ukmo_cache/surface-pressure_solent_wight_00.png',
@@ -135,7 +149,7 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
         'ukmo_cache/surface-pressure_solent_wight_03.png',
       ],
       candidateImageCount: 18,
-      summaryLines: ['Surface Pressure Charts - Met Office'],
+      summaryLines: ['Surface Pressure · Solent / Wight (Wight)', '4 raster asset(s) cached'],
     },
     'weather-symbols': {
       id: 'weather-symbols',
@@ -144,12 +158,12 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       upstreamUrl:
         'https://weather.metoffice.gov.uk/maps-and-charts/uk-weather-map#?model=ukmo-ukv&layer=weather-symbols&bbox=[[48.802,-4.135],[52.802,1.865]]',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:18Z',
-      lastAttemptUtc: '2026-12-05T22:30:18Z',
+      fetchedAtUtc: '2026-12-05T23:27:12Z',
+      lastAttemptUtc: '2026-12-05T23:27:12Z',
       maxAgeMin: 90,
       cachedImages: ['ukmo_cache/weather-symbols_solent_wight_00.png'],
       candidateImageCount: 1,
-      summaryLines: ['UK weather map - Met Office'],
+      summaryLines: ['UK Weather (UKV) · Solent / Wight (Wight)'],
     },
     'wind-speed-and-direction': {
       id: 'wind-speed-and-direction',
@@ -158,12 +172,12 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       upstreamUrl:
         'https://weather.metoffice.gov.uk/maps-and-charts/wind-map#?model=ukmo-ukv&layer=wind-speed-and-direction&bbox=[[48.802,-4.135],[52.802,1.865]]',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:19Z',
-      lastAttemptUtc: '2026-12-05T22:30:19Z',
+      fetchedAtUtc: '2026-12-05T23:27:13Z',
+      lastAttemptUtc: '2026-12-05T23:27:13Z',
       maxAgeMin: 90,
       cachedImages: ['ukmo_cache/wind-speed-and-direction_solent_wight_00.png'],
       candidateImageCount: 1,
-      summaryLines: ['UK wind map - Met Office'],
+      summaryLines: ['Wind Speed/Dir · Solent / Wight (Wight)'],
     },
     'wind-gust-and-direction': {
       id: 'wind-gust-and-direction',
@@ -172,12 +186,12 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       upstreamUrl:
         'https://weather.metoffice.gov.uk/maps-and-charts/wind-gusts-map#?model=ukmo-ukv&layer=wind-gust-and-direction&bbox=[[48.802,-4.135],[52.802,1.865]]',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:20Z',
-      lastAttemptUtc: '2026-12-05T22:30:20Z',
+      fetchedAtUtc: '2026-12-05T23:27:13Z',
+      lastAttemptUtc: '2026-12-05T23:27:13Z',
       maxAgeMin: 90,
       cachedImages: ['ukmo_cache/wind-gust-and-direction_solent_wight_00.png'],
       candidateImageCount: 1,
-      summaryLines: ['UK wind gust map - Met Office'],
+      summaryLines: ['Wind Gusts · Solent / Wight (Wight)'],
     },
     'rainfall-rate': {
       id: 'rainfall-rate',
@@ -186,12 +200,12 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       upstreamUrl:
         'https://weather.metoffice.gov.uk/maps-and-charts/rainfall-radar-forecast-map#?model=ukmo-ukv&layer=rainfall-rate&bbox=[[48.802,-4.135],[52.802,1.865]]',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:20Z',
-      lastAttemptUtc: '2026-12-05T22:30:20Z',
+      fetchedAtUtc: '2026-12-05T23:27:14Z',
+      lastAttemptUtc: '2026-12-05T23:27:14Z',
       maxAgeMin: 45,
       cachedImages: ['ukmo_cache/rainfall-rate_solent_wight_00.png'],
       candidateImageCount: 1,
-      summaryLines: ['UK rainfall radar map - Met Office'],
+      summaryLines: ['Rainfall Radar · Solent / Wight (Wight)'],
     },
     'precipitation-type': {
       id: 'precipitation-type',
@@ -200,12 +214,12 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       upstreamUrl:
         'https://weather.metoffice.gov.uk/maps-and-charts/precipitation-map#?model=ukmo-ukv&layer=precipitation-type&bbox=[[48.802,-4.135],[52.802,1.865]]',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:21Z',
-      lastAttemptUtc: '2026-12-05T22:30:21Z',
+      fetchedAtUtc: '2026-12-05T23:27:14Z',
+      lastAttemptUtc: '2026-12-05T23:27:14Z',
       maxAgeMin: 90,
       cachedImages: ['ukmo_cache/precipitation-type_solent_wight_00.png'],
       candidateImageCount: 1,
-      summaryLines: ['UK precipitation map - Met Office'],
+      summaryLines: ['Precip Type · Solent / Wight (Wight)'],
     },
     'cloud-amount-total': {
       id: 'cloud-amount-total',
@@ -214,12 +228,12 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       upstreamUrl:
         'https://weather.metoffice.gov.uk/maps-and-charts/cloud-cover-map#?model=ukmo-ukv&layer=cloud-amount-total&bbox=[[48.802,-4.135],[52.802,1.865]]',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:21Z',
-      lastAttemptUtc: '2026-12-05T22:30:21Z',
+      fetchedAtUtc: '2026-12-05T23:27:15Z',
+      lastAttemptUtc: '2026-12-05T23:27:15Z',
       maxAgeMin: 90,
       cachedImages: ['ukmo_cache/cloud-amount-total_solent_wight_00.png'],
       candidateImageCount: 1,
-      summaryLines: ['UK cloud cover map - Met Office'],
+      summaryLines: ['Cloud Cover · Solent / Wight (Wight)'],
     },
     lightning: {
       id: 'lightning',
@@ -228,12 +242,12 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       upstreamUrl:
         'https://weather.metoffice.gov.uk/maps-and-charts/lightning-map#?model=ukmo-ukv&layer=lightning&bbox=[[48.802,-4.135],[52.802,1.865]]',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:22Z',
-      lastAttemptUtc: '2026-12-05T22:30:22Z',
+      fetchedAtUtc: '2026-12-05T23:27:15Z',
+      lastAttemptUtc: '2026-12-05T23:27:15Z',
       maxAgeMin: 45,
       cachedImages: ['ukmo_cache/lightning_solent_wight_00.png'],
       candidateImageCount: 1,
-      summaryLines: ['Lightning strikes - Met Office'],
+      summaryLines: ['Lightning · Solent / Wight (Wight)'],
     },
     temperature: {
       id: 'temperature',
@@ -242,12 +256,12 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       upstreamUrl:
         'https://weather.metoffice.gov.uk/maps-and-charts/temperature-map#?model=ukmo-ukv&layer=temperature&bbox=[[48.802,-4.135],[52.802,1.865]]',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:22Z',
-      lastAttemptUtc: '2026-12-05T22:30:22Z',
+      fetchedAtUtc: '2026-12-05T23:27:16Z',
+      lastAttemptUtc: '2026-12-05T23:27:16Z',
       maxAgeMin: 90,
       cachedImages: ['ukmo_cache/temperature_solent_wight_00.png'],
       candidateImageCount: 1,
-      summaryLines: ['UK temperature map - Met Office'],
+      summaryLines: ['Temperature · Solent / Wight (Wight)'],
     },
     observations: {
       id: 'observations',
@@ -255,8 +269,8 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       tier: 'fast',
       upstreamUrl: 'https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/observations',
       status: 'OK_RASTER',
-      fetchedAtUtc: '2026-12-05T22:30:22Z',
-      lastAttemptUtc: '2026-12-05T22:30:22Z',
+      fetchedAtUtc: '2026-12-05T23:27:16Z',
+      lastAttemptUtc: '2026-12-05T23:27:16Z',
       maxAgeMin: 75,
       cachedImages: [
         'ukmo_cache/observations_solent_wight_00.png',
@@ -265,7 +279,7 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
         'ukmo_cache/observations_solent_wight_03.png',
       ],
       candidateImageCount: 7,
-      summaryLines: ['Marine observations - Met Office'],
+      summaryLines: ['Coastal Obs · Solent / Wight (Chimet, St Catherine’s Point, Hurst Spit)'],
     },
   },
   bulletins: {
@@ -274,7 +288,7 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       label: 'Inshore Waters',
       url: 'https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/inshore-waters-forecast',
       status: 'OK',
-      fetchedAtUtc: '2026-12-05T22:30:24Z',
+      fetchedAtUtc: '2026-12-05T23:27:18Z',
       maxAgeMin: 420,
       lines: [
         'Inshore area: Lyme Regis to Selsey Bill (TX: Niton [I] · 518 kHz)',
@@ -290,14 +304,14 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       label: 'Shipping Forecast',
       url: 'https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/shipping-forecast',
       status: 'OK',
-      fetchedAtUtc: '2026-12-05T22:30:25Z',
+      fetchedAtUtc: '2026-12-05T23:27:19Z',
       maxAgeMin: 420,
       lines: [
-        'Sea area: Wight',
-        'Wind: Southwesterly 4 to 6.',
-        'Sea state: Moderate.',
-        'Weather: Showers.',
-        'Visibility: Good.',
+        'Wight',
+        'Wind: Variable 2 to 4 becoming easterly or northeasterly 3 to 5.',
+        'Sea state: Smooth or slight.',
+        'Weather: Occasional drizzle.',
+        'Visibility: Moderate or good.',
       ],
     },
     'high-seas': {
@@ -305,7 +319,7 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       label: 'High Seas Forecast',
       url: 'https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/high-seas-forecast',
       status: 'OK',
-      fetchedAtUtc: '2026-12-05T22:30:26Z',
+      fetchedAtUtc: '2026-12-05T23:27:19Z',
       maxAgeMin: 420,
       lines: [
         'The general synopsis for UK',
@@ -318,11 +332,11 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       label: 'Beach & Tides',
       url: 'https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/beach-forecast-and-tide-times',
       status: 'OK',
-      fetchedAtUtc: '2026-12-05T22:30:26Z',
+      fetchedAtUtc: '2026-12-05T23:27:20Z',
       maxAgeMin: 420,
       lines: [
-        'Beach forecast and tide times - Met Office (Portsmouth / Solent default)',
-        'Client-rendered tide/beach view: open upstream link or inspect coastal tide tables.',
+        'Beach & Tide target: Portsmouth / Cowes / Hurst Point (Solent / Wight)',
+        'Client-rendered Met Office search widget — open upstream link when in coastal coverage or consult local tidal stream atlas.',
       ],
     },
     extended: {
@@ -330,11 +344,11 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       label: 'Extended Outlook',
       url: 'https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/extended-outlook',
       status: 'OK',
-      fetchedAtUtc: '2026-12-05T22:30:27Z',
+      fetchedAtUtc: '2026-12-05T23:27:20Z',
       maxAgeMin: 420,
       lines: [
-        'Extended outlook - Met Office',
-        'Transmitter / Coverage resolved by geolocation (Solent -> Niton [I]).',
+        'Extended Outlook target: Wight / METAREA 1 · Wight / Northern Biscay',
+        'NAVTEX broadcast coverage: Niton [I] · 518 kHz',
       ],
     },
     beaufort: {
@@ -342,16 +356,19 @@ export const FALLBACK_UKMO_MANIFEST: UkmoManifest = {
       label: 'Beaufort Scale Guide',
       url: 'https://weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale',
       status: 'OK',
-      fetchedAtUtc: '2026-12-05T22:30:27Z',
+      fetchedAtUtc: '2026-12-05T23:27:21Z',
       maxAgeMin: 10080,
-      lines: ['Beaufort wind force scale - Met Office'],
+      lines: [
+        'F0 <1kt Calm · F3 7-10kt Gentle · F4 11-16kt Moderate · F5 17-21kt Fresh',
+        'F6 22-27kt Strong · F7 28-33kt Near Gale · F8 34-40kt Gale · F9 41-47kt Strong Gale',
+      ],
     },
   },
   kindleSummary:
-    'UKMO SYNC 2026-12-05T22:30:27Z | POS 50.80N 1.14W (SOLENT_DEFAULT)\nAREA: WIGHT | INSHORE: Lyme Regis to Selsey Bill | TX: Niton [I] · 518 kHz',
+    'UKMO SYNC 2026-12-05T23:27:21Z | POS 50.80N 1.14W (SOLENT_DEFAULT)\nAREA: WIGHT | INSHORE: Lyme Regis to Selsey Bill | TX: Niton [I] · 518 kHz',
   departureCheck: {
     departureReady: true,
-    checkedAtUtc: '2026-12-05T22:30:27Z',
+    checkedAtUtc: '2026-12-05T23:27:21Z',
     totalLayers: 10,
     totalBulletins: 6,
     issues: [],
@@ -393,14 +410,38 @@ export function resolveGeoFromTelemetry(telemetry?: TelemetryState): UkmoGeoCont
   return SOLENT_FALLBACK_GEO;
 }
 
+const UI_CHROME_LINES = new Set([
+  'skip to main content',
+  'menu',
+  'back',
+  'find a forecast',
+  'warnings & advice',
+  'uk weather warnings',
+  'uk storm centre',
+  'seasonal advice',
+  'maps & charts',
+  'uk forecast',
+  'uk weather map',
+  'cloud cover map',
+  'precipitation map',
+  'lightning map',
+  'rainfall map',
+  'temperature map',
+  'wind map',
+  'suggested places',
+  'use my current location',
+  'close',
+  'open search',
+]);
+
 export function sanitizeBulletinLines(lines: string[]): string[] {
   if (!Array.isArray(lines)) return [];
   const filtered = lines.filter((line) => {
-    const low = line.toLowerCase();
+    const low = line.toLowerCase().trim();
+    if (UI_CHROME_LINES.has(low)) return false;
     if (low.startsWith('select the inshore area')) return false;
     if (low.startsWith('select a sea area')) return false;
-    if (low === 'skip to main content' || low === 'menu' || low === 'back') return false;
-    if (low === 'find a forecast' || low === 'warnings & advice') return false;
+    if (low.startsWith('submit search search for a place')) return false;
     return true;
   });
   return filtered.length > 0 ? filtered : lines.slice(0, 6);
