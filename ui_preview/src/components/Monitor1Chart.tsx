@@ -20,6 +20,7 @@ import {
 import {
   loadMbtilesManifest,
   MbtilesSliceManager,
+  type ResolvedTileResult,
 } from './mbtilesSliceLoader';
 
 export type { KapDemoManifest, KapZoomIndexEntry };
@@ -124,34 +125,26 @@ function computeTileGrid(
   const tileW = safeW / cols;
   const tileH = safeH / rows;
 
-  let startX = Math.floor(xFloat - cols / 2);
-  let startY = Math.floor(yFloat - rows / 2);
+  const topLeftXFloat = xFloat - safeW / (2 * tileW);
+  const topLeftYFloat = yFloat - safeH / (2 * tileH);
 
-  let offsetX = (xFloat - (startX + cols / 2)) * tileW;
-  let offsetY = (yFloat - (startY + rows / 2)) * tileH;
+  const startX = Math.floor(topLeftXFloat);
+  const startY = Math.floor(topLeftYFloat);
 
-  if (offsetX > 0) {
-    startX -= 1;
-    offsetX -= tileW;
-  }
-  if (offsetY > 0) {
-    startY -= 1;
-    offsetY -= tileH;
-  }
+  const endX = Math.floor(topLeftXFloat + safeW / tileW - 1e-6);
+  const endY = Math.floor(topLeftYFloat + safeH / tileH - 1e-6);
 
   const tiles: TileCoord[] = [];
-  for (let r = 0; r <= rows; r++) {
-    for (let c = 0; c <= cols; c++) {
-      const leftPx = Math.round(c * tileW - offsetX);
-      const topPx = Math.round(r * tileH - offsetY);
-      const nextLeftPx = Math.round((c + 1) * tileW - offsetX);
-      const nextTopPx = Math.round((r + 1) * tileH - offsetY);
+  for (let rawY = startY; rawY <= endY; rawY++) {
+    if (rawY < 0 || rawY >= n) continue;
+    const topPx = Math.floor((rawY - topLeftYFloat) * tileH);
+    const bottomPx = Math.floor((rawY + 1 - topLeftYFloat) * tileH);
+    const heightPx = Math.max(1, bottomPx - topPx);
 
-      if (leftPx >= safeW || topPx >= safeH) continue;
-
-      const rawX = startX + c;
-      const rawY = startY + r;
-      if (rawY < 0 || rawY >= n) continue;
+    for (let rawX = startX; rawX <= endX; rawX++) {
+      const leftPx = Math.floor((rawX - topLeftXFloat) * tileW);
+      const rightPx = Math.floor((rawX + 1 - topLeftXFloat) * tileW);
+      const widthPx = Math.max(1, rightPx - leftPx);
       const wrappedX = ((rawX % n) + n) % n;
 
       tiles.push({
@@ -160,8 +153,8 @@ function computeTileGrid(
         z: zoom,
         leftPx,
         topPx,
-        widthPx: Math.max(1, nextLeftPx - leftPx + 1),
-        heightPx: Math.max(1, nextTopPx - topPx + 1),
+        widthPx,
+        heightPx,
       });
     }
   }
@@ -235,6 +228,77 @@ function buildMetOfficeTileUrl(
     );
 }
 
+function MbtilesCropTile({
+  tile,
+  resolved,
+  opacityClass = 'opacity-100',
+}: {
+  tile: TileCoord;
+  resolved: ResolvedTileResult;
+  opacityClass?: string;
+}) {
+  if (!resolved.crop) {
+    return (
+      <img
+        src={resolved.url}
+        alt=""
+        draggable={false}
+        decoding="async"
+        style={{
+          position: 'absolute',
+          left: `${tile.leftPx}px`,
+          top: `${tile.topPx}px`,
+          width: `${tile.widthPx}px`,
+          height: `${tile.heightPx}px`,
+          transform: 'translateZ(0)',
+        }}
+        className={`pointer-events-none object-fill ${opacityClass}`}
+      />
+    );
+  }
+
+  const { u0, v0, u1, v1 } = resolved.crop;
+  const spanU = Math.max(1e-6, u1 - u0);
+  const spanV = Math.max(1e-6, v1 - v0);
+  const scaleX = 1 / spanU;
+  const scaleY = 1 / spanV;
+  const innerLeftPx = -(u0 * scaleX * tile.widthPx);
+  const innerTopPx = -(v0 * scaleY * tile.heightPx);
+  const innerWidthPx = scaleX * tile.widthPx;
+  const innerHeightPx = scaleY * tile.heightPx;
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: `${tile.leftPx}px`,
+        top: `${tile.topPx}px`,
+        width: `${tile.widthPx}px`,
+        height: `${tile.heightPx}px`,
+        overflow: 'hidden',
+        transform: 'translateZ(0)',
+      }}
+      className={`pointer-events-none ${opacityClass}`}
+    >
+      <img
+        src={resolved.url}
+        alt=""
+        draggable={false}
+        decoding="async"
+        style={{
+          position: 'absolute',
+          left: `${innerLeftPx}px`,
+          top: `${innerTopPx}px`,
+          width: `${innerWidthPx}px`,
+          height: `${innerHeightPx}px`,
+          maxWidth: 'none',
+        }}
+        className="pointer-events-none object-fill"
+      />
+    </div>
+  );
+}
+
 export function DemoChartTilesContainer({
   night,
   staleFeed,
@@ -262,7 +326,9 @@ export function DemoChartTilesContainer({
   const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
   const [manifestLoaded, setManifestLoaded] = useState(false);
   const [osmManifestReady, setOsmManifestReady] = useState(false);
-  const [osmTileUrls, setOsmTileUrls] = useState<Record<string, string>>({});
+  const [osmTileResults, setOsmTileResults] = useState<
+    Record<string, ResolvedTileResult>
+  >({});
   const [showKapDemo, setShowKapDemo] = useState(true);
   const [showOpenSeaMap, setShowOpenSeaMap] = useState(true);
   const [showSatellite, setShowSatellite] = useState(true);
@@ -366,7 +432,7 @@ export function DemoChartTilesContainer({
 
   const zoom = Math.max(
     8,
-    Math.min(16, scaleToZoom(telScaleK) + mapOffset.zoomOffset)
+    Math.min(18, scaleToZoom(telScaleK) + mapOffset.zoomOffset)
   );
 
   const tiles = useMemo(
@@ -396,20 +462,24 @@ export function DemoChartTilesContainer({
 
   const viewBounds = useMemo(() => {
     const { xFloat, yFloat } = latLonToTileFloat(activeLat, activeLon, zoom);
-    const nw = tileToLatLon(xFloat - GRID_COLS / 2, yFloat - GRID_ROWS / 2, zoom);
-    const se = tileToLatLon(xFloat + GRID_COLS / 2, yFloat + GRID_ROWS / 2, zoom);
+    const tileW = Math.max(1, canvasSize.width / GRID_COLS);
+    const tileH = Math.max(1, canvasSize.height / GRID_ROWS);
+    const halfCols = canvasSize.width / (2 * tileW);
+    const halfRows = canvasSize.height / (2 * tileH);
+    const nw = tileToLatLon(xFloat - halfCols, yFloat - halfRows, zoom);
+    const se = tileToLatLon(xFloat + halfCols, yFloat + halfRows, zoom);
     return {
       north: nw.lat,
       south: se.lat,
       west: nw.lon,
       east: se.lon,
     };
-  }, [activeLat, activeLon, zoom]);
+  }, [activeLat, activeLon, zoom, canvasSize.width, canvasSize.height]);
 
   useEffect(() => {
     const mgr = osmManagerRef.current;
     if (!showOpenSeaMap || !osmManifestReady || !mgr || !tiles.length) {
-      setOsmTileUrls({});
+      setOsmTileResults({});
       return;
     }
 
@@ -419,20 +489,21 @@ export function DemoChartTilesContainer({
     Promise.all(
       tiles.map(async (t) => {
         const key = `${t.z}-${t.x}-${t.y}`;
-        const url = await mgr.getTileObjectUrl(
+        const res = await mgr.getTileResult(
           { z: t.z, x: t.x, y: t.y },
           viewBounds,
+          6,
           controller.signal
         );
-        return [key, url] as const;
+        return [key, res] as const;
       })
     ).then((entries) => {
       if (cancelled) return;
-      const next: Record<string, string> = {};
-      for (const [k, u] of entries) {
-        if (u) next[k] = u;
+      const next: Record<string, ResolvedTileResult> = {};
+      for (const [k, r] of entries) {
+        if (r) next[k] = r;
       }
-      setOsmTileUrls(next);
+      setOsmTileResults(next);
     });
 
     return () => {
@@ -547,7 +618,7 @@ export function DemoChartTilesContainer({
     const step = e.deltaY < 0 ? 1 : -1;
     setMapOffset((prev) => ({
       ...prev,
-      zoomOffset: Math.max(-4, Math.min(6, prev.zoomOffset + step)),
+      zoomOffset: Math.max(-4, Math.min(8, prev.zoomOffset + step)),
     }));
   };
 
@@ -711,7 +782,7 @@ export function DemoChartTilesContainer({
                   display: failed ? 'none' : 'block',
                   transform: 'translateZ(0)',
                 }}
-                className="pointer-events-none object-cover opacity-85"
+                className="pointer-events-none object-fill opacity-100"
               />
             );
           })}
@@ -733,31 +804,21 @@ export function DemoChartTilesContainer({
                 height: `${t.heightPx}px`,
                 transform: 'translateZ(0)',
               }}
-              className="pointer-events-none object-cover opacity-90"
+              className="pointer-events-none object-fill opacity-100"
             />
           ))}
 
         {osmActive &&
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
-            const src = osmTileUrls[k];
-            if (!src) return null;
+            const resolved = osmTileResults[k];
+            if (!resolved) return null;
             return (
-              <img
+              <MbtilesCropTile
                 key={`osm-mbt-${k}`}
-                src={src}
-                alt=""
-                draggable={false}
-                decoding="async"
-                style={{
-                  position: 'absolute',
-                  left: `${t.leftPx}px`,
-                  top: `${t.topPx}px`,
-                  width: `${t.widthPx}px`,
-                  height: `${t.heightPx}px`,
-                  transform: 'translateZ(0)',
-                }}
-                className="pointer-events-none object-cover opacity-95"
+                tile={t}
+                resolved={resolved}
+                opacityClass="opacity-100"
               />
             );
           })}
@@ -786,7 +847,7 @@ export function DemoChartTilesContainer({
                   display: failed ? 'none' : 'block',
                   transform: 'translateZ(0)',
                 }}
-                className="pointer-events-none object-cover opacity-60"
+                className="pointer-events-none object-fill opacity-60"
               />
             );
           })}
