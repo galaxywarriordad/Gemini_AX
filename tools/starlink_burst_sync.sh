@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Deterministic Starlink burst sync wrapper for Gemini_AX / Marine_AX.
 # Designed to run under marine-sync (UID 950) with etc/nftables.offshore.conf active,
-# log exact RX/TX byte deltas over the WAN interface, and leave hardware power
-# toggling cleanly decoupled (or hookable via optional commands).
+# log exact RX/TX byte deltas over the WAN interface, and allow 2+ minutes for
+# Starlink power-up and satellite/DNS acquisition.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FETCH_SCRIPT="${REPO_ROOT}/tools/ukmo_cache_fetch.py"
@@ -13,7 +13,7 @@ WAN_IFACE="${STARLINK_IFACE:-eth0}"
 SYNC_TIER="${1:-departure}"
 LAT_ARG="${UKMO_LAT:-}"
 LON_ARG="${UKMO_LON:-}"
-WAIT_SEC="${STARLINK_WAIT_SEC:-120}"
+WAIT_SEC="${STARLINK_WAIT_SEC:-210}"
 POLL_INTERVAL_SEC="${STARLINK_POLL_SEC:-5}"
 LOCK_FILE="${STARLINK_LOCK_FILE:-/tmp/starlink_burst_sync.lock}"
 RECEIPT_FILE="${STARLINK_RECEIPT_FILE:-${OUT_DIR}/last_burst_receipt.json}"
@@ -58,7 +58,8 @@ Environment overrides:
   STARLINK_IFACE          WAN interface name (default: eth0)
   UKMO_OUT_DIR            Cache output dir (default: ui_preview/public/ukmo_cache)
   UKMO_LAT / UKMO_LON     Optional GNSS coordinates (defaults to Solent in fetcher)
-  STARLINK_WAIT_SEC       Seconds to wait for WAN link & DNS (default: 120)
+  STARLINK_WAIT_SEC       Seconds to wait for dish boot + signal + DNS (default: 210)
+  STARLINK_POLL_SEC       Link poll interval in seconds (default: 5)
   STARLINK_MAIL_QUEUE_CMD Optional text/zipped-pic mail sync command
   STARLINK_POST_SYNC_CMD  Optional teardown/power-down hook
   STARLINK_RECEIPT_FILE   Receipt path (default: <out_dir>/last_burst_receipt.json)
@@ -97,25 +98,40 @@ START_EPOCH="$(date +%s)"
 RX_START="$(read_counter "/sys/class/net/${WAN_IFACE}/statistics/rx_bytes")"
 TX_START="$(read_counter "/sys/class/net/${WAN_IFACE}/statistics/tx_bytes")"
 
-log "Starting burst sync tier=${SYNC_TIER} iface=${WAN_IFACE} uid=$(id -u)"
+log "Starting burst sync tier=${SYNC_TIER} iface=${WAN_IFACE} uid=$(id -u) wait_budget=${WAIT_SEC}s"
 
 LINK_UP=0
+ACQUIRE_SEC=0
+LAST_STATUS_LOG=0
 DEADLINE=$((START_EPOCH + WAIT_SEC))
+
 while true; do
+  NOW_EPOCH="$(date +%s)"
+  ELAPSED=$((NOW_EPOCH - START_EPOCH))
+  OPERSTATE="missing"
   if [[ -r "/sys/class/net/${WAN_IFACE}/operstate" ]]; then
-    STATE="$(cat "/sys/class/net/${WAN_IFACE}/operstate")"
-    if [[ "$STATE" == "up" || "$STATE" == "unknown" ]]; then
-      if python3 - <<'PY' >/dev/null 2>&1
+    OPERSTATE="$(cat "/sys/class/net/${WAN_IFACE}/operstate")"
+  fi
+
+  if [[ "$OPERSTATE" == "up" || "$OPERSTATE" == "unknown" ]]; then
+    if python3 - <<'PY' >/dev/null 2>&1
 import socket
 socket.getaddrinfo("weather.metoffice.gov.uk", 443, type=socket.SOCK_STREAM)
 PY
-      then
-        LINK_UP=1
-        break
-      fi
+    then
+      LINK_UP=1
+      ACQUIRE_SEC="$ELAPSED"
+      log "Starlink link & DNS ready after ${ACQUIRE_SEC}s"
+      break
     fi
   fi
-  if (( $(date +%s) >= DEADLINE )); then
+
+  if (( ELAPSED - LAST_STATUS_LOG >= 30 )); then
+    LAST_STATUS_LOG="$ELAPSED"
+    log "Waiting for Starlink boot/signal/DNS on ${WAN_IFACE} (state=${OPERSTATE}, elapsed=${ELAPSED}s/${WAIT_SEC}s)"
+  fi
+
+  if (( NOW_EPOCH >= DEADLINE )); then
     break
   fi
   sleep "$POLL_INTERVAL_SEC"
@@ -152,13 +168,14 @@ TOTAL_DELTA=$(( RX_DELTA + TX_DELTA ))
 END_UTC="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 DURATION_SEC=$(( $(date +%s) - START_EPOCH ))
 
-log "Burst finished in ${DURATION_SEC}s | RX=${RX_DELTA}B TX=${TX_DELTA}B TOTAL=${TOTAL_DELTA}B (rc=${FETCH_RC})"
+log "Burst finished in ${DURATION_SEC}s (acquire=${ACQUIRE_SEC}s) | RX=${RX_DELTA}B TX=${TX_DELTA}B TOTAL=${TOTAL_DELTA}B (rc=${FETCH_RC})"
 
 TMP_RECEIPT="${RECEIPT_FILE}.tmp"
 cat > "$TMP_RECEIPT" <<EOF
 {
   "startedAtUtc": "${START_UTC}",
   "endedAtUtc": "${END_UTC}",
+  "acquireSec": ${ACQUIRE_SEC},
   "durationSec": ${DURATION_SEC},
   "interface": "${WAN_IFACE}",
   "tier": "${SYNC_TIER}",
