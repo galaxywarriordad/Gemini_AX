@@ -9,6 +9,8 @@ import {
 import {
   clampNum,
   computeSafetyDepthM,
+  computeUkcM,
+  DEFAULT_GUST_KN,
   cycleChartOrientation,
   DEFAULT_COG_DEG,
   DEFAULT_DEPTH_M,
@@ -452,7 +454,7 @@ export function DemoChartTilesContainer({
   const telWpNm = safeNum(telemetry?.wpNm, 3.4);
 
   const effWindKn = safeNum(moData?.windKn ?? telemetry?.windKn, 16.0);
-  const effGustKn = safeNum(moData?.gustKn ?? telemetry?.gustKn, 21.0);
+  const effGustKn = safeNum(moData?.gustKn ?? telemetry?.gustKn, DEFAULT_GUST_KN);
   const effWindDir = safeNum(moData?.windDirDeg ?? telemetry?.windAngleDeg, 225);
   const effBaroHpa = safeNum(moData?.pressureHpa ?? telemetry?.baroHpa, 1016);
   const effBaro3h = String(moData?.pressureDelta3h ?? telemetry?.baroTrend ?? '0.0');
@@ -540,7 +542,7 @@ export function DemoChartTilesContainer({
 
   const safetyDepthNum = computeSafetyDepthM(navProfile);
   const safetyDepth = safetyDepthNum.toFixed(1);
-  const ukcNum = telDepth - safetyDepthNum;
+  const ukcNum = computeUkcM(telDepth, navProfile?.draftM, navProfile?.bufferM) ?? (telDepth - safetyDepthNum);
   const ukcLabel = `${ukcNum >= 0 ? '+' : ''}${ukcNum.toFixed(1)}m`;
   const cogPad = String(Math.round(telCog)).padStart(3, '0');
   const hdgPad = String(Math.round(telHdg)).padStart(3, '0');

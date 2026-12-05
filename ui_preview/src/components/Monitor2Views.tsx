@@ -1,14 +1,17 @@
 import { useMemo, useState, type PointerEvent } from 'react';
-import { computeSetDriftLeeway, evaluateShoalCoupling } from '@/components/HelmGauges';
 import {
   AIS_STALE_THRESHOLD_MS,
   clampNum,
+  classifySquallRisk,
+  computeGustSpreadKn,
+  computeSetDriftLeeway,
   CPA_ALERT_THRESHOLD_NM,
   DEFAULT_BUFFER_M,
   DEFAULT_DRAFT_M,
   DEFAULT_FOUR_COLOUR_DEPTH,
   DEFAULT_HDG_DEG,
   DEFAULT_SOUNDINGS_S,
+  evaluateShoalCoupling,
   GNSS_MAX_AGE_MS,
   NAV_MAX_AGE_MS,
   normalize360,
@@ -380,8 +383,11 @@ export function WatchMainView({
     telemetry?.hydroWeather?.windAngleDeg ?? telemetry?.windAngleDeg,
     -35
   );
-  const gustKn = Math.max(windKn, +(windKn * 1.28 + 1.2).toFixed(1));
-  const gustSpreadKn = Math.max(0, +(gustKn - windKn).toFixed(1));
+  const rawGust = telemetry?.hydroWeather?.gustKn ?? telemetry?.gustKn;
+  const gustKn = Math.max(
+    windKn,
+    safeNum(rawGust, +(windKn * 1.28 + 1.2).toFixed(1))
+  );
   const baroHpa = safeNum(telemetry?.hydroWeather?.baroHpa ?? telemetry?.baroHpa, 1016);
   const hist3h = Array.isArray(telemetry?.hydroWeather?.baroHistory3h)
     ? telemetry.hydroWeather.baroHistory3h
@@ -389,8 +395,10 @@ export function WatchMainView({
     ? telemetry.baroHistory3h
     : [baroHpa, baroHpa];
   const baroDelta3h = +(baroHpa - safeNum(hist3h[0], baroHpa)).toFixed(1);
-  const isSquallFlag = gustSpreadKn >= 12 || gustKn >= 28 || windKn >= 22 || baroDelta3h <= -2.0;
-  const isWatchFlag = !isSquallFlag && (gustSpreadKn >= 8 || baroDelta3h <= -1.5);
+  const squallEval = classifySquallRisk({ windKn, gustKn, baroDelta3h });
+  const gustSpreadKn = computeGustSpreadKn(windKn, gustKn) ?? 0;
+  const isSquallFlag = squallEval.level === 'SQUALL';
+  const isWatchFlag = squallEval.level === 'WATCH';
 
   const cpaRingR = (1.0 / rangeNm) * maxR;
   const activeR = Math.min(maxR, (activePreset.range / rangeNm) * maxR);

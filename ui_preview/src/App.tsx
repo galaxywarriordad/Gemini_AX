@@ -220,8 +220,7 @@ function App() {
     alertWake ? 'ring-4 ring-[#EF4444]' : ''
   }`;
 
-  const safetyDepthNum = navProfile.draftM + navProfile.bufferM;
-  const keelClearanceM = (telemetry.depthM - safetyDepthNum).toFixed(1);
+  const safetyDepthNum = +(navProfile.draftM + navProfile.bufferM).toFixed(1);
   const setDriftVector = computeSetDriftLeeway({
     stw: telemetry.stwKn,
     hdg: telemetry.hdgDeg,
@@ -239,7 +238,6 @@ function App() {
     cog: telemetry.cogDeg,
     tideStatus: telemetry.tideStatus,
   });
-  const setPad3 = String(Math.round(setDriftVector.setDeg)).padStart(3, '0');
   const tideVerified = telemetry.tideStatus === 'Verified';
 
   return (
@@ -378,7 +376,6 @@ function App() {
             </div>
           </header>
 
-          {/* Scenario & Feed Freshness Ribbon */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F59E0B]/30 bg-[#0D0E12] px-4 py-1.5 text-[10px]">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-bold tracking-wider text-[#38BDF8]">SCENARIO:</span>
@@ -448,7 +445,6 @@ function App() {
               </div>
             )}
 
-            {/* Hero & Mode Switcher */}
             {!focused && (
               <section className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-1">
@@ -489,7 +485,6 @@ function App() {
               </section>
             )}
 
-            {/* Overview Summary Cards */}
             {!focused && nav === 'Overview' && (
               <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
@@ -545,7 +540,6 @@ function App() {
               </section>
             )}
 
-            {/* Cabin Monitors Section */}
             {(nav === 'Overview' || nav === 'Displays') && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -567,7 +561,6 @@ function App() {
                 />
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  {/* Monitor 01: Primary Chartplotter */}
                   <section
                     aria-label="Monitor 01 Primary Chartplotter"
                     className={`flex aspect-[15/10] w-full flex-col overflow-hidden rounded-2xl border-2 ${monitorPalette}`}
@@ -596,6 +589,9 @@ function App() {
                         onOpenOpenCpn={() => {
                           if (!docked) setSecondary('OpenCPN');
                         }}
+                        night={night}
+                        telemetryStatus={telemetryStatus}
+                        staleFeed={staleFeed}
                       />
                     </div>
 
@@ -606,7 +602,6 @@ function App() {
                     </div>
                   </section>
 
-                  {/* Monitor 02: Secondary Single-focus switcher */}
                   <section
                     aria-label="Monitor 02 Secondary Single-focus switcher"
                     onPointerDown={handleMonitor2PointerDown}
@@ -627,7 +622,6 @@ function App() {
                       </span>
                     </div>
 
-                    {/* View Switcher Strip */}
                     <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[#F59E0B]/30 bg-[#0D0E12] px-2.5 py-1.5 text-[10px]">
                       {tabs.map((tab) => (
                         <button
@@ -648,66 +642,83 @@ function App() {
                       {secondary === 'Main' && (
                         <WatchMainView
                           telemetry={telemetry}
+                          staleFeed={staleFeed}
                           navProfile={navProfile}
-                          keelClearanceM={keelClearanceM}
-                          shoalCoupling={shoalCoupling}
-                          setPad3={setPad3}
-                          driftKn={setDriftVector.driftKn}
-                          onSelectTab={setSecondary}
-                          onNotify={notify}
+                          onNavigateTab={setSecondary}
                         />
                       )}
-                      {secondary === 'AIS/CPA' && <CpaPlot />}
+                      {secondary === 'AIS/CPA' && (
+                        <CpaPlot staleFeed={staleFeed} telemetry={telemetry} />
+                      )}
                       {secondary === 'Charts' && (
                         <SwipeChartDeck
-                          index={chartIndex}
-                          onChangeIndex={setChartIndex}
+                          chartIndex={chartIndex}
+                          onChangeChart={setChartIndex}
+                          staleFeed={staleFeed}
+                          telemetryStatus={telemetryStatus}
+                          navProfile={navProfile}
+                          telemetry={telemetry}
                         />
                       )}
                       {secondary === 'Helm' && (
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          <SailSteerRoseCard telemetry={telemetry} />
-                          <DepthGaugeCard
+                          <SailSteerRoseCard
                             telemetry={telemetry}
-                            navProfile={navProfile}
-                            keelClearanceM={keelClearanceM}
+                            shoalCoupling={shoalCoupling}
                           />
-                          <SpeedGaugeCard telemetry={telemetry} />
-                          <AttitudeGnssSummaryCard telemetry={telemetry} />
+                          <DepthGaugeCard
+                            depthM={telemetry.depthM}
+                            safetyDepthM={safetyDepthNum}
+                          />
+                          <SpeedGaugeCard
+                            stwKn={telemetry.stwKn}
+                            sogKn={telemetry.sogKn}
+                          />
+                          <AttitudeGnssSummaryCard
+                            telemetry={telemetry}
+                            shoalCoupling={shoalCoupling}
+                          />
                         </div>
                       )}
                       {secondary === 'Weather' && (
                         <WeatherForecastPanel
                           telemetry={telemetry}
                           onUpdateBaro={handleUpdateBaro}
+                          alert={alert}
+                          staleFeed={staleFeed}
+                          telemetryStatus={telemetryStatus}
                           onNotify={notify}
                         />
                       )}
                       {secondary === 'Water/Pumps' && (
                         <PumpsAndWaterView
                           telemetry={telemetry}
+                          staleFeed={staleFeed}
+                          telemetryStatus={telemetryStatus}
                           onNotify={notify}
                         />
                       )}
                       {secondary === 'OpenCPN' && (
                         <OpenCpnProfileView
                           navProfile={navProfile}
-                          onUpdateNavProfile={(patch) =>
-                            setNavProfile((prev) => ({ ...prev, ...patch }))
-                          }
+                          setNavProfile={setNavProfile}
+                          safetyDepthNum={safetyDepthNum}
                         />
                       )}
                       {secondary === 'Vessels & Supplies' && (
                         <VesselSubsystemsPanel
                           telemetry={telemetry}
+                          staleFeed={staleFeed}
+                          wgs84DatumOk={telemetry.wgs84DatumOk ?? true}
+                          docked={docked}
                           onNotify={notify}
                         />
                       )}
                       {secondary === 'Audio' && (
                         <FlacNowPlayingPanel
+                          alertWake={alertWake}
                           playing={playing}
                           onTogglePlay={() => setPlaying((p) => !p)}
-                          onNotify={notify}
                         />
                       )}
                       {(secondary === 'Games' || secondary === 'Desktop') && (
@@ -732,7 +743,6 @@ function App() {
               </section>
             )}
 
-            {/* Exterior E-Paper Repeater (792x272) */}
             {!focused && (nav === 'Overview' || nav === 'E-paper') && (
               <ExteriorEpaperSection
                 cardSurface={cardSurface}
@@ -749,12 +759,10 @@ function App() {
               />
             )}
 
-            {/* Dedicated Kindle PW3 Workspace (6" · 1448x1072 · 300 PPI) */}
             {!focused && nav === 'Kindle PW3' && (
               <KindleWorkspaceView initialView="docs" onNotify={notify} />
             )}
 
-            {/* Power & System Section */}
             {!focused && (nav === 'Overview' || nav === 'Power & system') && (
               <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className={`rounded-2xl border p-4 ${cardSurface}`}>
@@ -817,7 +825,6 @@ function App() {
               </section>
             )}
 
-            {/* Settings Section */}
             {!focused && nav === 'Settings' && (
               <section className={`rounded-2xl border p-4 space-y-3 ${cardSurface}`}>
                 <h2 className="text-sm font-bold text-[#F8FAFC]">Display &amp; Simulation Settings</h2>
