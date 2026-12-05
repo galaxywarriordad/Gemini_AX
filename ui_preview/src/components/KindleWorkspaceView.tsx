@@ -111,7 +111,7 @@ const KINDLE_MD_SAMPLES: Record<string, string> = {
 
   "freezer-65l-unpowered-coolbox-and-250-300w-solar-v5_67.md":
     "# 65L Portable Freezer, 0W Coolbox & 250W–300W Solar (v5.67)\n" +
-    "- 65L Freezer: Pre-cool 12–24h on 240V AC to -18.0°C; Eco 45W mode; >=10–15 cm compressor vent clearance\n" +
+    "- 65L Freezer: Pre-cool 12–24h on 240V AC to -18.0°C; Eco 45W mode; >=10–15cm compressor vent clearance\n" +
     "- Interlock: freezer_inhibit_during_ro pauses compressor during 12V RO runs\n" +
     "- 0W 36QT Coolbox: Day 1 shore-packed; Day 2+ evening transfer from freezer to thaw by midday\n" +
     "- Solar: 250W–300W UK solar array via Victron SmartSolar MPPT 100/30",
@@ -747,66 +747,288 @@ export const KindleWorkspaceView: React.FC<KindleWorkspaceViewProps> = ({
 
             {subView === "route" && (
               <div className="space-y-2">
-                <div className="flex gap-1.5 font-mono text-[10px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setZoom(10)}
-                    className={`border-2 border-black px-2 py-1 ${
-                      zoom === 10 ? "bg-black text-white" : "bg-white text-black"
-                    }`}
-                  >
-                    Zoom 10 (~0.8 NM)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom(8)}
-                    className={`border-2 border-black px-2 py-1 ${
-                      zoom === 8 ? "bg-black text-white" : "bg-white text-black"
-                    }`}
-                  >
-                    Zoom 8 (~3.2 NM)
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10px] font-bold">
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setZoom(10)}
+                      className={`border-2 border-black px-2 py-1 ${
+                        zoom === 10 ? "bg-black text-white" : "bg-white text-black"
+                      }`}
+                    >
+                      Zoom 10 (~0.8 NM)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setZoom(8)}
+                      className={`border-2 border-black px-2 py-1 ${
+                        zoom === 8 ? "bg-black text-white" : "bg-white text-black"
+                      }`}
+                    >
+                      Zoom 8 (~3.2 NM)
+                    </button>
+                  </div>
+                  <span className="border border-black bg-zinc-100 px-1.5 py-0.5 text-[9px]">
+                    {zoom === 10 ? "SCALE 1:25,000 · BAR 0.5 NM" : "SCALE 1:100,000 · BAR 2.0 NM"}
+                  </span>
                 </div>
 
                 <svg
-                  viewBox="0 0 420 200"
-                  className="h-48 w-full border-2 border-black"
-                  style={{ backgroundColor: "#e6e9ee" }}
+                  viewBox="0 0 440 230"
+                  className="h-56 w-full border-2 border-black"
+                  style={{ backgroundColor: "#ffffff" }}
                 >
-                  <polygon
-                    points={
+                  <defs>
+                    <pattern
+                      id="kindle-grid"
+                      width="44"
+                      height="46"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <path
+                        d="M 44 0 L 0 0 0 46"
+                        fill="none"
+                        stroke="#cbd5e1"
+                        strokeWidth="0.6"
+                        strokeDasharray="2 2"
+                      />
+                    </pattern>
+                    <pattern
+                      id="kindle-shoal-hatch"
+                      width="7"
+                      height="7"
+                      patternUnits="userSpaceOnUse"
+                      patternTransform="rotate(45)"
+                    >
+                      <line
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="7"
+                        stroke="#000000"
+                        strokeWidth="1.2"
+                      />
+                    </pattern>
+                  </defs>
+
+                  <rect width="440" height="230" fill="#eef2f6" />
+                  <rect width="440" height="230" fill="url(#kindle-grid)" />
+
+                  <path
+                    d={
                       zoom === 10
-                        ? "0,0 420,0 420,34 260,42 120,28 0,44"
-                        : "0,0 420,0 420,56 260,64 120,52 0,68"
+                        ? "M 0,42 Q 110,24 220,36 T 440,28 L 440,0 L 0,0 Z"
+                        : "M 0,58 Q 120,42 240,54 T 440,46 L 440,0 L 0,0 Z"
                     }
-                    fill="#b8c2d1"
-                    stroke="#334155"
+                    fill="#cbd5e1"
+                    stroke="#000000"
                     strokeWidth="1.5"
                   />
-                  <polygon
-                    points={
+                  <path
+                    d={
                       zoom === 10
-                        ? "0,158 105,148 190,165 420,182 420,200 0,200"
-                        : "0,140 115,132 200,150 420,168 420,200 0,200"
+                        ? "M 0,42 Q 110,24 220,36 T 440,28 L 440,36 Q 330,44 220,44 T 0,50 Z"
+                        : "M 0,58 Q 120,42 240,54 T 440,46 L 440,54 Q 330,62 240,62 T 0,66 Z"
                     }
-                    fill="#b8c2d1"
-                    stroke="#334155"
+                    fill="url(#kindle-shoal-hatch)"
+                  />
+
+                  <path
+                    d={
+                      zoom === 10
+                        ? "M 0,168 Q 125,154 250,174 T 440,186 L 440,230 L 0,230 Z"
+                        : "M 0,152 Q 130,138 250,158 T 440,172 L 440,230 L 0,230 Z"
+                    }
+                    fill="#cbd5e1"
+                    stroke="#000000"
                     strokeWidth="1.5"
                   />
+                  <path
+                    d={
+                      zoom === 10
+                        ? "M 0,160 Q 125,146 250,166 T 440,178 L 440,186 Q 250,174 125,154 T 0,168 Z"
+                        : "M 0,144 Q 130,130 250,150 T 440,164 L 440,172 Q 250,158 130,138 T 0,152 Z"
+                    }
+                    fill="url(#kindle-shoal-hatch)"
+                  />
+
+                  <path
+                    d={
+                      zoom === 10
+                        ? "M 0,68 Q 130,56 260,72 T 440,64"
+                        : "M 0,82 Q 140,70 260,84 T 440,76"
+                    }
+                    fill="none"
+                    stroke="#334155"
+                    strokeWidth="1"
+                    strokeDasharray="5 3"
+                  />
+                  <path
+                    d={
+                      zoom === 10
+                        ? "M 0,142 Q 140,130 260,152 T 440,164"
+                        : "M 0,128 Q 140,116 260,136 T 440,148"
+                    }
+                    fill="none"
+                    stroke="#334155"
+                    strokeWidth="1"
+                    strokeDasharray="5 3"
+                  />
+
+                  <line
+                    x1="286"
+                    y1="118"
+                    x2="334"
+                    y2="132"
+                    stroke="#000000"
+                    strokeWidth="1.5"
+                  />
+                  <polygon points="334,132 325,127 327,134" fill="#000000" />
+                  <rect
+                    x="276"
+                    y="134"
+                    width="64"
+                    height="13"
+                    fill="#ffffff"
+                    stroke="#000000"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x="308"
+                    y="143"
+                    textAnchor="middle"
+                    fontFamily="monospace"
+                    fontSize="8.5"
+                    fontWeight="bold"
+                    fill="#000000"
+                  >
+                    EBB 1.4kn
+                  </text>
+
                   <polyline
                     fill="none"
                     stroke="#000000"
-                    strokeWidth="3.5"
+                    strokeWidth="3"
+                    strokeDasharray="7 3"
                     points={
                       zoom === 10
-                        ? "360,56 250,92 170,112 122,84 134,122"
-                        : "310,74 235,98 182,114 148,92 158,118"
+                        ? "382,66 258,98 176,118 126,90 142,132"
+                        : "338,84 242,106 184,122 148,98 162,128"
                     }
                   />
+
+                  {(zoom === 10
+                    ? [
+                        { x: 382, y: 66, label: "DEP SOLENT", dx: -10, dy: -8, anchor: "end" as const },
+                        { x: 258, y: 98, label: "WP01 BRAMBLE", dx: 0, dy: -10, anchor: "middle" as const },
+                        { x: 176, y: 118, label: "WP02 EGYPT PT", dx: 0, dy: 14, anchor: "middle" as const },
+                        { x: 126, y: 90, label: "WP03", dx: -8, dy: -6, anchor: "end" as const },
+                        { x: 142, y: 132, label: "ARR COWES", dx: -8, dy: 14, anchor: "end" as const },
+                      ]
+                    : [
+                        { x: 338, y: 84, label: "DEP SOLENT", dx: 0, dy: -9, anchor: "middle" as const },
+                        { x: 242, y: 106, label: "WP01 BRAMBLE", dx: 0, dy: -10, anchor: "middle" as const },
+                        { x: 184, y: 122, label: "WP02 EGYPT PT", dx: 0, dy: 14, anchor: "middle" as const },
+                        { x: 148, y: 98, label: "WP03", dx: -8, dy: -6, anchor: "end" as const },
+                        { x: 162, y: 128, label: "ARR COWES", dx: -8, dy: 14, anchor: "end" as const },
+                      ]
+                  ).map((pt) => (
+                    <g key={pt.label}>
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r="4.5"
+                        fill="#ffffff"
+                        stroke="#000000"
+                        strokeWidth="2"
+                      />
+                      <rect
+                        x={
+                          pt.anchor === "end"
+                            ? pt.x + pt.dx - (pt.label.length * 5.2 + 8)
+                            : pt.anchor === "middle"
+                              ? pt.x + pt.dx - (pt.label.length * 2.6 + 4)
+                              : pt.x + pt.dx - 4
+                        }
+                        y={pt.y + pt.dy - 9}
+                        width={pt.label.length * 5.2 + 8}
+                        height="12"
+                        fill="#ffffff"
+                        stroke="#000000"
+                        strokeWidth="0.9"
+                      />
+                      <text
+                        x={pt.x + pt.dx}
+                        y={pt.y + pt.dy}
+                        textAnchor={pt.anchor}
+                        fontFamily="monospace"
+                        fontSize="8"
+                        fontWeight="bold"
+                        fill="#000000"
+                      >
+                        {pt.label}
+                      </text>
+                    </g>
+                  ))}
+
+                  <text
+                    x="12"
+                    y="15"
+                    fontFamily="monospace"
+                    fontSize="9"
+                    fontWeight="bold"
+                    fill="#000000"
+                  >
+                    HAMPSHIRE / SOLENT NORTH SHORE
+                  </text>
+                  <text
+                    x="12"
+                    y="220"
+                    fontFamily="monospace"
+                    fontSize="9"
+                    fontWeight="bold"
+                    fill="#000000"
+                  >
+                    ISLE OF WIGHT (NORTH SHORE · SHOAL HATCH)
+                  </text>
+
+                  <g transform="translate(342, 198)">
+                    <rect
+                      x="0"
+                      y="0"
+                      width="86"
+                      height="22"
+                      fill="#ffffff"
+                      stroke="#000000"
+                      strokeWidth="1.2"
+                    />
+                    <line
+                      x1="8"
+                      y1="8"
+                      x2="68"
+                      y2="8"
+                      stroke="#000000"
+                      strokeWidth="2"
+                    />
+                    <line x1="8" y1="5" x2="8" y2="11" stroke="#000000" strokeWidth="1.5" />
+                    <line x1="38" y1="6" x2="38" y2="10" stroke="#000000" strokeWidth="1.2" />
+                    <line x1="68" y1="5" x2="68" y2="11" stroke="#000000" strokeWidth="1.5" />
+                    <text
+                      x="38"
+                      y="19"
+                      textAnchor="middle"
+                      fontFamily="monospace"
+                      fontSize="7.5"
+                      fontWeight="bold"
+                      fill="#000000"
+                    >
+                      {zoom === 10 ? "0 — 0.5 — 1.0 NM" : "0 — 1.5 — 3.0 NM"}
+                    </text>
+                  </g>
                 </svg>
 
                 <div className="border border-black bg-zinc-100 p-1.5 font-mono text-[10px] font-bold">
-                  DEP Solent -&gt; WP01 Bramble -&gt; WP02 Egypt Pt -&gt; WP03 -&gt; ARR Cowes (~10.0 NM @ 5.5 kn)
+                  DEP Solent -&gt; WP01 Bramble -&gt; WP02 Egypt Pt -&gt; WP03 -&gt; ARR Cowes (~10.0 NM @ 5.5 kn · ETA ~1h49m)
                 </div>
               </div>
             )}
