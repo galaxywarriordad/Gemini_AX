@@ -39,7 +39,7 @@ SOLENT_DEFAULT = {
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0.0.0 Safari/537.36 GeminiAX-MarineCache/1.1"
+    "Chrome/131.0.0.0 Safari/537.36 GeminiAX-MarineCache/1.2"
 )
 
 CHROME_NOISE = {
@@ -55,7 +55,29 @@ CHROME_NOISE = {
     "everything you need to know about the forecast, and making the most of the weather.",
     "find a forecast",
     "warnings & advice",
+    "uk weather warnings",
+    "uk storm centre",
+    "seasonal advice",
+    "maps & charts",
+    "uk forecast",
+    "uk weather map",
+    "cloud cover map",
+    "precipitation map",
+    "lightning map",
+    "rainfall map",
+    "temperature map",
+    "wind map",
+    "suggested places",
+    "use my current location",
+    "close",
+    "open search",
 }
+
+CHROME_PREFIXES = (
+    "select the inshore area show all areas",
+    "select a sea area show all areas",
+    "submit search search for a place",
+)
 
 GEO_REGIONS: List[Dict[str, Any]] = [
     {
@@ -425,18 +447,19 @@ def filter_chrome(lines: List[str]) -> List[str]:
         low = line.lower().strip()
         if low in CHROME_NOISE:
             continue
-        if low.startswith("select the inshore area show all areas"):
-            continue
-        if low.startswith("select a sea area show all areas"):
+        if any(low.startswith(pref) for pref in CHROME_PREFIXES):
             continue
         cleaned.append(line)
     return cleaned
 
 
-def extract_section_lines(lines: List[str], keywords: List[str], window: int = 14) -> List[str]:
+def extract_section_lines(
+    lines: List[str],
+    keywords: List[str],
+    window: int = 14,
+    fallback_lines: Optional[List[str]] = None,
+) -> List[str]:
     usable = filter_chrome(lines)
-    if not usable:
-        usable = lines
     lower_kws = [k.lower() for k in keywords]
     for idx, line in enumerate(usable):
         low = line.lower()
@@ -448,6 +471,10 @@ def extract_section_lines(lines: List[str], keywords: List[str], window: int = 1
         if any(kw in low for kw in lower_kws):
             end = min(len(usable), idx + window)
             return usable[idx:end]
+    if len(usable) > 1:
+        return usable[: min(len(usable), window)]
+    if fallback_lines:
+        return fallback_lines
     return usable[: min(len(usable), window)]
 
 
@@ -478,10 +505,24 @@ def fetch_bulletins(
     area_keywords_map = {
         "inshore": [geo["inshoreArea"], "Selsey Bill", "Lyme Regis", "Start Point", "North Foreland"],
         "shipping": [geo["shippingArea"], "Wight", "Portland", "Dover", "Plymouth", "Sole"],
-        "high-seas": ["METAREA", geo["shippingArea"], "Biscay", "Sole", "Synopsis"],
+        "high-seas": ["The general synopsis", "METAREA", geo["shippingArea"], "Biscay", "Sole"],
         "beach": [geo["beachArea"].split("/")[0].strip(), "High water", "Low water", "Tide"],
-        "extended": [geo["shippingArea"], "Gales", "Storms", "Synopsis", "Outlook"],
-        "beaufort": ["Force 0", "Force 4", "Force 8", "Beaufort"],
+        "extended": ["Outlook for", "General situation", geo["shippingArea"], "Gales", "Storms"],
+        "beaufort": ["Force 0", "Force 4", "Force 8", "Sea state"],
+    }
+    fallback_map = {
+        "beach": [
+            f"Beach & Tide target: {geo['beachArea']} ({geo['regionLabel']})",
+            "Client-rendered Met Office search widget — open upstream link when in coastal coverage or consult local tidal stream atlas.",
+        ],
+        "extended": [
+            f"Extended Outlook target: {geo['shippingArea']} / {geo['highSeasArea']}",
+            f"NAVTEX broadcast coverage: {geo['transmitter']}",
+        ],
+        "beaufort": [
+            "F0 <1kt Calm · F3 7-10kt Gentle · F4 11-16kt Moderate · F5 17-21kt Fresh",
+            "F6 22-27kt Strong · F7 28-33kt Near Gale · F8 34-40kt Gale · F9 41-47kt Strong Gale",
+        ],
     }
 
     for ep in BULLETIN_ENDPOINTS:
@@ -510,7 +551,12 @@ def fetch_bulletins(
         lines = parser.get_lines()
 
         kws = area_keywords_map.get(bid, [geo["shippingArea"]])
-        matched_lines = extract_section_lines(lines, kws, window=14)
+        matched_lines = extract_section_lines(
+            lines,
+            kws,
+            window=14,
+            fallback_lines=fallback_map.get(bid),
+        )
         digest = hashlib.sha256("\n".join(matched_lines).encode("utf-8")).hexdigest()[:16]
 
         prev_entry = results.get(bid, {})
@@ -592,10 +638,15 @@ def fetch_layers(
 
         parser = TextExtractor()
         parser.feed(html_text)
+        layer_fallback = [
+            f"{layer['label']} · {geo['regionLabel']} ({geo['shippingArea']})",
+            f"BBox {geo['bboxParam']} · {len(cached_images)} raster asset(s) cached",
+        ]
         summary_lines = extract_section_lines(
             parser.get_lines(),
-            [layer["label"], geo["shippingArea"], "Pressure", "Wind", "Observations", "Forecast"],
-            window=8,
+            [geo["shippingArea"], "Pressure", "Wind", "Observations", "Forecast", "Chart"],
+            window=6,
+            fallback_lines=layer_fallback,
         )
 
         results[lid] = {
@@ -695,7 +746,7 @@ def main() -> int:
         int(v.get("wireBytes", 0) or 0) for v in bulletins.values()
     )
     manifest: Dict[str, Any] = {
-        "schemaVersion": "1.1.0",
+        "schemaVersion": "1.2.0",
         "fetchedAtUtc": now_iso,
         "syncTier": args.tier,
         "schedulePolicy": {
