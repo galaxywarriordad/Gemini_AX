@@ -26,8 +26,6 @@ import {
 export type { KapDemoManifest, KapZoomIndexEntry };
 export { DEFAULT_KAP_DEMO_MANIFEST, KAP_DEMO_MANIFEST_URL };
 
-export type MbtilesSourceMode = 'osm' | 'charts' | 'none';
-
 export interface DemoChartTilesProps {
   night: boolean;
   telemetryStatus: string;
@@ -84,8 +82,6 @@ const GRID_ROWS = 4;
 
 const SATELLITE_TILE_TEMPLATE =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const OSM_MANIFEST_URL = './OSM/charts_manifest.json';
-const OSM_BASE_DIR_URL = './OSM/';
 const CHARTS_MANIFEST_URL = './charts/charts_manifest.json';
 const CHARTS_BASE_DIR_URL = './charts/';
 const SQL_WASM_URL = './sql-wasm.wasm';
@@ -318,12 +314,8 @@ export function DemoChartTilesContainer({
   const rafRef = useRef<number | null>(null);
   const pendingPanRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const failedUrlsRef = useRef<Set<string>>(new Set());
-  const osmManagerRef = useRef<MbtilesSliceManager | null>(null);
   const chartsManagerRef = useRef<MbtilesSliceManager | null>(null);
 
-  if (!osmManagerRef.current) {
-    osmManagerRef.current = new MbtilesSliceManager(OSM_BASE_DIR_URL, SQL_WASM_URL);
-  }
   if (!chartsManagerRef.current) {
     chartsManagerRef.current = new MbtilesSliceManager(
       CHARTS_BASE_DIR_URL,
@@ -335,32 +327,42 @@ export function DemoChartTilesContainer({
     width: 640,
     height: 420,
   });
-  const [mbtSource, setMbtSource] = useState<MbtilesSourceMode>('osm');
+  const [showCharts, setShowCharts] = useState<boolean>(true);
+  const [showSatellite, setShowSatellite] = useState<boolean>(false);
+  const [showKapDemo, setShowKapDemo] = useState<boolean>(false);
   const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
-  const [manifestLoaded, setManifestLoaded] = useState(false);
-  const [osmManifestReady, setOsmManifestReady] = useState(false);
-  const [chartsManifestReady, setChartsManifestReady] = useState(false);
-  const [mbtTileResults, setMbtTileResults] = useState<
+  const [manifestLoaded, setManifestLoaded] = useState<boolean>(false);
+  const [chartsManifestReady, setChartsManifestReady] = useState<boolean>(false);
+  const [chartTileResults, setChartTileResults] = useState<
     Record<string, ResolvedTileResult>
   >({});
-  const [showKapDemo, setShowKapDemo] = useState(true);
-  const [showSatellite, setShowSatellite] = useState(true);
-  const [showMetOffice, setShowMetOffice] = useState(true);
+  const [showMetOffice, setShowMetOffice] = useState<boolean>(true);
   const [mapOffset, setMapOffset] = useState<MapOffset>({
     dLat: 0,
     dLon: 0,
     zoomOffset: 0,
   });
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
-  const [errorTick, setErrorTick] = useState(0);
+  const [errorTick, setErrorTick] = useState<number>(0);
 
-  const cycleExclusiveMbtSource = useCallback(() => {
-    setMbtSource((prev) => {
-      if (prev === 'osm') return 'charts';
-      if (prev === 'charts') return 'none';
-      return 'osm';
-    });
-    setMbtTileResults({});
+  const selectChartsView = useCallback(() => {
+    setShowCharts(true);
+    setShowSatellite(false);
+    setShowKapDemo(false);
+  }, []);
+
+  const selectSatelliteView = useCallback(() => {
+    setShowSatellite(true);
+    setShowCharts(false);
+    setShowKapDemo(false);
+    setChartTileResults({});
+  }, []);
+
+  const selectKapDemoView = useCallback(() => {
+    setShowKapDemo(true);
+    setShowCharts(false);
+    setShowSatellite(false);
+    setChartTileResults({});
   }, []);
 
   const markUrlFailed = useCallback((url: string | null | undefined) => {
@@ -411,24 +413,19 @@ export function DemoChartTilesContainer({
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      loadMbtilesManifest(OSM_MANIFEST_URL, controller.signal),
-      loadMbtilesManifest(CHARTS_MANIFEST_URL, controller.signal),
-    ]).then(([osmManifest, chartsManifest]) => {
-      if (controller.signal.aborted) return;
-      osmManagerRef.current?.setManifest(osmManifest);
-      chartsManagerRef.current?.setManifest(chartsManifest);
-      setOsmManifestReady(Boolean(osmManifest && osmManifest.slices.length > 0));
-      setChartsManifestReady(
-        Boolean(chartsManifest && chartsManifest.slices.length > 0)
-      );
-    });
+    loadMbtilesManifest(CHARTS_MANIFEST_URL, controller.signal).then(
+      (chartsManifest) => {
+        if (controller.signal.aborted) return;
+        chartsManagerRef.current?.setManifest(chartsManifest);
+        setChartsManifestReady(
+          Boolean(chartsManifest && chartsManifest.slices.length > 0)
+        );
+      }
+    );
 
     return () => {
       controller.abort();
-      osmManagerRef.current?.dispose();
       chartsManagerRef.current?.dispose();
-      osmManagerRef.current = null;
       chartsManagerRef.current = null;
     };
   }, []);
@@ -505,18 +502,12 @@ export function DemoChartTilesContainer({
     };
   }, [activeLat, activeLon, zoom, canvasSize.width, canvasSize.height]);
 
-  const osmActive = mbtSource === 'osm' && osmManifestReady;
-  const chartsActive = mbtSource === 'charts' && chartsManifestReady;
-
-  const activeMbtManager = useMemo(() => {
-    if (osmActive) return osmManagerRef.current;
-    if (chartsActive) return chartsManagerRef.current;
-    return null;
-  }, [osmActive, chartsActive]);
+  const chartsActive = showCharts && chartsManifestReady;
 
   useEffect(() => {
-    if (!activeMbtManager || !tiles.length) {
-      setMbtTileResults({});
+    const mgr = chartsManagerRef.current;
+    if (!chartsActive || !mgr || !tiles.length) {
+      setChartTileResults({});
       return;
     }
 
@@ -526,7 +517,7 @@ export function DemoChartTilesContainer({
     Promise.all(
       tiles.map(async (t) => {
         const key = `${t.z}-${t.x}-${t.y}`;
-        const res = await activeMbtManager.getTileResult(
+        const res = await mgr.getTileResult(
           { z: t.z, x: t.x, y: t.y },
           viewBounds,
           6,
@@ -540,14 +531,14 @@ export function DemoChartTilesContainer({
       for (const [k, r] of entries) {
         if (r) next[k] = r;
       }
-      setMbtTileResults(next);
+      setChartTileResults(next);
     });
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [activeMbtManager, tiles, viewBounds]);
+  }, [chartsActive, tiles, viewBounds]);
 
   const kapExactEntries = useMemo(() => {
     void errorTick;
@@ -571,6 +562,8 @@ export function DemoChartTilesContainer({
       failedUrlsRef.current.has(buildTileUrl(SATELLITE_TILE_TEMPLATE, t))
     );
   }, [errorTick, showSatellite, tiles]);
+
+  const satelliteActive = showSatellite && !satAllFailed;
 
   const draftM = safeNum(navProfile?.draftM, 2.0);
   const bufferM = safeNum(navProfile?.bufferM, 0.8);
@@ -661,13 +654,10 @@ export function DemoChartTilesContainer({
     failedUrlsRef.current.clear();
     setErrorTick((n) => n + 1);
     setMapOffset({ dLat: 0, dLon: 0, zoomOffset: 0 });
-    setMbtSource('osm');
+    selectChartsView();
   };
 
   const activeKapCount = kapExactEntries.length;
-  const anyMbtActive = osmActive || chartsActive;
-  const osmChartsLabel =
-    mbtSource === 'charts' ? 'Charts' : mbtSource === 'none' ? 'OSM/Charts Off' : 'OSM Charts';
 
   return (
     <div
@@ -692,20 +682,20 @@ export function DemoChartTilesContainer({
           </button>
           <button
             type="button"
-            onClick={cycleExclusiveMbtSource}
+            onClick={selectChartsView}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
-              anyMbtActive
+              chartsActive
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
-            {osmChartsLabel}
+            Charts
           </button>
           <button
             type="button"
-            onClick={() => setShowSatellite((v) => !v)}
+            onClick={selectSatelliteView}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
-              showSatellite
+              satelliteActive
                 ? 'border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
@@ -714,7 +704,7 @@ export function DemoChartTilesContainer({
           </button>
           <button
             type="button"
-            onClick={() => setShowKapDemo((v) => !v)}
+            onClick={selectKapDemoView}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
               showKapDemo
                 ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
@@ -787,8 +777,7 @@ export function DemoChartTilesContainer({
         />
 
         <div className="pointer-events-none absolute inset-0 h-full w-full">
-          {showSatellite &&
-            !satAllFailed &&
+          {satelliteActive &&
             tiles.map((t) => {
               const k = `${t.z}-${t.x}-${t.y}`;
               const url = buildTileUrl(SATELLITE_TILE_TEMPLATE, t);
@@ -836,14 +825,14 @@ export function DemoChartTilesContainer({
               />
             ))}
 
-          {anyMbtActive &&
+          {chartsActive &&
             tiles.map((t) => {
               const k = `${t.z}-${t.x}-${t.y}`;
-              const resolved = mbtTileResults[k];
+              const resolved = chartTileResults[k];
               if (!resolved) return null;
               return (
                 <MbtilesCropTile
-                  key={`mbt-${mbtSource}-${k}`}
+                  key={`cht-${k}`}
                   tile={t}
                   resolved={resolved}
                   opacityClass="opacity-90"
@@ -1089,9 +1078,8 @@ export function DemoChartTilesContainer({
             {safetyDepth}m - UKC {ukcLabel} - {scaleLabel}
           </span>
           <span className="text-[#CBD5E1]">
-            4x4 - KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) - OSM:
-            {osmActive ? 'ON' : 'OFF'} - CHT:{chartsActive ? 'ON' : 'OFF'} - SAT:
-            {showSatellite && !satAllFailed ? 'ON' : 'OFF'} - MO:
+            4x4 - KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) - CHT:
+            {chartsActive ? 'ON' : 'OFF'} - SAT:{satelliteActive ? 'ON' : 'OFF'} - MO:
             {showMetOffice ? 'DATA' : 'OFF'}
           </span>
         </div>
