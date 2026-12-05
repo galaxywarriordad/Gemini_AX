@@ -228,6 +228,77 @@ function buildMetOfficeTileUrl(
     );
 }
 
+function MbtilesCropTile({
+  tile,
+  resolved,
+  opacityClass = 'opacity-90',
+}: {
+  tile: TileCoord;
+  resolved: ResolvedTileResult;
+  opacityClass?: string;
+}) {
+  if (!resolved.crop) {
+    return (
+      <img
+        src={resolved.url}
+        alt=""
+        draggable={false}
+        decoding="async"
+        style={{
+          position: 'absolute',
+          left: `${tile.leftPx}px`,
+          top: `${tile.topPx}px`,
+          width: `${tile.widthPx}px`,
+          height: `${tile.heightPx}px`,
+          transform: 'translateZ(0)',
+        }}
+        className={`pointer-events-none object-fill ${opacityClass}`}
+      />
+    );
+  }
+
+  const { u0, v0, u1, v1 } = resolved.crop;
+  const spanU = Math.max(1e-6, u1 - u0);
+  const spanV = Math.max(1e-6, v1 - v0);
+  const scaleX = 1 / spanU;
+  const scaleY = 1 / spanV;
+  const innerLeftPx = -(u0 * scaleX * tile.widthPx);
+  const innerTopPx = -(v0 * scaleY * tile.heightPx);
+  const innerWidthPx = scaleX * tile.widthPx;
+  const innerHeightPx = scaleY * tile.heightPx;
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: `${tile.leftPx}px`,
+        top: `${tile.topPx}px`,
+        width: `${tile.widthPx}px`,
+        height: `${tile.heightPx}px`,
+        overflow: 'hidden',
+        transform: 'translateZ(0)',
+      }}
+      className={`pointer-events-none ${opacityClass}`}
+    >
+      <img
+        src={resolved.url}
+        alt=""
+        draggable={false}
+        decoding="async"
+        style={{
+          position: 'absolute',
+          left: `${innerLeftPx}px`,
+          top: `${innerTopPx}px`,
+          width: `${innerWidthPx}px`,
+          height: `${innerHeightPx}px`,
+          maxWidth: 'none',
+        }}
+        className="pointer-events-none object-fill"
+      />
+    </div>
+  );
+}
+
 export function DemoChartTilesContainer({
   night,
   staleFeed,
@@ -744,21 +815,11 @@ export function DemoChartTilesContainer({
               const resolved = osmTileResults[k];
               if (!resolved) return null;
               return (
-                <img
+                <MbtilesCropTile
                   key={`osm-mbt-${k}`}
-                  src={resolved.url}
-                  alt=""
-                  draggable={false}
-                  decoding="async"
-                  style={{
-                    position: 'absolute',
-                    left: `${t.leftPx}px`,
-                    top: `${t.topPx}px`,
-                    width: `${t.widthPx}px`,
-                    height: `${t.heightPx}px`,
-                    transform: 'translateZ(0)',
-                  }}
-                  className="pointer-events-none object-fill opacity-90"
+                  tile={t}
+                  resolved={resolved}
+                  opacityClass="opacity-90"
                 />
               );
             })}
