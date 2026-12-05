@@ -17,6 +17,10 @@ import {
   type KapZoomIndexEntry,
   type ParsedKapTileEntry,
 } from './kapDemoManifest';
+import {
+  loadMbtilesManifest,
+  MbtilesSliceManager,
+} from './mbtilesSliceLoader';
 
 export type { KapDemoManifest, KapZoomIndexEntry };
 export { DEFAULT_KAP_DEMO_MANIFEST, KAP_DEMO_MANIFEST_URL };
@@ -77,8 +81,9 @@ const GRID_ROWS = 4;
 
 const SATELLITE_TILE_TEMPLATE =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const OPENSEAMAP_TILE_TEMPLATE =
-  'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png';
+const OSM_MANIFEST_URL = './OSM/charts_manifest.json';
+const OSM_BASE_DIR_URL = './OSM/';
+const SQL_WASM_URL = './sql-wasm.wasm';
 
 function safeNum(val: unknown, fallback: number): number {
   const n = Number(val);
@@ -245,6 +250,10 @@ export function DemoChartTilesContainer({
   const rafRef = useRef<number | null>(null);
   const pendingPanRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const failedUrlsRef = useRef<Set<string>>(new Set());
+  const osmManagerRef = useRef<MbtilesSliceManager | null>(null);
+  if (!osmManagerRef.current) {
+    osmManagerRef.current = new MbtilesSliceManager(OSM_BASE_DIR_URL, SQL_WASM_URL);
+  }
 
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
     width: 640,
@@ -252,6 +261,8 @@ export function DemoChartTilesContainer({
   });
   const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
   const [manifestLoaded, setManifestLoaded] = useState(false);
+  const [osmManifestReady, setOsmManifestReady] = useState(false);
+  const [osmTileUrls, setOsmTileUrls] = useState<Record<string, string>>({});
   const [showKapDemo, setShowKapDemo] = useState(true);
   const [showOpenSeaMap, setShowOpenSeaMap] = useState(true);
   const [showSatellite, setShowSatellite] = useState(true);
@@ -308,6 +319,20 @@ export function DemoChartTilesContainer({
     return () => {
       controller.abort();
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadMbtilesManifest(OSM_MANIFEST_URL, controller.signal).then((mbtManifest) => {
+      if (controller.signal.aborted || !osmManagerRef.current) return;
+      osmManagerRef.current.setManifest(mbtManifest);
+      setOsmManifestReady(Boolean(mbtManifest && mbtManifest.slices.length > 0));
+    });
+    return () => {
+      controller.abort();
+      osmManagerRef.current?.dispose();
+      osmManagerRef.current = null;
     };
   }, []);
 
@@ -381,6 +406,41 @@ export function DemoChartTilesContainer({
     };
   }, [activeLat, activeLon, zoom]);
 
+  useEffect(() => {
+    const mgr = osmManagerRef.current;
+    if (!showOpenSeaMap || !osmManifestReady || !mgr || !tiles.length) {
+      setOsmTileUrls({});
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    Promise.all(
+      tiles.map(async (t) => {
+        const key = `${t.z}-${t.x}-${t.y}`;
+        const url = await mgr.getTileObjectUrl(
+          { z: t.z, x: t.x, y: t.y },
+          viewBounds,
+          controller.signal
+        );
+        return [key, url] as const;
+      })
+    ).then((entries) => {
+      if (cancelled) return;
+      const next: Record<string, string> = {};
+      for (const [k, u] of entries) {
+        if (u) next[k] = u;
+      }
+      setOsmTileUrls(next);
+    });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [showOpenSeaMap, osmManifestReady, tiles, viewBounds]);
+
   const kapExactEntries = useMemo(() => {
     void errorTick;
     if (!showKapDemo) return [];
@@ -404,13 +464,7 @@ export function DemoChartTilesContainer({
     );
   }, [errorTick, showSatellite, tiles]);
 
-  const osmAllFailed = useMemo(() => {
-    void errorTick;
-    if (!showOpenSeaMap || !tiles.length) return false;
-    return tiles.every((t) =>
-      failedUrlsRef.current.has(buildTileUrl(OPENSEAMAP_TILE_TEMPLATE, t))
-    );
-  }, [errorTick, showOpenSeaMap, tiles]);
+  const osmActive = showOpenSeaMap && osmManifestReady;
 
   const draftM = safeNum(navProfile?.draftM, 2.0);
   const bufferM = safeNum(navProfile?.bufferM, 0.8);
@@ -624,7 +678,7 @@ export function DemoChartTilesContainer({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
         onWheel={handleWheel}
-        className="relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[#152232] active:cursor-grabbing"
+        className="relative h-full min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[#152232] active:cursor-grabbing"
       >
         <div
           className="pointer-events-none absolute inset-0"
@@ -683,27 +737,24 @@ export function DemoChartTilesContainer({
             />
           ))}
 
-        {showOpenSeaMap &&
-          !osmAllFailed &&
+        {osmActive &&
           tiles.map((t) => {
             const k = `${t.z}-${t.x}-${t.y}`;
-            const url = buildTileUrl(OPENSEAMAP_TILE_TEMPLATE, t);
-            const failed = failedUrlsRef.current.has(url);
+            const src = osmTileUrls[k];
+            if (!src) return null;
             return (
               <img
-                key={`osm-${k}`}
-                src={url}
+                key={`osm-mbt-${k}`}
+                src={src}
                 alt=""
                 draggable={false}
                 decoding="async"
-                onError={() => markUrlFailed(url)}
                 style={{
                   position: 'absolute',
                   left: `${t.leftPx}px`,
                   top: `${t.topPx}px`,
                   width: `${t.widthPx}px`,
                   height: `${t.heightPx}px`,
-                  display: failed ? 'none' : 'block',
                   transform: 'translateZ(0)',
                 }}
                 className="pointer-events-none object-cover opacity-95"
@@ -949,7 +1000,7 @@ export function DemoChartTilesContainer({
           </span>
           <span className="text-[#CBD5E1]">
             4x4 - KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) - OSM:
-            {showOpenSeaMap && !osmAllFailed ? 'ON' : 'OFF'} - SAT:
+            {osmActive ? 'ON' : 'OFF'} - SAT:
             {showSatellite && !satAllFailed ? 'ON' : 'OFF'} - MO:{showMetOffice ? 'DATA' : 'OFF'}
           </span>
         </div>
