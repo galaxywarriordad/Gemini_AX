@@ -416,8 +416,8 @@ def discover_chart_image_urls(html_text: str, page_url: str) -> List[str]:
     urls: List[str] = []
     # Match img src, data-src, srcset, or JSON asset URLs
     patterns = [
-        r'(?:src|data-src)=["']([^"']+\.(?:png|jpg|jpeg|gif|webp)(?:\?[^"']*)?)["']',
-        r'https?://[^"'\s<>]+\.(?:png|jpg|jpeg|webp)(?:\?[^"'\s<>]*)?',
+        r"""(?:src|data-src)=["']([^"']+\.(?:png|jpg|jpeg|gif|webp)(?:\?[^"']*)?)["']""",
+        r"""https?://[^"'\s<>]+\.(?:png|jpg|jpeg|webp)(?:\?[^"'\s<>]*)?""",
     ]
     for pat in patterns:
         for m in re.finditer(pat, html_text, re.IGNORECASE):
