@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   BEAUFORT_SCALE,
   formatKindleUkmoText,
+  getActiveWarningHeadline,
+  getPrimaryParsedArea,
   loadUkmoManifest,
   resolveGeoFromTelemetry,
   sanitizeBulletinLines,
@@ -203,6 +205,14 @@ export function UkmoMarineSubscreen({
     () => sanitizeBulletinLines(activeBulletin?.lines ?? []),
     [activeBulletin]
   );
+  const primaryAreaParsed = useMemo(
+    () => getPrimaryParsedArea(activeBulletin, geo),
+    [activeBulletin, geo]
+  );
+  const warningHeadline = useMemo(
+    () => getActiveWarningHeadline(manifest),
+    [manifest]
+  );
 
   const kindleText = useMemo(() => {
     if (!manifest) return 'Loading UKMO cache manifest...';
@@ -246,6 +256,11 @@ export function UkmoMarineSubscreen({
           {receiptStatus === 'error' && (
             <span className="rounded border border-[#EF4444]/50 bg-[#240B0E] px-1.5 py-0.5 font-bold text-[#EF4444]">
               BURST RECEIPT ERR
+            </span>
+          )}
+          {warningHeadline && (
+            <span className="rounded border border-[#EF4444] bg-[#240B0E] px-1.5 py-0.5 font-extrabold text-[#EF4444]">
+              ⚠ {warningHeadline}
             </span>
           )}
         </div>
@@ -438,15 +453,38 @@ export function UkmoMarineSubscreen({
             </div>
 
             <div className="rounded-lg border border-[#F59E0B]/25 bg-[#060910] p-2 font-mono text-[10px]">
-              <div className="mb-1 flex items-center justify-between border-b border-white/10 pb-1">
-                <span className="font-extrabold text-[#38BDF8]">
-                  {activeBulletin?.label?.toUpperCase() ?? selectedBulletinId.toUpperCase()} ·{' '}
-                  {geo.shippingArea.toUpperCase()}
-                </span>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-1 border-b border-white/10 pb-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="font-extrabold text-[#38BDF8]">
+                    {activeBulletin?.label?.toUpperCase() ?? selectedBulletinId.toUpperCase()} ·{' '}
+                    {geo.shippingArea.toUpperCase()}
+                  </span>
+                  {primaryAreaParsed?.fallbackApplied && (
+                    <span className="rounded border border-[#F59E0B]/40 bg-[#261B0A] px-1 py-0.2 text-[8.5px] text-[#FBBF24]">
+                      {primaryAreaParsed.scopeUsed}: {primaryAreaParsed.sourceAreaLabel}
+                    </span>
+                  )}
+                </div>
                 <span className="text-[9px] text-[#94A3B8]">
-                  {activeBulletin?.fetchedAtUtc ?? '---'}
+                  {activeBulletin?.parsed?.timing?.issuedAtUtc ??
+                    activeBulletin?.fetchedAtUtc ??
+                    '---'}
                 </span>
               </div>
+
+              {primaryAreaParsed?.hasCoreData && (
+                <div className="mb-1 flex flex-wrap gap-1.5 text-[9px] text-[#22C55E]">
+                  {primaryAreaParsed.windDir && <span>DIR:{primaryAreaParsed.windDir}</span>}
+                  {primaryAreaParsed.forceMin !== null && primaryAreaParsed.forceMax !== null && (
+                    <span>
+                      FORCE:F{primaryAreaParsed.forceMin}–F{primaryAreaParsed.forceMax}
+                    </span>
+                  )}
+                  {primaryAreaParsed.seaState && <span>SEA:{primaryAreaParsed.seaState}</span>}
+                  {primaryAreaParsed.visibility && <span>VIS:{primaryAreaParsed.visibility}</span>}
+                </div>
+              )}
+
               <div className="max-h-36 space-y-1 overflow-y-auto text-[9.5px] leading-snug text-[#F8FAFC]">
                 {bulletinLines.length > 0 ? (
                   bulletinLines.map((line, i) => <p key={`${i}-${line.slice(0, 16)}`}>{line}</p>)
