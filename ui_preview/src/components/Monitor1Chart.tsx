@@ -346,7 +346,6 @@ export function DemoChartTilesContainer({
   const [showKapDemo, setShowKapDemo] = useState(true);
   const [showSatellite, setShowSatellite] = useState(true);
   const [showMetOffice, setShowMetOffice] = useState(true);
-  const [useSolentCorridor, setUseSolentCorridor] = useState(true);
   const [mapOffset, setMapOffset] = useState<MapOffset>({
     dLat: 0,
     dLon: 0,
@@ -355,8 +354,12 @@ export function DemoChartTilesContainer({
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [errorTick, setErrorTick] = useState(0);
 
-  const toggleExclusiveMbtSource = useCallback((target: 'osm' | 'charts') => {
-    setMbtSource((prev) => (prev === target ? 'none' : target));
+  const cycleExclusiveMbtSource = useCallback(() => {
+    setMbtSource((prev) => {
+      if (prev === 'osm') return 'charts';
+      if (prev === 'charts') return 'none';
+      return 'osm';
+    });
     setMbtTileResults({});
   }, []);
 
@@ -453,10 +456,8 @@ export function DemoChartTilesContainer({
   const moSourceLabel = moData?.sourceLabel || 'MET OFFICE - SOLENT / WIGHT';
   const moTemplate = moData?.tileUrlTemplate ?? null;
 
-  const baseLat = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lat : telLat;
-  const baseLon = useSolentCorridor ? SOLENT_DEFAULT_CENTER.lon : telLon;
-  const activeLat = Math.max(-85, Math.min(85, baseLat + mapOffset.dLat));
-  const activeLon = Math.max(-180, Math.min(180, baseLon + mapOffset.dLon));
+  const activeLat = Math.max(-85, Math.min(85, telLat + mapOffset.dLat));
+  const activeLon = Math.max(-180, Math.min(180, telLon + mapOffset.dLon));
 
   const zoom = Math.max(
     8,
@@ -660,10 +661,13 @@ export function DemoChartTilesContainer({
     failedUrlsRef.current.clear();
     setErrorTick((n) => n + 1);
     setMapOffset({ dLat: 0, dLon: 0, zoomOffset: 0 });
-    setUseSolentCorridor(true);
+    setMbtSource('osm');
   };
 
   const activeKapCount = kapExactEntries.length;
+  const anyMbtActive = osmActive || chartsActive;
+  const osmChartsLabel =
+    mbtSource === 'charts' ? 'Charts' : mbtSource === 'none' ? 'OSM/Charts Off' : 'OSM Charts';
 
   return (
     <div
@@ -688,36 +692,14 @@ export function DemoChartTilesContainer({
           </button>
           <button
             type="button"
-            onClick={() => setShowKapDemo((v) => !v)}
+            onClick={cycleExclusiveMbtSource}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
-              showKapDemo
-                ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
-                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#F59E0B]'
-            }`}
-          >
-            KAP-Demo
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleExclusiveMbtSource('osm')}
-            className={`rounded border px-1.5 py-0.5 font-semibold ${
-              osmActive
+              anyMbtActive
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
-            OSM
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleExclusiveMbtSource('charts')}
-            className={`rounded border px-1.5 py-0.5 font-semibold ${
-              chartsActive
-                ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
-                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#F59E0B]'
-            }`}
-          >
-            Charts
+            {osmChartsLabel}
           </button>
           <button
             type="button"
@@ -732,6 +714,17 @@ export function DemoChartTilesContainer({
           </button>
           <button
             type="button"
+            onClick={() => setShowKapDemo((v) => !v)}
+            className={`rounded border px-1.5 py-0.5 font-semibold ${
+              showKapDemo
+                ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
+                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#F59E0B]'
+            }`}
+          >
+            KAP-Demo
+          </button>
+          <button
+            type="button"
             onClick={() => setShowMetOffice((v) => !v)}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
               showMetOffice
@@ -740,17 +733,6 @@ export function DemoChartTilesContainer({
             }`}
           >
             MetOffice
-          </button>
-          <button
-            type="button"
-            onClick={() => setUseSolentCorridor((v) => !v)}
-            className={`rounded border px-1.5 py-0.5 font-semibold ${
-              useSolentCorridor
-                ? 'border-[#22C55E]/60 bg-[#09150E] text-[#22C55E]'
-                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#CBD5E1]'
-            }`}
-          >
-            10NM-SOLENT
           </button>
           <button
             type="button"
@@ -854,7 +836,7 @@ export function DemoChartTilesContainer({
               />
             ))}
 
-          {(osmActive || chartsActive) &&
+          {anyMbtActive &&
             tiles.map((t) => {
               const k = `${t.z}-${t.x}-${t.y}`;
               const resolved = mbtTileResults[k];
