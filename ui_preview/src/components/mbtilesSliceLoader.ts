@@ -388,9 +388,9 @@ export class MbtilesSliceManager {
     this.dbCache.clear();
   }
 }
-```[cite: 12]
+```[cite: 1]
 
-### 2. Full `ui_preview/src/components/Monitor1Chart.tsx`
+### 2. `ui_preview/src/components/Monitor1Chart.tsx`
 
 ```tsx
 import {
