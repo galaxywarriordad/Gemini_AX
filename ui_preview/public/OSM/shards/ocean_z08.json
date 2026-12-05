@@ -1,0 +1,36 @@
+{
+  "band": "ocean_fallback",
+  "zooms": [
+    8
+  ],
+  "slice_count": 1,
+  "slices": [
+    {
+      "filename": "osm_z08_x120_y80_16x16_p01.mbtiles",
+      "zoom_range": {
+        "min": 8,
+        "max": 8
+      },
+      "tile_bounds": {
+        "xyz": {
+          "min_x": 120,
+          "max_x": 135,
+          "min_y_xyz": 80,
+          "max_y_xyz": 95
+        },
+        "tms_raw": {
+          "min_x": 120,
+          "max_x": 135,
+          "min_y_tms": 160,
+          "max_y_tms": 175
+        }
+      },
+      "wgs84_bounds": {
+        "west": -11.25,
+        "south": 40.979898,
+        "east": 11.25,
+        "north": 55.776573
+      }
+    }
+  ]
+}
