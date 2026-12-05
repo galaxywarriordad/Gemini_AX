@@ -50,6 +50,17 @@ export interface TileRequest {
   y: number;
 }
 
+export interface ResolvedTileResult {
+  url: string;
+  /** Crop rectangle inside the source tile in normalized 0..1 coordinates when using a parent zoom fallback */
+  crop?: {
+    u0: number;
+    v0: number;
+    u1: number;
+    v1: number;
+  };
+}
+
 let sqlPromise: Promise<SqlJsStatic> | null = null;
 
 function getSqlJs(wasmUrl = './sql-wasm.wasm'): Promise<SqlJsStatic> {
@@ -86,7 +97,6 @@ function boundsIntersect(a: ViewportBounds, b: ViewportBounds): boolean {
 }
 
 function detectImageMime(bytes: Uint8Array): string {
-  // PNG: 89 50 4E 47
   if (
     bytes.length >= 4 &&
     bytes[0] === 0x89 &&
@@ -96,7 +106,6 @@ function detectImageMime(bytes: Uint8Array): string {
   ) {
     return 'image/png';
   }
-  // JPEG: FF D8 FF
   if (
     bytes.length >= 3 &&
     bytes[0] === 0xff &&
@@ -105,7 +114,6 @@ function detectImageMime(bytes: Uint8Array): string {
   ) {
     return 'image/jpeg';
   }
-  // WebP: RIFF....WEBP
   if (
     bytes.length >= 12 &&
     bytes[0] === 0x52 &&
@@ -129,14 +137,14 @@ export class MbtilesSliceManager {
   private readonly maxCachedUrls: number;
   private readonly dbCache = new Map<string, Database>();
   private readonly dbLoading = new Map<string, Promise<Database | null>>();
-  private readonly tileUrlCache = new Map<string, string | null>();
+  private readonly tileCache = new Map<string, ResolvedTileResult | null>();
   private slices: MbtilesSliceEntry[] = [];
 
   constructor(
     baseDirUrl: string,
     wasmUrl = './sql-wasm.wasm',
-    maxOpenDbs = 6,
-    maxCachedUrls = 256
+    maxOpenDbs = 8,
+    maxCachedUrls = 512
   ) {
     this.baseDirUrl = baseDirUrl.endsWith('/') ? baseDirUrl : `${baseDirUrl}/`;
     this.wasmUrl = wasmUrl;
@@ -209,39 +217,37 @@ export class MbtilesSliceManager {
     }
   }
 
-  private cacheTileUrl(cacheKey: string, url: string | null): void {
-    if (this.tileUrlCache.has(cacheKey)) {
-      this.tileUrlCache.delete(cacheKey);
+  private cacheTileResult(
+    cacheKey: string,
+    result: ResolvedTileResult | null
+  ): void {
+    if (this.tileCache.has(cacheKey)) {
+      this.tileCache.delete(cacheKey);
     }
-    this.tileUrlCache.set(cacheKey, url);
+    this.tileCache.set(cacheKey, result);
 
-    while (this.tileUrlCache.size > this.maxCachedUrls) {
-      const oldestKey = this.tileUrlCache.keys().next().value;
+    while (this.tileCache.size > this.maxCachedUrls) {
+      const oldestKey = this.tileCache.keys().next().value;
       if (!oldestKey) break;
-      const prevUrl = this.tileUrlCache.get(oldestKey);
-      this.tileUrlCache.delete(oldestKey);
-      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      const prev = this.tileCache.get(oldestKey);
+      this.tileCache.delete(oldestKey);
+      if (prev?.url) URL.revokeObjectURL(prev.url);
     }
   }
 
-  async getTileObjectUrl(
-    tile: TileRequest,
+  private async queryExactXyzBlob(
+    z: number,
+    x: number,
+    y: number,
     bounds: ViewportBounds,
     signal?: AbortSignal
   ): Promise<string | null> {
-    const cacheKey = `${this.baseDirUrl}|${tile.z}/${tile.x}/${tile.y}`;
-    if (this.tileUrlCache.has(cacheKey)) {
-      return this.tileUrlCache.get(cacheKey) ?? null;
-    }
+    const n = Math.pow(2, z);
+    if (y < 0 || y >= n) return null;
+    const wrappedX = ((x % n) + n) % n;
+    const tmsRow = n - 1 - y;
 
-    const candidates = this.findMatchingSlices(tile.z, bounds);
-    if (!candidates.length) {
-      this.cacheTileUrl(cacheKey, null);
-      return null;
-    }
-
-    const tmsRow = Math.pow(2, tile.z) - 1 - tile.y;
-
+    const candidates = this.findMatchingSlices(z, bounds);
     for (const slice of candidates) {
       if (signal?.aborted) return null;
       const db = await this.openSliceDb(slice, signal);
@@ -251,36 +257,91 @@ export class MbtilesSliceManager {
         'SELECT tile_data FROM tiles WHERE zoom_level = :z AND tile_column = :x AND tile_row = :y LIMIT 1'
       );
       try {
-        stmt.bind({ ':z': tile.z, ':x': tile.x, ':y': tmsRow });
-        let blobData: Uint8Array | null = null;
+        stmt.bind({ ':z': z, ':x': wrappedX, ':y': tmsRow });
         if (stmt.step()) {
           const row = stmt.getAsObject() as { tile_data?: unknown };
-          if (row.tile_data instanceof Uint8Array) {
-            blobData = row.tile_data;
+          if (row.tile_data instanceof Uint8Array && row.tile_data.byteLength > 0) {
+            const mime = detectImageMime(row.tile_data);
+            return URL.createObjectURL(
+              new Blob([row.tile_data], { type: mime })
+            );
           }
-        }
-        if (blobData && blobData.byteLength > 0) {
-          const mime = detectImageMime(blobData);
-          const url = URL.createObjectURL(
-            new Blob([blobData], { type: mime })
-          );
-          this.cacheTileUrl(cacheKey, url);
-          return url;
         }
       } finally {
         stmt.free();
       }
     }
+    return null;
+  }
 
-    this.cacheTileUrl(cacheKey, null);
+  async getTileResult(
+    tile: TileRequest,
+    bounds: ViewportBounds,
+    maxFallbackLevels = 4,
+    signal?: AbortSignal
+  ): Promise<ResolvedTileResult | null> {
+    const cacheKey = `${this.baseDirUrl}|${tile.z}/${tile.x}/${tile.y}`;
+    if (this.tileCache.has(cacheKey)) {
+      return this.tileCache.get(cacheKey) ?? null;
+    }
+
+    const exactUrl = await this.queryExactXyzBlob(
+      tile.z,
+      tile.x,
+      tile.y,
+      bounds,
+      signal
+    );
+    if (exactUrl) {
+      const res: ResolvedTileResult = { url: exactUrl };
+      this.cacheTileResult(cacheKey, res);
+      return res;
+    }
+
+    // Fallback to coarser parent zoom levels so sparse slices fill adjacent gaps
+    const minCheckZ = Math.max(0, tile.z - maxFallbackLevels);
+    for (let pz = tile.z - 1; pz >= minCheckZ; pz--) {
+      if (signal?.aborted) return null;
+      const dz = tile.z - pz;
+      const scale = Math.pow(2, dz);
+      const pn = Math.pow(2, pz);
+      const wrappedX = ((tile.x % Math.pow(2, tile.z)) + Math.pow(2, tile.z)) % Math.pow(2, tile.z);
+      const px = Math.floor(wrappedX / scale) % pn;
+      const py = Math.floor(tile.y / scale);
+      if (py < 0 || py >= pn) continue;
+
+      const parentUrl = await this.queryExactXyzBlob(
+        pz,
+        px,
+        py,
+        bounds,
+        signal
+      );
+      if (parentUrl) {
+        const subX = wrappedX - px * scale;
+        const subY = tile.y - py * scale;
+        const u0 = subX / scale;
+        const v0 = subY / scale;
+        const u1 = (subX + 1) / scale;
+        const v1 = (subY + 1) / scale;
+        const res: ResolvedTileResult = {
+          url: parentUrl,
+          crop: { u0, v0, u1, v1 },
+        };
+        this.cacheTileResult(cacheKey, res);
+        return res;
+      }
+    }
+
+    this.cacheTileResult(cacheKey, null);
     return null;
   }
 
   dispose(): void {
-    for (const url of this.tileUrlCache.values()) {
-      if (url) URL.revokeObjectURL(url);
+    for (const entry of this.tileCache.values()) {
+      if (entry?.url) URL.revokeObjectURL(entry.url);
     }
-    this.tileUrlCache.clear();
+    this.tileCache.clear();
 
     for (const db of this.dbCache.values()) {
       try {
