@@ -11,6 +11,21 @@ import {
 import { clampNum, classifySquallRisk, computeGustSpreadKn, safeNum } from '@/lib/marineMath';
 import type { TelemetryState } from '@/types/marineUi';
 
+interface BurstReceipt {
+  startedAtUtc?: string;
+  endedAtUtc?: string;
+  acquireSec?: number;
+  durationSec?: number;
+  interface?: string;
+  tier?: string;
+  linkUp?: boolean;
+  exitCode?: number;
+  rxBytes?: number;
+  txBytes?: number;
+  totalBytes?: number;
+  totalKiB?: number;
+}
+
 const LAYER_ORDER = [
   'surface-pressure',
   'weather-symbols',
@@ -49,8 +64,10 @@ export function UkmoMarineSubscreen({
   onNotify: (msg: string) => void;
 }) {
   const [manifest, setManifest] = useState<UkmoManifest | null>(null);
+  const [burstReceipt, setBurstReceipt] = useState<BurstReceipt | null>(null);
   const [selectedLayerId, setSelectedLayerId] = useState<string>('surface-pressure');
   const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [selectedBulletinId, setSelectedBulletinId] = useState<string>('inshore');
   const [selectedBeaufortForce, setSelectedBeaufortForce] = useState<number | null>(null);
 
@@ -59,6 +76,16 @@ export function UkmoMarineSubscreen({
     loadUkmoManifest().then((data) => {
       if (active) setManifest(data);
     });
+    fetch('./ukmo_cache/last_burst_receipt.json', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: BurstReceipt | null) => {
+        if (active && data && typeof data === 'object') {
+          setBurstReceipt(data);
+        }
+      })
+      .catch(() => {
+        // Optional receipt only present when synced via starlink_burst_sync.sh
+      });
     return () => {
       active = false;
     };
@@ -96,7 +123,9 @@ export function UkmoMarineSubscreen({
     cachedImages.length > 0
       ? ((selectedImageIdx % cachedImages.length) + cachedImages.length) % cachedImages.length
       : 0;
-  const activeImagePath = cachedImages[safeImageIdx] ? `./${cachedImages[safeImageIdx]}` : null;
+  const rawRelPath = cachedImages[safeImageIdx] ?? '';
+  const activeImagePath =
+    rawRelPath && !brokenImages[rawRelPath] ? `./${rawRelPath}` : null;
 
   const activeBulletin = manifest?.bulletins?.[selectedBulletinId];
   const bulletinLines = useMemo(
@@ -132,6 +161,17 @@ export function UkmoMarineSubscreen({
           <span className="rounded border border-[#38BDF8]/40 bg-[#0B1926] px-1.5 py-0.5 font-bold text-[#38BDF8]">
             TX: {geo.transmitter}
           </span>
+          {manifest?.transferStats && (
+            <span className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-sky-300">
+              {manifest.transferStats.wireKiB.toFixed(1)} KiB ·{' '}
+              {manifest.transferStats.gzipRequested ? 'GZIP' : 'RAW'}
+            </span>
+          )}
+          {burstReceipt && typeof burstReceipt.totalKiB === 'number' && (
+            <span className="rounded border border-[#22C55E]/40 bg-[#09150E] px-1.5 py-0.5 font-bold text-[#22C55E]">
+              BURST: {burstReceipt.totalKiB.toFixed(1)} KiB ({burstReceipt.acquireSec ?? 0}s LOCK)
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -250,11 +290,23 @@ export function UkmoMarineSubscreen({
                 <img
                   src={activeImagePath}
                   alt={`${activeLayer?.label ?? selectedLayerId} cached chart`}
+                  onError={() => {
+                    if (rawRelPath) {
+                      setBrokenImages((prev) => ({ ...prev, [rawRelPath]: true }));
+                    }
+                  }}
                   className="max-h-[250px] w-full object-contain"
                 />
               ) : (
-                <div className="p-3 text-center font-mono text-[10.5px] text-[#94A3B8]">
-                  No local raster asset cached for {activeLayer?.label ?? selectedLayerId}.
+                <div className="space-y-1 p-3 text-center font-mono text-[10.5px] text-[#94A3B8]">
+                  <div>
+                    No local raster asset cached for {activeLayer?.label ?? selectedLayerId}.
+                  </div>
+                  {activeLayer?.summaryLines && activeLayer.summaryLines.length > 0 && (
+                    <div className="text-[9.5px] text-[#38BDF8]">
+                      {activeLayer.summaryLines.slice(0, 2).join(' · ')}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -369,7 +421,7 @@ export function UkmoMarineSubscreen({
           </span>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 sm:grid-cols-13">
+        <div className="grid grid-cols-7 gap-1 sm:grid-cols-[repeat(13,minmax(0,1fr))]">
           {BEAUFORT_SCALE.map((b) => {
             const isSelected = b.force === activeBeaufort.force;
             const isLive = b.force === liveBeaufort.force;
@@ -398,7 +450,8 @@ export function UkmoMarineSubscreen({
 
       <div className="flex items-center justify-between border-t border-[#F59E0B]/25 pt-1 font-mono text-[9px] font-semibold text-[#22C55E]">
         <span className="truncate">
-          {telemetryStatus} · UKMO CACHE ({manifest?.departureCheck?.departureReady ? 'READY' : 'FALLBACK'}) · Listen-Only
+          {telemetryStatus} · UKMO CACHE ({manifest?.departureCheck?.departureReady ? 'READY' : 'FALLBACK'})
+          {manifest?.transferStats ? ` · ${manifest.transferStats.wireKiB.toFixed(1)} KiB` : ''} · Listen-Only
         </span>
         <span className="shrink-0 text-[#94A3B8]">NOT FOR PRIMARY NAVIGATION</span>
       </div>
