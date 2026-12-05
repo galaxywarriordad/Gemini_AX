@@ -26,6 +26,8 @@ import {
 export type { KapDemoManifest, KapZoomIndexEntry };
 export { DEFAULT_KAP_DEMO_MANIFEST, KAP_DEMO_MANIFEST_URL };
 
+export type ChartLayerMode = 'solent' | 'channel' | 'satellite' | 'kap' | 'none';
+
 export interface DemoChartTilesProps {
   night: boolean;
   telemetryStatus: string;
@@ -82,8 +84,10 @@ const GRID_ROWS = 4;
 
 const SATELLITE_TILE_TEMPLATE =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const OSM_MANIFEST_URL = './OSM/charts_manifest.json';
-const OSM_BASE_DIR_URL = './OSM/';
+const SOLENT_MANIFEST_URL = './charts/charts_manifest.json';
+const SOLENT_BASE_DIR_URL = './charts/';
+const CHANNEL_MANIFEST_URL = './OSM/charts_manifest.json';
+const CHANNEL_BASE_DIR_URL = './OSM/';
 const SQL_WASM_URL = './sql-wasm.wasm';
 
 function safeNum(val: unknown, fallback: number): number {
@@ -231,7 +235,7 @@ function buildMetOfficeTileUrl(
 function MbtilesCropTile({
   tile,
   resolved,
-  opacityClass = 'opacity-90',
+  opacityClass = 'opacity-100',
 }: {
   tile: TileCoord;
   resolved: ResolvedTileResult;
@@ -314,24 +318,34 @@ export function DemoChartTilesContainer({
   const rafRef = useRef<number | null>(null);
   const pendingPanRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const failedUrlsRef = useRef<Set<string>>(new Set());
-  const osmManagerRef = useRef<MbtilesSliceManager | null>(null);
-  if (!osmManagerRef.current) {
-    osmManagerRef.current = new MbtilesSliceManager(OSM_BASE_DIR_URL, SQL_WASM_URL);
+  const solentManagerRef = useRef<MbtilesSliceManager | null>(null);
+  const channelManagerRef = useRef<MbtilesSliceManager | null>(null);
+
+  if (!solentManagerRef.current) {
+    solentManagerRef.current = new MbtilesSliceManager(
+      SOLENT_BASE_DIR_URL,
+      SQL_WASM_URL
+    );
+  }
+  if (!channelManagerRef.current) {
+    channelManagerRef.current = new MbtilesSliceManager(
+      CHANNEL_BASE_DIR_URL,
+      SQL_WASM_URL
+    );
   }
 
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
     width: 640,
     height: 420,
   });
+  const [activeLayer, setActiveLayer] = useState<ChartLayerMode>('solent');
   const [manifest, setManifest] = useState<KapDemoManifest>(DEFAULT_KAP_DEMO_MANIFEST);
   const [manifestLoaded, setManifestLoaded] = useState(false);
-  const [osmManifestReady, setOsmManifestReady] = useState(false);
-  const [osmTileResults, setOsmTileResults] = useState<
+  const [solentManifestReady, setSolentManifestReady] = useState(false);
+  const [channelManifestReady, setChannelManifestReady] = useState(false);
+  const [mbtTileResults, setMbtTileResults] = useState<
     Record<string, ResolvedTileResult>
   >({});
-  const [showKapDemo, setShowKapDemo] = useState(true);
-  const [showOpenSeaMap, setShowOpenSeaMap] = useState(true);
-  const [showSatellite, setShowSatellite] = useState(true);
   const [showMetOffice, setShowMetOffice] = useState(true);
   const [useSolentCorridor, setUseSolentCorridor] = useState(true);
   const [mapOffset, setMapOffset] = useState<MapOffset>({
@@ -341,6 +355,11 @@ export function DemoChartTilesContainer({
   });
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [errorTick, setErrorTick] = useState(0);
+
+  const selectExclusiveLayer = useCallback((mode: ChartLayerMode) => {
+    setActiveLayer((prev) => (prev === mode ? 'none' : mode));
+    setMbtTileResults({});
+  }, []);
 
   const markUrlFailed = useCallback((url: string | null | undefined) => {
     if (!url || failedUrlsRef.current.has(url)) return;
@@ -390,15 +409,27 @@ export function DemoChartTilesContainer({
 
   useEffect(() => {
     const controller = new AbortController();
-    loadMbtilesManifest(OSM_MANIFEST_URL, controller.signal).then((mbtManifest) => {
-      if (controller.signal.aborted || !osmManagerRef.current) return;
-      osmManagerRef.current.setManifest(mbtManifest);
-      setOsmManifestReady(Boolean(mbtManifest && mbtManifest.slices.length > 0));
+    Promise.all([
+      loadMbtilesManifest(SOLENT_MANIFEST_URL, controller.signal),
+      loadMbtilesManifest(CHANNEL_MANIFEST_URL, controller.signal),
+    ]).then(([solentManifest, channelManifest]) => {
+      if (controller.signal.aborted) return;
+      solentManagerRef.current?.setManifest(solentManifest);
+      channelManagerRef.current?.setManifest(channelManifest);
+      setSolentManifestReady(
+        Boolean(solentManifest && solentManifest.slices.length > 0)
+      );
+      setChannelManifestReady(
+        Boolean(channelManifest && channelManifest.slices.length > 0)
+      );
     });
+
     return () => {
       controller.abort();
-      osmManagerRef.current?.dispose();
-      osmManagerRef.current = null;
+      solentManagerRef.current?.dispose();
+      channelManagerRef.current?.dispose();
+      solentManagerRef.current = null;
+      channelManagerRef.current = null;
     };
   }, []);
 
@@ -476,10 +507,19 @@ export function DemoChartTilesContainer({
     };
   }, [activeLat, activeLon, zoom, canvasSize.width, canvasSize.height]);
 
+  const activeMbtManager = useMemo(() => {
+    if (activeLayer === 'solent' && solentManifestReady) {
+      return solentManagerRef.current;
+    }
+    if (activeLayer === 'channel' && channelManifestReady) {
+      return channelManagerRef.current;
+    }
+    return null;
+  }, [activeLayer, solentManifestReady, channelManifestReady]);
+
   useEffect(() => {
-    const mgr = osmManagerRef.current;
-    if (!showOpenSeaMap || !osmManifestReady || !mgr || !tiles.length) {
-      setOsmTileResults({});
+    if (!activeMbtManager || !tiles.length) {
+      setMbtTileResults({});
       return;
     }
 
@@ -489,7 +529,7 @@ export function DemoChartTilesContainer({
     Promise.all(
       tiles.map(async (t) => {
         const key = `${t.z}-${t.x}-${t.y}`;
-        const res = await mgr.getTileResult(
+        const res = await activeMbtManager.getTileResult(
           { z: t.z, x: t.x, y: t.y },
           viewBounds,
           6,
@@ -503,18 +543,18 @@ export function DemoChartTilesContainer({
       for (const [k, r] of entries) {
         if (r) next[k] = r;
       }
-      setOsmTileResults(next);
+      setMbtTileResults(next);
     });
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [showOpenSeaMap, osmManifestReady, tiles, viewBounds]);
+  }, [activeMbtManager, tiles, viewBounds]);
 
   const kapExactEntries = useMemo(() => {
     void errorTick;
-    if (!showKapDemo) return [];
+    if (activeLayer !== 'kap') return [];
     const matched: Array<{ tile: TileCoord; key: string; src: string }> = [];
     for (const t of tiles) {
       const key = `${t.z}/${t.x}/${t.y}`;
@@ -525,17 +565,20 @@ export function DemoChartTilesContainer({
       matched.push({ tile: t, key, src });
     }
     return matched;
-  }, [errorTick, showKapDemo, tiles, exactKapByKey, manifest.tileUrlTemplate]);
+  }, [errorTick, activeLayer, tiles, exactKapByKey, manifest.tileUrlTemplate]);
 
   const satAllFailed = useMemo(() => {
     void errorTick;
-    if (!showSatellite || !tiles.length) return false;
+    if (activeLayer !== 'satellite' || !tiles.length) return false;
     return tiles.every((t) =>
       failedUrlsRef.current.has(buildTileUrl(SATELLITE_TILE_TEMPLATE, t))
     );
-  }, [errorTick, showSatellite, tiles]);
+  }, [errorTick, activeLayer, tiles]);
 
-  const osmActive = showOpenSeaMap && osmManifestReady;
+  const solentActive = activeLayer === 'solent' && solentManifestReady;
+  const channelActive = activeLayer === 'channel' && channelManifestReady;
+  const satelliteActive = activeLayer === 'satellite' && !satAllFailed;
+  const kapActive = activeLayer === 'kap';
 
   const draftM = safeNum(navProfile?.draftM, 2.0);
   const bufferM = safeNum(navProfile?.bufferM, 0.8);
@@ -654,36 +697,47 @@ export function DemoChartTilesContainer({
           </button>
           <button
             type="button"
-            onClick={() => setShowKapDemo((v) => !v)}
+            onClick={() => selectExclusiveLayer('solent')}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
-              showKapDemo
+              solentActive
                 ? 'border-[#F59E0B] bg-[#F59E0B] text-[#090A0D]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#F59E0B]'
             }`}
           >
-            KAP-Demo
+            Solent
           </button>
           <button
             type="button"
-            onClick={() => setShowOpenSeaMap((v) => !v)}
+            onClick={() => selectExclusiveLayer('channel')}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
-              showOpenSeaMap
+              channelActive
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
-            OpenSeaMap
+            Channel
           </button>
           <button
             type="button"
-            onClick={() => setShowSatellite((v) => !v)}
+            onClick={() => selectExclusiveLayer('satellite')}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
-              showSatellite
+              satelliteActive
                 ? 'border-[#38BDF8] bg-[#0B1926] text-[#38BDF8]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
           >
             Satellite
+          </button>
+          <button
+            type="button"
+            onClick={() => selectExclusiveLayer('kap')}
+            className={`rounded border px-1.5 py-0.5 font-semibold ${
+              kapActive
+                ? 'border-[#F59E0B] bg-[#261B0A] text-[#FBBF24]'
+                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
+            }`}
+          >
+            KAP-Demo
           </button>
           <button
             type="button"
@@ -760,8 +814,7 @@ export function DemoChartTilesContainer({
         />
 
         <div className="pointer-events-none absolute inset-0 h-full w-full">
-          {showSatellite &&
-            !satAllFailed &&
+          {satelliteActive &&
             tiles.map((t) => {
               const k = `${t.z}-${t.x}-${t.y}`;
               const url = buildTileUrl(SATELLITE_TILE_TEMPLATE, t);
@@ -788,7 +841,7 @@ export function DemoChartTilesContainer({
               );
             })}
 
-          {showKapDemo &&
+          {kapActive &&
             kapExactEntries.map(({ tile: t, key, src }) => (
               <img
                 key={`kap-${key}-${t.leftPx}-${t.topPx}`}
@@ -809,17 +862,17 @@ export function DemoChartTilesContainer({
               />
             ))}
 
-          {osmActive &&
+          {(solentActive || channelActive) &&
             tiles.map((t) => {
               const k = `${t.z}-${t.x}-${t.y}`;
-              const resolved = osmTileResults[k];
+              const resolved = mbtTileResults[k];
               if (!resolved) return null;
               return (
                 <MbtilesCropTile
-                  key={`osm-mbt-${k}`}
+                  key={`mbt-${activeLayer}-${k}`}
                   tile={t}
                   resolved={resolved}
-                  opacityClass="opacity-90"
+                  opacityClass="opacity-100"
                 />
               );
             })}
@@ -1062,9 +1115,10 @@ export function DemoChartTilesContainer({
             {safetyDepth}m - UKC {ukcLabel} - {scaleLabel}
           </span>
           <span className="text-[#CBD5E1]">
-            4x4 - KAP:{activeKapCount}/16({manifestLoaded ? 'M:OK' : 'M:DEF'}) - OSM:
-            {osmActive ? 'ON' : 'OFF'} - SAT:
-            {showSatellite && !satAllFailed ? 'ON' : 'OFF'} - MO:{showMetOffice ? 'DATA' : 'OFF'}
+            MODE:{activeLayer.toUpperCase()} - KAP:{activeKapCount}/16(
+            {manifestLoaded ? 'M:OK' : 'M:DEF'}) - SOL:{solentActive ? 'ON' : 'OFF'} - CHN:
+            {channelActive ? 'ON' : 'OFF'} - SAT:{satelliteActive ? 'ON' : 'OFF'} - MO:
+            {showMetOffice ? 'DATA' : 'OFF'}
           </span>
         </div>
       </div>
