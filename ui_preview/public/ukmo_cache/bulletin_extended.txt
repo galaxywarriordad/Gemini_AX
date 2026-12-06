@@ -1,14 +1,14 @@
-Extended outlook - Met Office
-UK weather warnings
-UK Storm Centre
-Seasonal advice
-Maps & charts
-Maps & charts
-UK forecast
-UK weather map
-Cloud cover map
-Precipitation map
-Lightning map
-Rainfall map
-Temperature map
-Wind map
+High, Biscay, 1040 Monday evening slow moving with little change through Tuesday, expected Fitzroy 1032 by Wednesday evening and northern Trafalgar 1030 by Thursday evening. High, just north of Faeroes, 1033 Monday evening expected southern Norway 1027 Tuesday evening then losing its identity. Low 600nm west of Rockall, 1001 Monday evening expected Faeroes 1004 Tuesday evening and the North Cape 988 Wednesday evening then northern Baltic 994 Thursday evening. New low expected Viking 1003 by Wednesday morning expected Denmark with little change by Wednesday evening and southeast Baltic 994 by Thursday evening. New low expected Denmark Strait 999 by Thursday evening. Gales expected in Viking, North Utsire, South Utsire, Forties, Fisher and German Bight from late Wednesday until midday Thursday. Strong winds expected in North Utsire , South Utsire, Fisher German Bight and Fair Isle from Monday evening and in all remaining areas from midday Tuesday with winds, west of 002E, easing through Thursday
+Niton
+High, Biscay, 1040 Monday evening slow moving with little change through Tuesday, expected Fitzroy 1032 by Wednesday evening and northern Trafalgar 1030 by Thursday evening. High, just north of Faeroes, 1033 Monday evening expected southern Norway 1027 Tuesday evening then losing its identity. Low 600nm west of Rockall, 1001 Monday evening expected Faeroes 1004 Tuesday evening and the North Cape 988 Wednesday evening then northern Baltic 994 Thursday evening. New low expected Viking 1003 by Wednesday morning expected Denmark with little change by Wednesday evening and southeast Baltic 994 by Thursday evening. New low expected Denmark Strait 999 by Thursday evening. No gales expected but strong winds at times in Shannon throughout and Thames, Dover, Wight, Portland and Irish Sea from Midday Tuesday until early Thursday
+Portpatrick
+High, Biscay, 1040 Monday evening slow moving with little change through Tuesday, expected Fitzroy 1032 by Wednesday evening and northern Trafalgar 1030 by Thursday evening. High, just north of Faeroes, 1033 Monday evening expected southern Norway 1027 Tuesday evening then losing its identity. Low 600nm west of Rockall, 1001 Monday evening expected Faeroes 1004 Tuesday evening and the North Cape 988 Wednesday evening then northern Baltic 994 Thursday evening. New low expected Viking 1003 by Wednesday morning expected Denmark with little change by Wednesday evening and southeast Baltic 994 by Thursday evening. New low expected Denmark Strait 999 by Thursday evening. Gales possible in Faeroes and Southeast Iceland until early Tuesday with strong winds at times in all areas easing from the west from late Wednesday, and then in Shannon, Rockall, Malin, Hebrides and Bailey on Thursday
+The extended outlook information
+The extended outlooks are issued once a day, at 2300 GMT and cover the next 3 to 5 days.
+For the extended outlooks the waters surrounding the British Isles are divided into three areas: Cullercoats, Portpatrick and Niton. These three areas reflect the coverage areas of the UK's Navtex transmitters, which overlap in some areas.
+The extended outlook forecast contains details of the likelihood of gales or storms, a general synopsis and a general forecast for the area of coverage of each Navtex transmitter.
+Marine forecasts disclaimer
+In the UK, the Maritime & Coastguard Agency (MCA) is responsible for the provision of Maritime Safety Information (MSI) to ships at sea, which includes the broadcast of warnings and forecasts. The Met Office initiates warnings and prepares routine forecasts for dissemination on behalf of the MCA.
+Caution: The internet is not part of the Maritime Safety Information system and should never be relied upon as the only means to obtain the latest forecast and warning information. Access to the service may be interrupted or delayed from time to time, updates may also be delayed.
+Please refer to GMDSS services, INMARSAT SafetyNET or international NAVTEX for the latest information. When using these web pages, always check that the page on your screen is not from your cache. Use the Refresh or Reload button if in any doubt.
+How likely are you to recommend our website to someone?

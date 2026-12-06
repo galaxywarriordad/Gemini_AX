@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "1.1.0",
-  "fetchedAtUtc": "2026-12-05T23:27:21Z",
+  "schemaVersion": "1.3.0",
+  "fetchedAtUtc": "2026-12-06T00:03:56Z",
   "syncTier": "departure",
   "schedulePolicy": {
     "fastMinutes": 15,
@@ -10,8 +10,8 @@
     "preDepartureFullCheck": true
   },
   "transferStats": {
-    "wireBytes": 311223,
-    "wireKiB": 303.93,
+    "wireBytes": 308480,
+    "wireKiB": 301.25,
     "gzipRequested": true
   },
   "geoContext": {
@@ -21,7 +21,15 @@
     "regionId": "solent_wight",
     "regionLabel": "Solent / Wight",
     "shippingArea": "Wight",
+    "adjacentShipping": [
+      "Portland",
+      "Dover"
+    ],
     "inshoreArea": "Lyme Regis to Selsey Bill",
+    "adjacentInshore": [
+      "Start Point to Lyme Regis",
+      "Selsey Bill to North Foreland"
+    ],
     "highSeasArea": "METAREA 1 \u00b7 Wight / Northern Biscay",
     "beachArea": "Portsmouth / Cowes / Hurst Point",
     "transmitter": "Niton [I] \u00b7 518 kHz",
@@ -49,10 +57,10 @@
       "tier": "synoptic",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/surface-pressure",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:08Z",
-      "lastAttemptUtc": "2026-12-05T23:27:08Z",
+      "fetchedAtUtc": "2026-12-06T00:03:49Z",
+      "lastAttemptUtc": "2026-12-06T00:03:49Z",
       "maxAgeMin": 240,
-      "wireBytes": 33921,
+      "wireBytes": 33749,
       "cachedImages": [
         "ukmo_cache/surface-pressure_solent_wight_00.png",
         "ukmo_cache/surface-pressure_solent_wight_01.png",
@@ -62,13 +70,11 @@
       "candidateImageCount": 18,
       "summaryLines": [
         "Surface Pressure Charts - Met Office",
-        "UK weather warnings",
-        "UK Storm Centre",
-        "Seasonal advice",
-        "Maps & charts",
-        "Maps & charts",
-        "UK forecast",
-        "UK weather map"
+        "Wind gust map",
+        "Surface pressure charts",
+        "All countries",
+        "Climate",
+        "Climate"
       ]
     },
     "weather-symbols": {
@@ -77,8 +83,8 @@
       "tier": "ukv",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/uk-weather-map#?model=ukmo-ukv&layer=weather-symbols&bbox=[[48.802,-4.135],[52.802,1.865]]",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:12Z",
-      "lastAttemptUtc": "2026-12-05T23:27:12Z",
+      "fetchedAtUtc": "2026-12-06T00:03:52Z",
+      "lastAttemptUtc": "2026-12-06T00:03:52Z",
       "maxAgeMin": 90,
       "wireBytes": 3185,
       "cachedImages": [
@@ -87,13 +93,7 @@
       "candidateImageCount": 1,
       "summaryLines": [
         "UK weather map - Met Office",
-        "UK weather map",
-        "Submit search Search for a place, autocomplete also includes a 'Use my location' option Close search",
-        "Suggested places",
-        "Use my current location",
-        "Close",
-        "Open search",
-        "Close"
+        "There was a problem loading the weather information. Please try again later. There was a problem loading the weather information. Please try a different time step."
       ]
     },
     "wind-speed-and-direction": {
@@ -102,8 +102,8 @@
       "tier": "ukv",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/wind-map#?model=ukmo-ukv&layer=wind-speed-and-direction&bbox=[[48.802,-4.135],[52.802,1.865]]",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:13Z",
-      "lastAttemptUtc": "2026-12-05T23:27:13Z",
+      "fetchedAtUtc": "2026-12-06T00:03:52Z",
+      "lastAttemptUtc": "2026-12-06T00:03:52Z",
       "maxAgeMin": 90,
       "wireBytes": 3193,
       "cachedImages": [
@@ -113,12 +113,7 @@
       "summaryLines": [
         "UK wind map - Met Office",
         "UK wind map",
-        "Submit search Search for a place, autocomplete also includes a 'Use my location' option Close search",
-        "Suggested places",
-        "Use my current location",
-        "Close",
-        "Open search",
-        "Close"
+        "There was a problem loading the weather information. Please try again later. There was a problem loading the weather information. Please try a different time step."
       ]
     },
     "wind-gust-and-direction": {
@@ -127,8 +122,8 @@
       "tier": "ukv",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/wind-gusts-map#?model=ukmo-ukv&layer=wind-gust-and-direction&bbox=[[48.802,-4.135],[52.802,1.865]]",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:13Z",
-      "lastAttemptUtc": "2026-12-05T23:27:13Z",
+      "fetchedAtUtc": "2026-12-06T00:03:52Z",
+      "lastAttemptUtc": "2026-12-06T00:03:52Z",
       "maxAgeMin": 90,
       "wireBytes": 3208,
       "cachedImages": [
@@ -138,12 +133,7 @@
       "summaryLines": [
         "UK wind gust map - Met Office",
         "UK wind gust map",
-        "Submit search Search for a place, autocomplete also includes a 'Use my location' option Close search",
-        "Suggested places",
-        "Use my current location",
-        "Close",
-        "Open search",
-        "Close"
+        "There was a problem loading the weather information. Please try again later. There was a problem loading the weather information. Please try a different time step."
       ]
     },
     "rainfall-rate": {
@@ -152,8 +142,8 @@
       "tier": "fast",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/rainfall-radar-forecast-map#?model=ukmo-ukv&layer=rainfall-rate&bbox=[[48.802,-4.135],[52.802,1.865]]",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:14Z",
-      "lastAttemptUtc": "2026-12-05T23:27:14Z",
+      "fetchedAtUtc": "2026-12-06T00:03:52Z",
+      "lastAttemptUtc": "2026-12-06T00:03:52Z",
       "maxAgeMin": 45,
       "wireBytes": 3206,
       "cachedImages": [
@@ -163,12 +153,7 @@
       "summaryLines": [
         "UK rainfall radar map - Met Office",
         "UK rainfall radar map",
-        "Submit search Search for a place, autocomplete also includes a 'Use my location' option Close search",
-        "Suggested places",
-        "Use my current location",
-        "Close",
-        "Open search",
-        "Close"
+        "There was a problem loading the weather information. Please try again later. There was a problem loading the weather information. Please try a different time step."
       ]
     },
     "precipitation-type": {
@@ -177,8 +162,8 @@
       "tier": "ukv",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/precipitation-map#?model=ukmo-ukv&layer=precipitation-type&bbox=[[48.802,-4.135],[52.802,1.865]]",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:14Z",
-      "lastAttemptUtc": "2026-12-05T23:27:14Z",
+      "fetchedAtUtc": "2026-12-06T00:03:52Z",
+      "lastAttemptUtc": "2026-12-06T00:03:52Z",
       "maxAgeMin": 90,
       "wireBytes": 3195,
       "cachedImages": [
@@ -188,12 +173,7 @@
       "summaryLines": [
         "UK precipitation map - Met Office",
         "UK precipitation map",
-        "Submit search Search for a place, autocomplete also includes a 'Use my location' option Close search",
-        "Suggested places",
-        "Use my current location",
-        "Close",
-        "Open search",
-        "Close"
+        "There was a problem loading the weather information. Please try again later. There was a problem loading the weather information. Please try a different time step."
       ]
     },
     "cloud-amount-total": {
@@ -202,8 +182,8 @@
       "tier": "ukv",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/cloud-cover-map#?model=ukmo-ukv&layer=cloud-amount-total&bbox=[[48.802,-4.135],[52.802,1.865]]",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:15Z",
-      "lastAttemptUtc": "2026-12-05T23:27:15Z",
+      "fetchedAtUtc": "2026-12-06T00:03:52Z",
+      "lastAttemptUtc": "2026-12-06T00:03:52Z",
       "maxAgeMin": 90,
       "wireBytes": 3175,
       "cachedImages": [
@@ -213,12 +193,7 @@
       "summaryLines": [
         "UK cloud cover map - Met Office",
         "UK cloud cover map",
-        "Submit search Search for a place, autocomplete also includes a 'Use my location' option Close search",
-        "Suggested places",
-        "Use my current location",
-        "Close",
-        "Open search",
-        "Close"
+        "There was a problem loading the weather information. Please try again later. There was a problem loading the weather information. Please try a different time step."
       ]
     },
     "lightning": {
@@ -227,8 +202,8 @@
       "tier": "fast",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/lightning-map#?model=ukmo-ukv&layer=lightning&bbox=[[48.802,-4.135],[52.802,1.865]]",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:15Z",
-      "lastAttemptUtc": "2026-12-05T23:27:15Z",
+      "fetchedAtUtc": "2026-12-06T00:03:53Z",
+      "lastAttemptUtc": "2026-12-06T00:03:53Z",
       "maxAgeMin": 45,
       "wireBytes": 3161,
       "cachedImages": [
@@ -238,12 +213,7 @@
       "summaryLines": [
         "Lightning strikes - Met Office",
         "Lightning strikes",
-        "Submit search Search for a place, autocomplete also includes a 'Use my location' option Close search",
-        "Suggested places",
-        "Use my current location",
-        "Close",
-        "Open search",
-        "Close"
+        "There was a problem loading the weather information. Please try again later. There was a problem loading the weather information. Please try a different time step."
       ]
     },
     "temperature": {
@@ -252,8 +222,8 @@
       "tier": "ukv",
       "upstreamUrl": "https://weather.metoffice.gov.uk/maps-and-charts/temperature-map#?model=ukmo-ukv&layer=temperature&bbox=[[48.802,-4.135],[52.802,1.865]]",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:16Z",
-      "lastAttemptUtc": "2026-12-05T23:27:16Z",
+      "fetchedAtUtc": "2026-12-06T00:03:53Z",
+      "lastAttemptUtc": "2026-12-06T00:03:53Z",
       "maxAgeMin": 90,
       "wireBytes": 3193,
       "cachedImages": [
@@ -263,12 +233,7 @@
       "summaryLines": [
         "UK temperature map - Met Office",
         "UK temperature map",
-        "Submit search Search for a place, autocomplete also includes a 'Use my location' option Close search",
-        "Suggested places",
-        "Use my current location",
-        "Close",
-        "Open search",
-        "Close"
+        "There was a problem loading the weather information. Please try again later. There was a problem loading the weather information. Please try a different time step."
       ]
     },
     "observations": {
@@ -277,10 +242,10 @@
       "tier": "fast",
       "upstreamUrl": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/observations",
       "status": "OK_RASTER",
-      "fetchedAtUtc": "2026-12-05T23:27:16Z",
-      "lastAttemptUtc": "2026-12-05T23:27:16Z",
+      "fetchedAtUtc": "2026-12-06T00:03:53Z",
+      "lastAttemptUtc": "2026-12-06T00:03:53Z",
       "maxAgeMin": 75,
-      "wireBytes": 42777,
+      "wireBytes": 41523,
       "cachedImages": [
         "ukmo_cache/observations_solent_wight_00.png",
         "ukmo_cache/observations_solent_wight_01.png",
@@ -290,13 +255,11 @@
       "candidateImageCount": 7,
       "summaryLines": [
         "Marine observations - Met Office",
-        "UK weather warnings",
-        "UK Storm Centre",
-        "Seasonal advice",
-        "Maps & charts",
-        "Maps & charts",
-        "UK forecast",
-        "UK weather map"
+        "Wind gust map",
+        "Surface pressure charts",
+        "All countries",
+        "Climate",
+        "Climate"
       ]
     }
   },
@@ -306,10 +269,10 @@
       "label": "Inshore Waters",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/inshore-waters-forecast",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-05T23:27:18Z",
-      "lastAttemptUtc": "2026-12-05T23:27:18Z",
+      "fetchedAtUtc": "2026-12-06T00:03:54Z",
+      "lastAttemptUtc": "2026-12-06T00:03:54Z",
       "maxAgeMin": 420,
-      "wireBytes": 37273,
+      "wireBytes": 36904,
       "changed": true,
       "digest": "a2288e88b3b00123",
       "localFile": "ukmo_cache/bulletin_inshore.txt",
@@ -328,46 +291,294 @@
         "Wind",
         "Variable 4 or less, becoming southwesterly 2 to 4, veering westerly 3 to 5 later.",
         "Sea state"
-      ]
+      ],
+      "parsed": {
+        "timing": {
+          "issuedAtUtc": "2026-12-06T00:01:00Z",
+          "validFromUtc": "2026-12-06T00:00:00Z",
+          "validToUtc": "2026-12-07T00:00:00Z",
+          "windowLabel": "00:00 UTC Sun 6 Dec 2026 to 00:00 UTC Mon 7 Dec 2026"
+        },
+        "generalSynopsis": "General situation High pressure over Scotland will move away southeast during Sunday. Light winds and drizzle will affect the coastal waters, before strong winds develop later over Scotland, as rain arrives from the southwest. The rain and moderate to strong winds will persist over Scotland on Monday, with only occasional drizzle and light winds expected elsewhere. Issued at: 00:01 (UTC) on Sun 6 Dec 2026. For coasta",
+        "warnings": {
+          "hasWarning": false,
+          "severity": "NONE",
+          "matchedKeywords": [],
+          "affectedAreas": [],
+          "headline": null
+        },
+        "areas": {
+          "Lyme Regis to Selsey Bill": {
+            "hasCoreData": true,
+            "scopeUsed": "SYNOPTIC_FALLBACK",
+            "sourceAreaLabel": "METAREA 1 \u00b7 Wight / Northern Biscay",
+            "fallbackApplied": true,
+            "windSummary": "For coasta Gibraltar Point to North Foreland (5) 24 hour forecast: Wind Variable 4 or less.",
+            "windDir": "SW",
+            "forceMin": 2,
+            "forceMax": 5,
+            "shift": {
+              "type": "veering",
+              "raw": "veering westerly 3 to 5"
+            },
+            "gustNote": "Sea state Inshore waters and strong winds - Met Office Wind gust map Surface pressure charts All countries Climate Climate Climate explained What is climate change",
+            "seaState": "High",
+            "seaStateRaw": "General situation High pressure over Scotland will move away southeast during Sunday.",
+            "weatherTags": [
+              "Fog",
+              "Drizzle",
+              "Rain"
+            ],
+            "weatherRaw": "light winds and drizzle will affect the coastal waters, before strong winds develop later over scotland, as rain arrives from the southwest.",
+            "visibility": "Very Poor",
+            "visibilityRaw": "Visibility Moderate or good, occasionally very poor in north."
+          }
+        }
+      }
     },
     "shipping": {
       "id": "shipping",
       "label": "Shipping Forecast",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/shipping-forecast",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-05T23:27:19Z",
-      "lastAttemptUtc": "2026-12-05T23:27:19Z",
+      "fetchedAtUtc": "2026-12-06T00:03:55Z",
+      "lastAttemptUtc": "2026-12-06T00:03:55Z",
       "maxAgeMin": 420,
-      "wireBytes": 35849,
+      "wireBytes": 36040,
       "changed": true,
-      "digest": "590649c1c589f619",
+      "digest": "f928b29103d6ff21",
       "localFile": "ukmo_cache/bulletin_shipping.txt",
       "lines": [
         "Dover",
         "Wind",
-        "Variable 2 to 4 becoming easterly or northeasterly 3 to 5.",
+        "East or northeast 3 or 4.",
         "Sea state",
         "Smooth or slight.",
         "Weather",
-        "Occasional drizzle.",
+        "Drizzle at first.",
         "Visibility",
-        "Moderate or good.",
+        "Good, occasionally moderate at first.",
         "Wight",
         "Wind",
-        "Variable 2 to 4 becoming easterly or northeasterly 3 to 5.",
+        "East or northeast 3 or 4, occasionally 5.",
         "Sea state",
         "Smooth or slight."
-      ]
+      ],
+      "parsed": {
+        "timing": {
+          "issuedAtUtc": "2026-12-06T00:15:00Z",
+          "validFromUtc": "2026-12-06T06:00:00Z",
+          "validToUtc": "2026-12-07T06:00:00Z",
+          "windowLabel": "06:00 UTC Sun 06 Dec 2026 to 06:00 UTC Mon 07 Dec 2026"
+        },
+        "generalSynopsis": "The general synopsis at 1800 High Rockall 1039 expected Dogger 1042 by 1800 Sunday Issued at: 00:15 (UTC) on Sun 06 Dec 2026. For the period 06:00 (UTC) on Sun 06 Dec 2026 to 06:00 (UTC) on Mon 07 Dec 2026.",
+        "warnings": {
+          "hasWarning": false,
+          "severity": "NONE",
+          "matchedKeywords": [],
+          "affectedAreas": [],
+          "headline": null
+        },
+        "areas": {
+          "Wight": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Wight",
+            "fallbackApplied": false,
+            "windSummary": "Wight Wind East or northeast 3 or 4, occasionally 5.",
+            "windDir": "NE",
+            "forceMin": 3,
+            "forceMax": 4,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": "Wight Wind East or northeast 3 or 4, occasionally 5",
+            "seaState": "Moderate",
+            "seaStateRaw": "Sea state Smooth or slight.",
+            "weatherTags": [
+              "Drizzle"
+            ],
+            "weatherRaw": "weather drizzle at first.",
+            "visibility": "Moderate",
+            "visibilityRaw": "Visibility Good, occasionally moderate at first."
+          },
+          "Portland": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Portland",
+            "fallbackApplied": false,
+            "windSummary": "Portland Wind East or northeast 3 or 4, occasionally 5.",
+            "windDir": "NE",
+            "forceMin": 3,
+            "forceMax": 4,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": "Portland Wind East or northeast 3 or 4, occasionally 5",
+            "seaState": "Moderate",
+            "seaStateRaw": "Sea state Slight or moderate.",
+            "weatherTags": [
+              "Drizzle"
+            ],
+            "weatherRaw": "weather drizzle at first.",
+            "visibility": "Moderate",
+            "visibilityRaw": "Sea state Slight or moderate."
+          },
+          "Plymouth": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Plymouth",
+            "fallbackApplied": false,
+            "windSummary": "Plymouth Wind East or southeast, 3 to 5.",
+            "windDir": "SE",
+            "forceMin": 3,
+            "forceMax": 5,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": null,
+            "seaState": "Moderate",
+            "seaStateRaw": "Sea state Moderate, occasionally slight.",
+            "weatherTags": [
+              "Rain"
+            ],
+            "weatherRaw": "weather occasional rain.",
+            "visibility": "Moderate",
+            "visibilityRaw": "Sea state Moderate, occasionally slight."
+          },
+          "Dover": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Dover",
+            "fallbackApplied": false,
+            "windSummary": "Dover Wind East or northeast 3 or 4.",
+            "windDir": "NE",
+            "forceMin": 3,
+            "forceMax": 4,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": null,
+            "seaState": "Slight",
+            "seaStateRaw": "Sea state Smooth or slight.",
+            "weatherTags": [
+              "Drizzle"
+            ],
+            "weatherRaw": "weather drizzle at first.",
+            "visibility": null,
+            "visibilityRaw": null
+          },
+          "Thames": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Thames",
+            "fallbackApplied": false,
+            "windSummary": "Thames Wind Variable 2 to 4.",
+            "windDir": "VARIABLE",
+            "forceMin": 2,
+            "forceMax": 4,
+            "shift": {
+              "type": "variable",
+              "raw": "variable"
+            },
+            "gustNote": null,
+            "seaState": "Slight",
+            "seaStateRaw": "Sea state Smooth or slight.",
+            "weatherTags": [
+              "Fog",
+              "Drizzle"
+            ],
+            "weatherRaw": "weather drizzle, fog patches.",
+            "visibility": "Fog",
+            "visibilityRaw": "Weather Drizzle, fog patches."
+          },
+          "Humber": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Humber",
+            "fallbackApplied": false,
+            "windSummary": "Humber Wind Variable 2 to 4, becoming northeast 3 to 5 for a time.",
+            "windDir": "NE",
+            "forceMin": 2,
+            "forceMax": 5,
+            "shift": {
+              "type": "steady",
+              "raw": "becoming northeast 3 to 5"
+            },
+            "gustNote": null,
+            "seaState": "Slight",
+            "seaStateRaw": "Sea state Smooth or slight.",
+            "weatherTags": [
+              "Fog",
+              "Drizzle"
+            ],
+            "weatherRaw": "weather drizzle, fog patches.",
+            "visibility": "Fog",
+            "visibilityRaw": "Weather Drizzle, fog patches."
+          },
+          "Sole": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Sole",
+            "fallbackApplied": false,
+            "windSummary": "Sole Wind Southeasterly 3 to 5, occasionally 6 later in west.",
+            "windDir": "SE",
+            "forceMin": 3,
+            "forceMax": 5,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": "Sole Wind Southeasterly 3 to 5, occasionally 6 later in west",
+            "seaState": "Rough",
+            "seaStateRaw": "Sea state Moderate occasionally rough.",
+            "weatherTags": [
+              "Rain"
+            ],
+            "weatherRaw": "weather rain.",
+            "visibility": "Moderate",
+            "visibilityRaw": "Sea state Moderate occasionally rough."
+          },
+          "Fastnet": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Fastnet",
+            "fallbackApplied": false,
+            "windSummary": "Fastnet Wind East or southeast 2 to 4, increasing 4 or 5.",
+            "windDir": "SE",
+            "forceMin": 2,
+            "forceMax": 5,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": null,
+            "seaState": "Rough",
+            "seaStateRaw": "Sea state Slight or moderate, but rough at first in southwest.",
+            "weatherTags": [
+              "Fog",
+              "Drizzle"
+            ],
+            "weatherRaw": "weather drizzle, fog patches at first.",
+            "visibility": "Fog",
+            "visibilityRaw": "Weather Drizzle, fog patches at first."
+          }
+        }
+      }
     },
     "high-seas": {
       "id": "high-seas",
       "label": "High Seas Forecast",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/high-seas-forecast",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-05T23:27:19Z",
-      "lastAttemptUtc": "2026-12-05T23:27:19Z",
+      "fetchedAtUtc": "2026-12-06T00:03:55Z",
+      "lastAttemptUtc": "2026-12-06T00:03:55Z",
       "maxAgeMin": 420,
-      "wireBytes": 36038,
+      "wireBytes": 35201,
       "changed": true,
       "digest": "a3bbb5694ee000ca",
       "localFile": "ukmo_cache/bulletin_high-seas.txt",
@@ -386,100 +597,407 @@
         "Weather",
         "Drizzle, fog patches.",
         "Visibility"
-      ]
+      ],
+      "parsed": {
+        "timing": {
+          "issuedAtUtc": "2026-12-05T20:00:00Z",
+          "validFromUtc": "2026-12-05T20:00:00Z",
+          "validToUtc": "2026-12-06T20:00:00Z",
+          "windowLabel": "20:00 UTC Sat 05 Dec 2026 to 20:00 UTC Sun 06 Dec 2026"
+        },
+        "generalSynopsis": "The general synopsis for UK At 051200UTC, high 54 north 16 west 1037 expected 56 north 01 east 1043 by 061200UTC. Low 48 north 48 west 994 expected 50 north 47 west 996 by same time. Low 45 north 25 west 1014 moving steadily north-northwestwards and losing its identity by that time. New low expected 47 north 34 west 996 by 061200UTC. Low 77 north 15 west 990 losing its identity Issued at: 20:00 (UTC) on Sat 05 Dec 20",
+        "warnings": {
+          "hasWarning": false,
+          "severity": "NONE",
+          "matchedKeywords": [],
+          "affectedAreas": [
+            "Shannon",
+            "Rockall",
+            "Bailey",
+            "Faeroes",
+            "Southeast Iceland"
+          ],
+          "headline": null
+        },
+        "areas": {
+          "Wight": {
+            "hasCoreData": true,
+            "scopeUsed": "ADJACENT_REGION",
+            "sourceAreaLabel": "Sole",
+            "fallbackApplied": true,
+            "windSummary": "Sole Wind Variable 2 to 4 becoming southeasterly 3 to 5.",
+            "windDir": "SE",
+            "forceMin": 2,
+            "forceMax": 5,
+            "shift": {
+              "type": "steady",
+              "raw": "becoming southeasterly 3 to 5"
+            },
+            "gustNote": null,
+            "seaState": "Rough",
+            "seaStateRaw": "Sea state Moderate or rough.",
+            "weatherTags": [
+              "Fog",
+              "Drizzle"
+            ],
+            "weatherRaw": "weather drizzle, fog patches.",
+            "visibility": "Very Poor",
+            "visibilityRaw": "Visibility Moderate or good, occasionally very poor."
+          },
+          "Sole": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Sole",
+            "fallbackApplied": false,
+            "windSummary": "Sole Wind Variable 2 to 4 becoming southeasterly 3 to 5.",
+            "windDir": "SE",
+            "forceMin": 2,
+            "forceMax": 5,
+            "shift": {
+              "type": "steady",
+              "raw": "becoming southeasterly 3 to 5"
+            },
+            "gustNote": null,
+            "seaState": "Rough",
+            "seaStateRaw": "Sea state Moderate or rough.",
+            "weatherTags": [
+              "Fog",
+              "Drizzle"
+            ],
+            "weatherRaw": "weather drizzle, fog patches.",
+            "visibility": "Fog",
+            "visibilityRaw": "Weather Drizzle, fog patches."
+          },
+          "Shannon": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Shannon",
+            "fallbackApplied": false,
+            "windSummary": "Shannon Wind Northeast veering south or southeast, 4 to 6.",
+            "windDir": "NE",
+            "forceMin": 4,
+            "forceMax": 6,
+            "shift": {
+              "type": "veering",
+              "raw": "veering south"
+            },
+            "gustNote": null,
+            "seaState": "Rough",
+            "seaStateRaw": "Sea state Rough, becoming moderate or rough.",
+            "weatherTags": [
+              "Fog",
+              "Rain"
+            ],
+            "weatherRaw": "weather rain and fog patches for a time.",
+            "visibility": "Fog",
+            "visibilityRaw": "Weather Rain and fog patches for a time."
+          },
+          "Rockall": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Rockall",
+            "fallbackApplied": false,
+            "windSummary": "Rockall Wind Variable 2 to 4 becoming southeast 4 to 6, then veering south later.",
+            "windDir": "SE",
+            "forceMin": 2,
+            "forceMax": 6,
+            "shift": {
+              "type": "veering",
+              "raw": "veering south"
+            },
+            "gustNote": null,
+            "seaState": "Rough",
+            "seaStateRaw": "Sea state Rough.",
+            "weatherTags": [
+              "Rain"
+            ],
+            "weatherRaw": "weather rain later.",
+            "visibility": null,
+            "visibilityRaw": null
+          },
+          "Bailey": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Bailey",
+            "fallbackApplied": false,
+            "windSummary": "Bailey Wind Southwesterly 4 to 6, occasionally 7 at first in north, becoming variable 3 or 4 later.",
+            "windDir": "SW",
+            "forceMin": 3,
+            "forceMax": 6,
+            "shift": {
+              "type": "steady",
+              "raw": "becoming variable 3 or 4"
+            },
+            "gustNote": "Bailey Wind Southwesterly 4 to 6, occasionally 7 at first in north, becoming variable 3 or 4 later",
+            "seaState": "Very Rough",
+            "seaStateRaw": "Sea state Rough or very rough.",
+            "weatherTags": [
+              "Showers"
+            ],
+            "weatherRaw": "weather showers.",
+            "visibility": null,
+            "visibilityRaw": null
+          },
+          "Faeroes": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Faeroes",
+            "fallbackApplied": false,
+            "windSummary": "Faeroes Wind Westerly or northwesterly backing southwesterly, 4 to 6, occasionally 7 at first in north.",
+            "windDir": "NW",
+            "forceMin": 4,
+            "forceMax": 6,
+            "shift": {
+              "type": "backing",
+              "raw": "backing southwesterly"
+            },
+            "gustNote": "Faeroes Wind Westerly or northwesterly backing southwesterly, 4 to 6, occasionally 7 at first in north",
+            "seaState": "Very Rough",
+            "seaStateRaw": "Sea state Rough or very rough.",
+            "weatherTags": [
+              "Showers"
+            ],
+            "weatherRaw": "weather showers.",
+            "visibility": null,
+            "visibilityRaw": null
+          },
+          "Southeast Iceland": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Southeast Iceland",
+            "fallbackApplied": false,
+            "windSummary": "Southeast Iceland Wind Southwesterly 6 to gale 8, occasionally severe gale 9 at first in northwest, decreasing 5 later in south.",
+            "windDir": "SW",
+            "forceMin": null,
+            "forceMax": null,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": null,
+            "seaState": "Very Rough",
+            "seaStateRaw": "Sea state Rough or very rough.",
+            "weatherTags": [
+              "Showers"
+            ],
+            "weatherRaw": "weather showers.",
+            "visibility": null,
+            "visibilityRaw": null
+          }
+        }
+      }
     },
     "beach": {
       "id": "beach",
       "label": "Beach & Tides",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/beach-forecast-and-tide-times",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-05T23:27:20Z",
-      "lastAttemptUtc": "2026-12-05T23:27:20Z",
+      "fetchedAtUtc": "2026-12-06T00:03:56Z",
+      "lastAttemptUtc": "2026-12-06T00:03:56Z",
       "maxAgeMin": 420,
-      "wireBytes": 46884,
+      "wireBytes": 46962,
       "changed": true,
-      "digest": "39e9377857acdb0f",
+      "digest": "dfe03419bbde6c19",
       "localFile": "ukmo_cache/bulletin_beach.txt",
       "lines": [
         "Beach forecast and tide times - Met Office",
-        "UK weather warnings",
-        "UK Storm Centre",
-        "Seasonal advice",
-        "Maps & charts",
-        "Maps & charts",
-        "UK forecast",
-        "UK weather map",
-        "Cloud cover map",
-        "Precipitation map",
-        "Lightning map",
-        "Rainfall map",
-        "Temperature map",
-        "Wind map"
-      ]
+        "Wind gust map",
+        "Surface pressure charts",
+        "All countries",
+        "Climate",
+        "Climate",
+        "Climate explained",
+        "What is climate change?",
+        "Causes of climate change",
+        "Effects of climate change",
+        "Climate change questions",
+        "UK climate",
+        "Climate science",
+        "Organisations and reports"
+      ],
+      "parsed": {
+        "timing": {
+          "issuedAtUtc": "2026-12-06T00:03:56Z",
+          "validFromUtc": null,
+          "validToUtc": null,
+          "windowLabel": null
+        },
+        "generalSynopsis": null,
+        "warnings": {
+          "hasWarning": false,
+          "severity": "NONE",
+          "matchedKeywords": [],
+          "affectedAreas": [],
+          "headline": null
+        },
+        "areas": {
+          "Wight": {
+            "hasCoreData": false,
+            "scopeUsed": "SYNOPTIC_FALLBACK",
+            "sourceAreaLabel": "METAREA 1 \u00b7 Wight / Northern Biscay",
+            "fallbackApplied": true,
+            "windSummary": "Beach forecast and tide times - Met Office Wind gust map Surface pressure charts All countries Climate Climate Climate explained What is climate change",
+            "windDir": null,
+            "forceMin": null,
+            "forceMax": null,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": "Beach forecast and tide times - Met Office Wind gust map Surface pressure charts All countries Climate Climate Climate explained What is climate change",
+            "seaState": null,
+            "seaStateRaw": null,
+            "weatherTags": [],
+            "weatherRaw": null,
+            "visibility": null,
+            "visibilityRaw": null
+          }
+        }
+      }
     },
     "extended": {
       "id": "extended",
       "label": "Extended Outlook",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/extended-outlook",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-05T23:27:20Z",
-      "lastAttemptUtc": "2026-12-05T23:27:20Z",
+      "fetchedAtUtc": "2026-12-06T00:03:56Z",
+      "lastAttemptUtc": "2026-12-06T00:03:56Z",
       "maxAgeMin": 420,
-      "wireBytes": 35683,
+      "wireBytes": 35451,
       "changed": true,
-      "digest": "4cf3a0f277cbf480",
+      "digest": "420537771ee50be6",
       "localFile": "ukmo_cache/bulletin_extended.txt",
       "lines": [
-        "Extended outlook - Met Office",
-        "UK weather warnings",
-        "UK Storm Centre",
-        "Seasonal advice",
-        "Maps & charts",
-        "Maps & charts",
-        "UK forecast",
-        "UK weather map",
-        "Cloud cover map",
-        "Precipitation map",
-        "Lightning map",
-        "Rainfall map",
-        "Temperature map",
-        "Wind map"
-      ]
+        "High, Biscay, 1040 Monday evening slow moving with little change through Tuesday, expected Fitzroy 1032 by Wednesday evening and northern Trafalgar 1030 by Thursday evening. High, just north of Faeroes, 1033 Monday evening expected southern Norway 1027 Tuesday evening then losing its identity. Low 600nm west of Rockall, 1001 Monday evening expected Faeroes 1004 Tuesday evening and the North Cape 988 Wednesday evening then northern Baltic 994 Thursday evening. New low expected Viking 1003 by Wednesday morning expected Denmark with little change by Wednesday evening and southeast Baltic 994 by Thursday evening. New low expected Denmark Strait 999 by Thursday evening. Gales expected in Viking, North Utsire, South Utsire, Forties, Fisher and German Bight from late Wednesday until midday Thursday. Strong winds expected in North Utsire , South Utsire, Fisher German Bight and Fair Isle from Monday evening and in all remaining areas from midday Tuesday with winds, west of 002E, easing through Thursday",
+        "Niton",
+        "High, Biscay, 1040 Monday evening slow moving with little change through Tuesday, expected Fitzroy 1032 by Wednesday evening and northern Trafalgar 1030 by Thursday evening. High, just north of Faeroes, 1033 Monday evening expected southern Norway 1027 Tuesday evening then losing its identity. Low 600nm west of Rockall, 1001 Monday evening expected Faeroes 1004 Tuesday evening and the North Cape 988 Wednesday evening then northern Baltic 994 Thursday evening. New low expected Viking 1003 by Wednesday morning expected Denmark with little change by Wednesday evening and southeast Baltic 994 by Thursday evening. New low expected Denmark Strait 999 by Thursday evening. No gales expected but strong winds at times in Shannon throughout and Thames, Dover, Wight, Portland and Irish Sea from Midday Tuesday until early Thursday",
+        "Portpatrick",
+        "High, Biscay, 1040 Monday evening slow moving with little change through Tuesday, expected Fitzroy 1032 by Wednesday evening and northern Trafalgar 1030 by Thursday evening. High, just north of Faeroes, 1033 Monday evening expected southern Norway 1027 Tuesday evening then losing its identity. Low 600nm west of Rockall, 1001 Monday evening expected Faeroes 1004 Tuesday evening and the North Cape 988 Wednesday evening then northern Baltic 994 Thursday evening. New low expected Viking 1003 by Wednesday morning expected Denmark with little change by Wednesday evening and southeast Baltic 994 by Thursday evening. New low expected Denmark Strait 999 by Thursday evening. Gales possible in Faeroes and Southeast Iceland until early Tuesday with strong winds at times in all areas easing from the west from late Wednesday, and then in Shannon, Rockall, Malin, Hebrides and Bailey on Thursday",
+        "The extended outlook information",
+        "The extended outlooks are issued once a day, at 2300 GMT and cover the next 3 to 5 days.",
+        "For the extended outlooks the waters surrounding the British Isles are divided into three areas: Cullercoats, Portpatrick and Niton. These three areas reflect the coverage areas of the UK's Navtex transmitters, which overlap in some areas.",
+        "The extended outlook forecast contains details of the likelihood of gales or storms, a general synopsis and a general forecast for the area of coverage of each Navtex transmitter.",
+        "Marine forecasts disclaimer",
+        "In the UK, the Maritime & Coastguard Agency (MCA) is responsible for the provision of Maritime Safety Information (MSI) to ships at sea, which includes the broadcast of warnings and forecasts. The Met Office initiates warnings and prepares routine forecasts for dissemination on behalf of the MCA.",
+        "Caution: The internet is not part of the Maritime Safety Information system and should never be relied upon as the only means to obtain the latest forecast and warning information. Access to the service may be interrupted or delayed from time to time, updates may also be delayed.",
+        "Please refer to GMDSS services, INMARSAT SafetyNET or international NAVTEX for the latest information. When using these web pages, always check that the page on your screen is not from your cache. Use the Refresh or Reload button if in any doubt.",
+        "How likely are you to recommend our website to someone?"
+      ],
+      "parsed": {
+        "timing": {
+          "issuedAtUtc": "2026-12-05T20:12:00Z",
+          "validFromUtc": "2026-12-07T20:00:00Z",
+          "validToUtc": "2026-12-10T20:00:00Z",
+          "windowLabel": "20:00 UTC Mon 07 Dec 2026 to 20:00 UTC Thu 10 Dec 2026"
+        },
+        "generalSynopsis": "The extended outlook forecast contains details of the likelihood of gales or storms, a general synopsis and a general forecast for the area of coverage of each Navtex transmitter. Marine forecasts disclaimer In the UK, the Maritime & Coastguard Agency (MCA) is responsible for the provision of Maritime Safety Information (MSI) to ships at sea, which includes the broadcast of warnings and forecasts. The Met Office init",
+        "warnings": {
+          "hasWarning": false,
+          "severity": "NONE",
+          "matchedKeywords": [],
+          "affectedAreas": [],
+          "headline": null
+        },
+        "areas": {
+          "Wight": {
+            "hasCoreData": true,
+            "scopeUsed": "SYNOPTIC_FALLBACK",
+            "sourceAreaLabel": "METAREA 1 \u00b7 Wight / Northern Biscay",
+            "fallbackApplied": true,
+            "windSummary": "High, just north of Faeroes, 1033 Monday evening expected southern Norway 1027 Tuesday evening then losing its identity.",
+            "windDir": "SE",
+            "forceMin": 3,
+            "forceMax": 5,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": "Extended outlook - Met Office Wind gust map Surface pressure charts All countries Climate Climate Climate explained What is climate change",
+            "seaState": "High",
+            "seaStateRaw": "The Met Office init High, Biscay, 1040 Monday evening slow moving with little change through Tuesday, expected Fitzroy 1032 by Wednesday evening and northern Trafalgar 1030 by Thursday evening.",
+            "weatherTags": [
+              "Fair"
+            ],
+            "weatherRaw": "strong winds expected in north utsire , south utsire, fisher german bight and fair isle from monday evening and in all remaining areas from midday tuesday with winds, west of 002e, easing through thursday niton high, biscay, 1040 monday evening slow moving with little change through tuesday, expected fitzroy 1032 by wednesday evening and northern trafalgar 1030 by thursday evening.",
+            "visibility": null,
+            "visibilityRaw": null
+          }
+        }
+      }
     },
     "beaufort": {
       "id": "beaufort",
       "label": "Beaufort Scale Guide",
       "url": "https://weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-05T23:27:21Z",
-      "lastAttemptUtc": "2026-12-05T23:27:21Z",
+      "fetchedAtUtc": "2026-12-06T00:03:56Z",
+      "lastAttemptUtc": "2026-12-06T00:03:56Z",
       "maxAgeMin": 10080,
-      "wireBytes": 17282,
+      "wireBytes": 17134,
       "changed": true,
-      "digest": "4b1c4c536101e250",
+      "digest": "a6c54f317b1fafb7",
       "localFile": "ukmo_cache/bulletin_beaufort.txt",
       "lines": [
         "Beaufort wind force scale - Met Office",
-        "UK weather warnings",
-        "UK Storm Centre",
-        "Seasonal advice",
-        "Maps & charts",
-        "Maps & charts",
-        "UK forecast",
-        "UK weather map",
-        "Cloud cover map",
-        "Precipitation map",
-        "Lightning map",
-        "Rainfall map",
-        "Temperature map",
-        "Wind map"
-      ]
+        "Wind gust map",
+        "Surface pressure charts",
+        "All countries",
+        "Climate",
+        "Climate",
+        "Climate explained",
+        "What is climate change?",
+        "Causes of climate change",
+        "Effects of climate change",
+        "Climate change questions",
+        "UK climate",
+        "Climate science",
+        "Organisations and reports"
+      ],
+      "parsed": {
+        "timing": {
+          "issuedAtUtc": "2026-12-06T00:03:56Z",
+          "validFromUtc": null,
+          "validToUtc": null,
+          "windowLabel": null
+        },
+        "generalSynopsis": null,
+        "warnings": {
+          "hasWarning": false,
+          "severity": "NONE",
+          "matchedKeywords": [],
+          "affectedAreas": [],
+          "headline": null
+        },
+        "areas": {
+          "Wight": {
+            "hasCoreData": false,
+            "scopeUsed": "SYNOPTIC_FALLBACK",
+            "sourceAreaLabel": "METAREA 1 \u00b7 Wight / Northern Biscay",
+            "fallbackApplied": true,
+            "windSummary": "Beaufort wind force scale - Met Office Wind gust map Surface pressure charts All countries Climate Climate Climate explained What is climate change",
+            "windDir": null,
+            "forceMin": null,
+            "forceMax": null,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": "Beaufort wind force scale - Met Office Wind gust map Surface pressure charts All countries Climate Climate Climate explained What is climate change",
+            "seaState": null,
+            "seaStateRaw": null,
+            "weatherTags": [],
+            "weatherRaw": null,
+            "visibility": null,
+            "visibilityRaw": null
+          }
+        }
+      }
     }
   },
-  "kindleSummary": "UKMO SYNC 2026-12-05T23:27:21Z | POS 50.80N 1.14W (SOLENT_DEFAULT)\nAREA: WIGHT | INSHORE: Lyme Regis to Selsey Bill | TX: Niton [I] \u00b7 518 kHz\nINSHORE: Gibraltar Point to North Foreland (5) 24 hour forecast: Wind\nSHIPPING: Dover Wind Variable 2 to 4 becoming easterly or northeasterly 3 to 5.",
+  "kindleSummary": "UKMO SYNC 2026-12-06T00:03:56Z | POS 50.80N 1.14W (SOLENT_DEFAULT)\nAREA: WIGHT | INSHORE: Lyme Regis to Selsey Bill | TX: Niton [I] \u00b7 518 kHz\nINSHORE: Gibraltar Point to North Foreland (5) 24 hour forecast: Wind\nSHIPPING: Dover Wind East or northeast 3 or 4.",
   "departureCheck": {
     "departureReady": true,
-    "checkedAtUtc": "2026-12-05T23:27:21Z",
+    "checkedAtUtc": "2026-12-06T00:03:56Z",
     "totalLayers": 10,
     "totalBulletins": 6,
     "issues": []
