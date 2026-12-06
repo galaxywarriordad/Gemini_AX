@@ -49,22 +49,34 @@ export const CHART_ORIENTATIONS: readonly ChartOrientation[] = [
 export const GNSS_MAX_AGE_MS = 5_000;
 export const NAV_MAX_AGE_MS = 2_000;
 export const AIS_STALE_THRESHOLD_MS = 600_000;
+export const BARO_HISTORY_WINDOW_MS = 3 * 60 * 60 * 1000;
+export const DEFAULT_TELEMETRY_STALE_MS = 15_000;
 
 // Alert & safety thresholds
 export const CPA_ALERT_THRESHOLD_NM = 0.5;
+export const TCPA_ALERT_THRESHOLD_SEC = 300;
+export const MIN_SAFE_UKC_M = 1.5;
 
 // Navigation, chart, depth & weather defaults
 export const DEFAULT_HDG_DEG = 240;
 export const DEFAULT_COG_DEG = 242;
 export const DEFAULT_SOG_KN = 6.2;
+export const DEFAULT_STW_KN = 6.0;
+export const DEFAULT_LEEWAY_DEG = 0;
+export const DEFAULT_CURRENT_DIR_DEG = 120;
+export const DEFAULT_CURRENT_SPEED_KN = 0.8;
 export const DEFAULT_DEPTH_M = 14.5;
 export const DEFAULT_WIND_KN = 16.0;
+export const DEFAULT_WIND_DIR_DEG = 225;
 export const DEFAULT_GUST_KN = 20.5;
+export const DEFAULT_BARO_HPA = 1016;
+export const DEFAULT_BARO_DELTA_3H = 0;
 export const DEFAULT_DRAFT_M = 1.9;
 export const DEFAULT_BUFFER_M = 1.0;
 export const DEFAULT_SQUAT_BUFFER_M = 0.6;
 export const DEFAULT_FOUR_COLOUR_DEPTH = true;
 export const DEFAULT_SOUNDINGS_S = true;
+export const DEFAULT_CHART_SCALE_K = 25;
 export const DEFAULT_CHART_ORIENTATION: ChartOrientation = 'NORTH_UP';
 
 // Power, water & thermal defaults
@@ -74,9 +86,11 @@ export const DEFAULT_NET_CURRENT_A = -4.2;
 export const DEFAULT_CHARGE_SOURCE = 'SOLAR / MPPT';
 export const DEFAULT_BILGE_DRY = true;
 export const DEFAULT_FREEZER_TEMP_C = -18;
+export const DEFAULT_FRIDGE_TEMP_C = 4;
 export const DEFAULT_TANK_PCT = 78;
 export const DEFAULT_RO_PCT = 90;
 export const DEFAULT_SOLAR_W = 0;
+export const DEFAULT_SHORE_POWER = false;
 
 export const RO_LOAD_W_AT_12V8 = 180;
 export const TYPICAL_QUIET_OFFSHORE_WH_DAY = 620;
@@ -116,6 +130,18 @@ export function normalize360(deg: number): number {
 export function wrap180(deg: number): number {
   const norm = normalize360(deg);
   return norm > 180 ? norm - 360 : norm;
+}
+
+export function angularDiffDeg(aDeg: unknown, bDeg: unknown): number {
+  return Math.abs(wrap180(safeNum(aDeg, 0) - safeNum(bDeg, 0)));
+}
+
+export function knotsToMps(kn: unknown): number {
+  return +(Math.max(0, safeNum(kn, 0)) * 0.514444).toFixed(2);
+}
+
+export function mpsToKnots(mps: unknown): number {
+  return +(Math.max(0, safeNum(mps, 0)) / 0.514444).toFixed(2);
 }
 
 export function normalizeChartOrientation(value: unknown): ChartOrientation {
