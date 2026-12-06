@@ -75,15 +75,14 @@ interface MapPanOffset {
 }
 
 const SOLENT_DEFAULT_CENTER = {
-  lat: 50.802,
-  lon: -1.135,
+  lat: 50.797,
+  lon: -1.168,
 };
 
-const LIVE_ZOOM_STEPS = [10, 12, 13, 14, 15, 16, 18] as const;
+const LIVE_ZOOM_STEPS = [12, 13, 14, 15, 16, 18] as const;
 type LiveZoomLevel = (typeof LIVE_ZOOM_STEPS)[number];
 
 const ZOOM_TO_SCALE_LABEL: Record<LiveZoomLevel, string> = {
-  10: '1:250,000',
   12: '1:50,000',
   13: '1:25,000',
   14: '1:12,000',
@@ -365,7 +364,7 @@ export function DemoChartTilesContainer({
   const stepZoom = useCallback((deltaIndex: -1 | 1) => {
     setActiveZoom((prev) => {
       const idx = LIVE_ZOOM_STEPS.indexOf(prev);
-      const currentIdx = idx >= 0 ? idx : 1;
+      const currentIdx = idx >= 0 ? idx : 0;
       const nextIdx = Math.max(
         0,
         Math.min(LIVE_ZOOM_STEPS.length - 1, currentIdx + deltaIndex)
