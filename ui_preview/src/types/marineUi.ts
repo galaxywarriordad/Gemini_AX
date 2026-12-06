@@ -590,6 +590,7 @@ export const flacTracks = [
     spec: '24-bit / 96kHz FLAC · Bit-Perfect',
     pct: 38,
     elapsed: '1:28',
+    duration: '3:52',
   },
   {
     title: 'No Woman, No Cry (Live)',
@@ -597,6 +598,7 @@ export const flacTracks = [
     spec: '24-bit / 96kHz FLAC · Bit-Perfect',
     pct: 52,
     elapsed: '3:41',
+    duration: '7:10',
   },
   {
     title: 'Three Little Birds',
@@ -604,6 +606,7 @@ export const flacTracks = [
     spec: '24-bit / 96kHz FLAC · Bit-Perfect',
     pct: 24,
     elapsed: '0:43',
+    duration: '3:00',
   },
   {
     title: 'Redemption Song',
@@ -611,5 +614,6 @@ export const flacTracks = [
     spec: '24-bit / 96kHz FLAC · Bit-Perfect',
     pct: 67,
     elapsed: '2:32',
+    duration: '3:48',
   },
 ] as const;
