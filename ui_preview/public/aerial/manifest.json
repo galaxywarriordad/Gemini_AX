@@ -3,7 +3,7 @@
   "schemaVersion": 2,
   "source": "aerial",
   "defaultZoom": 12,
-  "allowedZooms": [10, 12, 13, 14, 15, 16, 18],
+  "allowedZooms": [12, 13, 14, 15, 16, 18],
   "bounds": {
     "west": -1.65,
     "south": 43.1,
