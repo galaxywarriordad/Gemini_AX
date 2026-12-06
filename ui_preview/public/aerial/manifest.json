@@ -1,5 +1,5 @@
 {
-  "name": "Solent Aerial Orthophotos (z12–z16 & z18)",
+  "name": "Solent Aerial Orthophotos (z12–z16 & Harbour/Approach z18)",
   "schemaVersion": 2,
   "source": "aerial",
   "defaultZoom": 12,
@@ -10,8 +10,8 @@
     "east": 5.6,
     "north": 50.9
   },
-  "slice_count": 53,
-  "total_tiles": 9293,
+  "slice_count": 24,
+  "total_tiles": 4014,
   "slices": [
     {
       "filename": "solent_area_z12_16_p01.mbtiles",
@@ -157,17 +157,6 @@
       "size_bytes": 15339520
     },
     {
-      "filename": "solent_area_z18_p03.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130110, "max_x": 130129, "min_y_tms": 174213, "max_y_tms": 174223 },
-        "xyz": { "min_x": 130110, "max_x": 130129, "min_y_xyz": 87920, "max_y_xyz": 87930 }
-      },
-      "wgs84_bounds": { "west": -1.321106, "south": 50.852775, "east": -1.29364, "north": 50.862311 },
-      "tile_count": 202,
-      "size_bytes": 13746176
-    },
-    {
       "filename": "solent_area_z18_p04.mbtiles",
       "zoom_range": { "min": 18, "max": 18 },
       "tile_bounds": {
@@ -212,17 +201,6 @@
       "size_bytes": 12173312
     },
     {
-      "filename": "solent_area_z18_p08.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130238, "max_x": 130248, "min_y_tms": 174161, "max_y_tms": 174171 },
-        "xyz": { "min_x": 130238, "max_x": 130248, "min_y_xyz": 87972, "max_y_xyz": 87982 }
-      },
-      "wgs84_bounds": { "west": -1.145325, "south": 50.80767, "east": -1.130219, "north": 50.817215 },
-      "tile_count": 121,
-      "size_bytes": 12120064
-    },
-    {
       "filename": "solent_area_z18_p09.mbtiles",
       "zoom_range": { "min": 18, "max": 18 },
       "tile_bounds": {
@@ -234,114 +212,15 @@
       "size_bytes": 15400960
     },
     {
-      "filename": "solent_area_z18_p10.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130238, "max_x": 130259, "min_y_tms": 174172, "max_y_tms": 174183 },
-        "xyz": { "min_x": 130238, "max_x": 130259, "min_y_xyz": 87960, "max_y_xyz": 87971 }
-      },
-      "wgs84_bounds": { "west": -1.145325, "south": 50.817215, "east": -1.115112, "north": 50.827626 },
-      "tile_count": 264,
-      "size_bytes": 16498688
-    },
-    {
-      "filename": "solent_area_z18_p11.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130238, "max_x": 130259, "min_y_tms": 174184, "max_y_tms": 174194 },
-        "xyz": { "min_x": 130238, "max_x": 130259, "min_y_xyz": 87949, "max_y_xyz": 87959 }
-      },
-      "wgs84_bounds": { "west": -1.145325, "south": 50.827626, "east": -1.115112, "north": 50.837167 },
-      "tile_count": 242,
-      "size_bytes": 16859136
-    },
-    {
-      "filename": "solent_area_z18_p12.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130238, "max_x": 130248, "min_y_tms": 174195, "max_y_tms": 174205 },
-        "xyz": { "min_x": 130238, "max_x": 130248, "min_y_xyz": 87938, "max_y_xyz": 87948 }
-      },
-      "wgs84_bounds": { "west": -1.145325, "south": 50.837167, "east": -1.130219, "north": 50.846706 },
-      "tile_count": 121,
-      "size_bytes": 11530240
-    },
-    {
-      "filename": "solent_area_z18_p13.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130238, "max_x": 130248, "min_y_tms": 174206, "max_y_tms": 174216 },
-        "xyz": { "min_x": 130238, "max_x": 130248, "min_y_xyz": 87927, "max_y_xyz": 87937 }
-      },
-      "wgs84_bounds": { "west": -1.145325, "south": 50.846706, "east": -1.130219, "north": 50.856243 },
-      "tile_count": 121,
-      "size_bytes": 11665408
-    },
-    {
-      "filename": "solent_area_z18_p14.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130249, "max_x": 130259, "min_y_tms": 174195, "max_y_tms": 174205 },
-        "xyz": { "min_x": 130249, "max_x": 130259, "min_y_xyz": 87938, "max_y_xyz": 87948 }
-      },
-      "wgs84_bounds": { "west": -1.130219, "south": 50.837167, "east": -1.115112, "north": 50.846706 },
-      "tile_count": 121,
-      "size_bytes": 12460032
-    },
-    {
-      "filename": "solent_area_z18_p15.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130249, "max_x": 130259, "min_y_tms": 174206, "max_y_tms": 174216 },
-        "xyz": { "min_x": 130249, "max_x": 130259, "min_y_xyz": 87927, "max_y_xyz": 87937 }
-      },
-      "wgs84_bounds": { "west": -1.130219, "south": 50.846706, "east": -1.115112, "north": 50.856243 },
-      "tile_count": 121,
-      "size_bytes": 12558336
-    },
-    {
-      "filename": "solent_area_z18_p16.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130260, "max_x": 130281, "min_y_tms": 174125, "max_y_tms": 174136 },
-        "xyz": { "min_x": 130260, "max_x": 130281, "min_y_xyz": 88007, "max_y_xyz": 88018 }
-      },
-      "wgs84_bounds": { "west": -1.115112, "south": 50.776419, "east": -1.0849, "north": 50.786838 },
-      "tile_count": 175,
-      "size_bytes": 12410880
-    },
-    {
-      "filename": "solent_area_z18_p17.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130260, "max_x": 130270, "min_y_tms": 174137, "max_y_tms": 174147 },
-        "xyz": { "min_x": 130260, "max_x": 130270, "min_y_xyz": 87996, "max_y_xyz": 88006 }
-      },
-      "wgs84_bounds": { "west": -1.115112, "south": 50.786838, "east": -1.100006, "north": 50.796387 },
-      "tile_count": 121,
-      "size_bytes": 9797632
-    },
-    {
       "filename": "solent_area_z18_p18.mbtiles",
       "zoom_range": { "min": 18, "max": 18 },
       "tile_bounds": {
         "tms_raw": { "min_x": 130271, "max_x": 130281, "min_y_tms": 174137, "max_y_tms": 174147 },
         "xyz": { "min_x": 130271, "max_x": 130281, "min_y_xyz": 87996, "max_y_xyz": 88006 }
       },
-      "wgs84_bounds": { "west": -1.100006, "south": 50.786838, "east": -1.0849, "north": 50.796387 },
+      "wgs84_bounds": { "west": -1.100006, "south": 50.788575, "east": -1.0849, "north": 50.796387 },
       "tile_count": 121,
       "size_bytes": 12623872
-    },
-    {
-      "filename": "solent_area_z18_p19.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130260, "max_x": 130270, "min_y_tms": 174148, "max_y_tms": 174159 },
-        "xyz": { "min_x": 130260, "max_x": 130270, "min_y_xyz": 87984, "max_y_xyz": 87995 }
-      },
-      "wgs84_bounds": { "west": -1.115112, "south": 50.796387, "east": -1.100006, "north": 50.806803 },
-      "tile_count": 132,
-      "size_bytes": 11464704
     },
     {
       "filename": "solent_area_z18_p20.mbtiles",
@@ -397,204 +276,6 @@
       "wgs84_bounds": { "west": -1.035461, "south": 50.796387, "east": -1.012115, "north": 50.816348 },
       "tile_count": 391,
       "size_bytes": 19124224
-    },
-    {
-      "filename": "solent_area_z18_p25.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130260, "max_x": 130281, "min_y_tms": 174171, "max_y_tms": 174182 },
-        "xyz": { "min_x": 130260, "max_x": 130281, "min_y_xyz": 87961, "max_y_xyz": 87972 }
-      },
-      "wgs84_bounds": { "west": -1.115112, "south": 50.816348, "east": -1.0849, "north": 50.826758 },
-      "tile_count": 264,
-      "size_bytes": 20123648
-    },
-    {
-      "filename": "solent_area_z18_p26.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130260, "max_x": 130281, "min_y_tms": 174183, "max_y_tms": 174193 },
-        "xyz": { "min_x": 130260, "max_x": 130281, "min_y_xyz": 87950, "max_y_xyz": 87960 }
-      },
-      "wgs84_bounds": { "west": -1.115112, "south": 50.826758, "east": -1.0849, "north": 50.8363 },
-      "tile_count": 242,
-      "size_bytes": 17047552
-    },
-    {
-      "filename": "solent_area_z18_p27.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130260, "max_x": 130270, "min_y_tms": 174194, "max_y_tms": 174205 },
-        "xyz": { "min_x": 130260, "max_x": 130270, "min_y_xyz": 87938, "max_y_xyz": 87949 }
-      },
-      "wgs84_bounds": { "west": -1.115112, "south": 50.8363, "east": -1.100006, "north": 50.846706 },
-      "tile_count": 132,
-      "size_bytes": 10395648
-    },
-    {
-      "filename": "solent_area_z18_p28.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130271, "max_x": 130281, "min_y_tms": 174194, "max_y_tms": 174205 },
-        "xyz": { "min_x": 130271, "max_x": 130281, "min_y_xyz": 87938, "max_y_xyz": 87949 }
-      },
-      "wgs84_bounds": { "west": -1.100006, "south": 50.8363, "east": -1.0849, "north": 50.846706 },
-      "tile_count": 132,
-      "size_bytes": 12574720
-    },
-    {
-      "filename": "solent_area_z18_p29.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130260, "max_x": 130270, "min_y_tms": 174206, "max_y_tms": 174216 },
-        "xyz": { "min_x": 130260, "max_x": 130270, "min_y_xyz": 87927, "max_y_xyz": 87937 }
-      },
-      "wgs84_bounds": { "west": -1.115112, "south": 50.846706, "east": -1.100006, "north": 50.856243 },
-      "tile_count": 121,
-      "size_bytes": 11923456
-    },
-    {
-      "filename": "solent_area_z18_p30.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130271, "max_x": 130281, "min_y_tms": 174206, "max_y_tms": 174216 },
-        "xyz": { "min_x": 130271, "max_x": 130281, "min_y_xyz": 87927, "max_y_xyz": 87937 }
-      },
-      "wgs84_bounds": { "west": -1.100006, "south": 50.846706, "east": -1.0849, "north": 50.856243 },
-      "tile_count": 121,
-      "size_bytes": 12148736
-    },
-    {
-      "filename": "solent_area_z18_p31.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130318, "max_x": 130334, "min_y_tms": 174171, "max_y_tms": 174188 },
-        "xyz": { "min_x": 130318, "max_x": 130334, "min_y_xyz": 87955, "max_y_xyz": 87972 }
-      },
-      "wgs84_bounds": { "west": -1.035461, "south": 50.816348, "east": -1.012115, "north": 50.831963 },
-      "tile_count": 306,
-      "size_bytes": 21684224
-    },
-    {
-      "filename": "solent_area_z18_p32.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130318, "max_x": 130334, "min_y_tms": 174189, "max_y_tms": 174205 },
-        "xyz": { "min_x": 130318, "max_x": 130334, "min_y_xyz": 87938, "max_y_xyz": 87954 }
-      },
-      "wgs84_bounds": { "west": -1.035461, "south": 50.831963, "east": -1.012115, "north": 50.846706 },
-      "tile_count": 289,
-      "size_bytes": 22016000
-    },
-    {
-      "filename": "solent_area_z18_p33.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130335, "max_x": 130338, "min_y_tms": 174124, "max_y_tms": 174162 },
-        "xyz": { "min_x": 130335, "max_x": 130338, "min_y_xyz": 87981, "max_y_xyz": 88019 }
-      },
-      "wgs84_bounds": { "west": -1.012115, "south": 50.77555, "east": -1.006622, "north": 50.809406 },
-      "tile_count": 156,
-      "size_bytes": 6877184
-    },
-    {
-      "filename": "solent_area_z18_p34.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130388, "max_x": 130398, "min_y_tms": 174120, "max_y_tms": 174140 },
-        "xyz": { "min_x": 130388, "max_x": 130398, "min_y_xyz": 88003, "max_y_xyz": 88023 }
-      },
-      "wgs84_bounds": { "west": -0.939331, "south": 50.772076, "east": -0.924225, "north": 50.790311 },
-      "tile_count": 231,
-      "size_bytes": 13963264
-    },
-    {
-      "filename": "solent_area_z18_p35.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130399, "max_x": 130409, "min_y_tms": 174119, "max_y_tms": 174140 },
-        "xyz": { "min_x": 130399, "max_x": 130409, "min_y_xyz": 88003, "max_y_xyz": 88024 }
-      },
-      "wgs84_bounds": { "west": -0.924225, "south": 50.771208, "east": -0.909119, "north": 50.790311 },
-      "tile_count": 241,
-      "size_bytes": 15298560
-    },
-    {
-      "filename": "solent_area_z18_p36.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130388, "max_x": 130398, "min_y_tms": 174141, "max_y_tms": 174162 },
-        "xyz": { "min_x": 130388, "max_x": 130398, "min_y_xyz": 87981, "max_y_xyz": 88002 }
-      },
-      "wgs84_bounds": { "west": -0.939331, "south": 50.790311, "east": -0.924225, "north": 50.809406 },
-      "tile_count": 225,
-      "size_bytes": 11157504
-    },
-    {
-      "filename": "solent_area_z18_p37.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130399, "max_x": 130409, "min_y_tms": 174141, "max_y_tms": 174162 },
-        "xyz": { "min_x": 130399, "max_x": 130409, "min_y_xyz": 87981, "max_y_xyz": 88002 }
-      },
-      "wgs84_bounds": { "west": -0.924225, "south": 50.790311, "east": -0.909119, "north": 50.809406 },
-      "tile_count": 242,
-      "size_bytes": 12775424
-    },
-    {
-      "filename": "solent_area_z18_p38.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130335, "max_x": 130339, "min_y_tms": 174163, "max_y_tms": 174205 },
-        "xyz": { "min_x": 130335, "max_x": 130339, "min_y_xyz": 87938, "max_y_xyz": 87980 }
-      },
-      "wgs84_bounds": { "west": -1.012115, "south": 50.809406, "east": -1.005249, "north": 50.846706 },
-      "tile_count": 185,
-      "size_bytes": 10199040
-    },
-    {
-      "filename": "solent_area_z18_p39.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130389, "max_x": 130399, "min_y_tms": 174163, "max_y_tms": 174178 },
-        "xyz": { "min_x": 130389, "max_x": 130399, "min_y_xyz": 87965, "max_y_xyz": 87980 }
-      },
-      "wgs84_bounds": { "west": -0.937958, "south": 50.809406, "east": -0.922852, "north": 50.823289 },
-      "tile_count": 176,
-      "size_bytes": 13307904
-    },
-    {
-      "filename": "solent_area_z18_p40.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130400, "max_x": 130409, "min_y_tms": 174163, "max_y_tms": 174178 },
-        "xyz": { "min_x": 130400, "max_x": 130409, "min_y_xyz": 87965, "max_y_xyz": 87980 }
-      },
-      "wgs84_bounds": { "west": -0.922852, "south": 50.809406, "east": -0.909119, "north": 50.823289 },
-      "tile_count": 160,
-      "size_bytes": 10821632
-    },
-    {
-      "filename": "solent_area_z18_p41.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130389, "max_x": 130399, "min_y_tms": 174179, "max_y_tms": 174193 },
-        "xyz": { "min_x": 130389, "max_x": 130399, "min_y_xyz": 87950, "max_y_xyz": 87964 }
-      },
-      "wgs84_bounds": { "west": -0.937958, "south": 50.823289, "east": -0.922852, "north": 50.8363 },
-      "tile_count": 165,
-      "size_bytes": 11919360
-    },
-    {
-      "filename": "solent_area_z18_p42.mbtiles",
-      "zoom_range": { "min": 18, "max": 18 },
-      "tile_bounds": {
-        "tms_raw": { "min_x": 130400, "max_x": 130409, "min_y_tms": 174179, "max_y_tms": 174193 },
-        "xyz": { "min_x": 130400, "max_x": 130409, "min_y_xyz": 87950, "max_y_xyz": 87964 }
-      },
-      "wgs84_bounds": { "west": -0.922852, "south": 50.823289, "east": -0.909119, "north": 50.8363 },
-      "tile_count": 150,
-      "size_bytes": 10559488
     }
   ]
 }
