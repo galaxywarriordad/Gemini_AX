@@ -26,6 +26,9 @@ export interface SetDriftLeewayResult {
   cogDeg: number;
   sogKn: number;
   trackDeg: number;
+  setDeg: number;
+  driftKn: number;
+  leewayDeg: number;
 }
 
 export interface ShoalCouplingInput {
@@ -225,18 +228,27 @@ export function computeSetDriftLeeway({
   currentSpeedKn,
   leewayDeg = 0,
 }: SetDriftLeewayInput): SetDriftLeewayResult {
-  const trackDeg = normalize360(safeNum(hdgDeg, DEFAULT_HDG_DEG) + safeNum(leewayDeg, 0));
+  const heading = normalize360(safeNum(hdgDeg, DEFAULT_HDG_DEG));
+  const leeway = safeNum(leewayDeg, DEFAULT_LEEWAY_DEG);
+  const trackDeg = normalize360(heading + leeway);
   const stw = Math.max(0, safeNum(stwKn, 0));
-  const curDir = normalize360(safeNum(currentDirDeg, 0));
-  const curSpd = Math.max(0, safeNum(currentSpeedKn, 0));
+  const setDeg = normalize360(safeNum(currentDirDeg, DEFAULT_CURRENT_DIR_DEG));
+  const driftKn = Math.max(0, safeNum(currentSpeedKn, DEFAULT_CURRENT_SPEED_KN));
 
-  const vx = stw * Math.sin(degToRad(trackDeg)) + curSpd * Math.sin(degToRad(curDir));
-  const vy = stw * Math.cos(degToRad(trackDeg)) + curSpd * Math.cos(degToRad(curDir));
+  const vx = stw * Math.sin(degToRad(trackDeg)) + driftKn * Math.sin(degToRad(setDeg));
+  const vy = stw * Math.cos(degToRad(trackDeg)) + driftKn * Math.cos(degToRad(setDeg));
   const sogKn = +Math.hypot(vx, vy).toFixed(2);
   const cogDeg =
     Math.hypot(vx, vy) > 1e-6 ? +normalize360(radToDeg(Math.atan2(vx, vy))).toFixed(1) : trackDeg;
 
-  return { cogDeg, sogKn, trackDeg: +trackDeg.toFixed(1) };
+  return {
+    cogDeg,
+    sogKn,
+    trackDeg: +trackDeg.toFixed(1),
+    setDeg: +setDeg.toFixed(1),
+    driftKn: +driftKn.toFixed(2),
+    leewayDeg: +leeway.toFixed(1),
+  };
 }
 
 export function polarToSvg(
