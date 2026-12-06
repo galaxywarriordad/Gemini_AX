@@ -246,8 +246,8 @@ function MbtilesCropTile({
           position: 'absolute',
           left: `${tile.leftPx}px`,
           top: `${tile.topPx}px`,
-          width: `${tile.widthPx + 0.5}px`,
-          height: `${tile.heightPx + 0.5}px`,
+          width: `${tile.widthPx}px`,
+          height: `${tile.heightPx}px`,
           transform: 'translateZ(0)',
         }}
         className={`pointer-events-none object-fill ${opacityClass}`}
@@ -271,8 +271,8 @@ function MbtilesCropTile({
         position: 'absolute',
         left: `${tile.leftPx}px`,
         top: `${tile.topPx}px`,
-        width: `${tile.widthPx + 0.5}px`,
-        height: `${tile.heightPx + 0.5}px`,
+        width: `${tile.widthPx}px`,
+        height: `${tile.heightPx}px`,
         overflow: 'hidden',
         transform: 'translateZ(0)',
       }}
@@ -506,7 +506,7 @@ export function DemoChartTilesContainer({
     let cancelled = false;
     const controller = new AbortController();
     const mgr = getManager(activeLayer);
-    const fallbackDepth = activeZoom === 18 ? 1 : 2;
+    const fallbackDepth = activeZoom >= 15 ? 4 : 2;
 
     Promise.all(
       tiles.map(async (t) => {
@@ -792,8 +792,8 @@ export function DemoChartTilesContainer({
                     position: 'absolute',
                     left: `${t.leftPx}px`,
                     top: `${t.topPx}px`,
-                    width: `${t.widthPx + 0.5}px`,
-                    height: `${t.heightPx + 0.5}px`,
+                    width: `${t.widthPx}px`,
+                    height: `${t.heightPx}px`,
                     display: failed ? 'none' : 'block',
                     transform: 'translateZ(0)',
                   }}
