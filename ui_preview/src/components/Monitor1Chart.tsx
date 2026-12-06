@@ -10,10 +10,10 @@ import {
   clampNum,
   computeSafetyDepthM,
   computeUkcM,
-  DEFAULT_GUST_KN,
   cycleChartOrientation,
   DEFAULT_COG_DEG,
   DEFAULT_DEPTH_M,
+  DEFAULT_GUST_KN,
   DEFAULT_HDG_DEG,
   DEFAULT_SOG_KN,
   normalizeChartOrientation,
@@ -57,7 +57,7 @@ export interface MetOfficeOverlayData {
   tileUrlTemplate?: string | null;
 }
 
-type LayerMode = 'osm' | 'charts' | 'aerial';
+type LayerMode = 'osm' | 'aerial';
 
 interface TileCoord {
   x: number;
@@ -79,13 +79,15 @@ const SOLENT_DEFAULT_CENTER = {
   lon: -1.135,
 };
 
-const LIVE_ZOOM_STEPS = [10, 12, 14, 16, 18] as const;
+const LIVE_ZOOM_STEPS = [10, 12, 13, 14, 15, 16, 18] as const;
 type LiveZoomLevel = (typeof LIVE_ZOOM_STEPS)[number];
 
 const ZOOM_TO_SCALE_LABEL: Record<LiveZoomLevel, string> = {
   10: '1:250,000',
   12: '1:50,000',
+  13: '1:25,000',
   14: '1:12,000',
+  15: '1:8,000',
   16: '1:4,000',
   18: '1:1,500',
 };
@@ -95,20 +97,18 @@ const GRID_ROWS = 4;
 
 const LAYER_MANIFEST_URLS: Record<LayerMode, string> = {
   osm: './OSM/manifest.json',
-  charts: './charts/manifest.json',
   aerial: './aerial/manifest.json',
 };
 
 const LAYER_BASE_DIRS: Record<LayerMode, string> = {
   osm: './OSM/',
-  charts: './charts/',
   aerial: './aerial/',
 };
 
 const SQL_WASM_URL = './sql-wasm.wasm';
 
 function snapToLiveZoom(z: number): LiveZoomLevel {
-  let closest: LiveZoomLevel = LIVE_ZOOM_STEPS[1];
+  let closest: LiveZoomLevel = 12;
   let bestDiff = Math.abs(z - closest);
   for (const step of LIVE_ZOOM_STEPS) {
     const diff = Math.abs(z - step);
@@ -345,7 +345,7 @@ export function DemoChartTilesContainer({
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [errorTick, setErrorTick] = useState<number>(0);
 
-  const orientation = normalizeChartOrientation(navProfile?.orientation, 'North-Up');
+  const orientation = normalizeChartOrientation(navProfile?.orientation);
 
   const selectLayer = useCallback(
     (mode: LayerMode) => {
@@ -406,7 +406,7 @@ export function DemoChartTilesContainer({
 
   useEffect(() => {
     const controller = new AbortController();
-    const modes: LayerMode[] = ['osm', 'charts', 'aerial'];
+    const modes: LayerMode[] = ['osm', 'aerial'];
 
     Promise.all(
       modes.map(async (mode) => {
@@ -540,9 +540,9 @@ export function DemoChartTilesContainer({
     [tiles, resolvedTiles]
   );
 
-  const safetyDepthNum = computeSafetyDepthM(navProfile);
+  const safetyDepthNum = computeSafetyDepthM(navProfile?.draftM, navProfile?.bufferM);
   const safetyDepth = safetyDepthNum.toFixed(1);
-  const ukcNum = computeUkcM(telDepth, navProfile?.draftM, navProfile?.bufferM) ?? (telDepth - safetyDepthNum);
+  const ukcNum = computeUkcM(telDepth, navProfile?.draftM, navProfile?.bufferM);
   const ukcLabel = `${ukcNum >= 0 ? '+' : ''}${ukcNum.toFixed(1)}m`;
   const cogPad = String(Math.round(telCog)).padStart(3, '0');
   const hdgPad = String(Math.round(telHdg)).padStart(3, '0');
@@ -644,24 +644,13 @@ export function DemoChartTilesContainer({
             }
             className="rounded border border-[#38BDF8]/50 bg-[#0B1926] px-1.5 py-0.5 font-bold text-[#38BDF8]"
           >
-            {orientation.toUpperCase()}
+            {orientation.replace('_', '-')}
           </button>
           <button
             type="button"
             onClick={() => selectLayer('osm')}
             className={`rounded border px-1.5 py-0.5 font-semibold ${
               activeLayer === 'osm'
-                ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
-                : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
-            }`}
-          >
-            OSM
-          </button>
-          <button
-            type="button"
-            onClick={() => selectLayer('charts')}
-            className={`rounded border px-1.5 py-0.5 font-semibold ${
-              activeLayer === 'charts'
                 ? 'border-[#22C55E] bg-[#09150E] text-[#22C55E]'
                 : 'border-[#F59E0B]/30 bg-[#0D0E12] text-[#94A3B8]'
             }`}
