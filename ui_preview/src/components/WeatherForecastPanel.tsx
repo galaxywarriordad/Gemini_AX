@@ -265,7 +265,7 @@ export function resolveUnifiedTelemetry(
 
   const oldestBaro = baroHistory3h[0];
   const baroDelta3h = +(rawBaroHpa - oldestBaro).toFixed(1);
-  const baroTrend = inferBaroTrend(baroDelta3h, hw?.baroTrend ?? raw?.baroTrend);
+  const baroTrend = inferBaroTrend(baroDelta3h);
 
   const windKn = Math.max(0, safeNum(hw?.windKn ?? nav?.windKn ?? raw?.windKn, 16.0));
   const windAngleDeg = safeNum(
