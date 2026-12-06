@@ -10,11 +10,21 @@ export interface SquallRiskResult {
   baroDelta3h: number;
 }
 
-// Vessel / system default & budget constants
+// Navigation, weather & repeater defaults
 export const DEFAULT_HDG_DEG = 240;
+export const DEFAULT_COG_DEG = 242;
+export const DEFAULT_SOG_KN = 6.2;
+export const DEFAULT_DEPTH_M = 14.5;
+export const DEFAULT_WIND_KN = 16.0;
+
+// Power, water & thermal defaults
 export const DEFAULT_BATTERY_PCT = 85;
+export const DEFAULT_BATTERY_V = 13.2;
+export const DEFAULT_NET_CURRENT_A = -4.2;
+export const DEFAULT_CHARGE_SOURCE = 'SOLAR / MPPT';
 export const DEFAULT_BILGE_DRY = true;
 export const DEFAULT_FREEZER_TEMP_C = -18;
+export const DEFAULT_TANK_PCT = 78;
 export const DEFAULT_RO_PCT = 90;
 export const DEFAULT_SOLAR_W = 0;
 
