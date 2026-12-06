@@ -1,6 +1,6 @@
 Dover
 Wind
-East or northeast 3 or 4.
+East 3 or 4, veering southeast 2 to 4 later.
 Sea state
 Smooth or slight.
 Weather
@@ -9,6 +9,6 @@ Visibility
 Good, occasionally moderate at first.
 Wight
 Wind
-East or northeast 3 or 4, occasionally 5.
+East 3 or 4, occasionally 5, veering southeast 2 to 4 later.
 Sea state
 Smooth or slight.
