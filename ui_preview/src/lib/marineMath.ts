@@ -12,13 +12,48 @@ export interface SquallRiskResult {
 
 export type ChartOrientation = 'NORTH_UP' | 'HEAD_UP' | 'COURSE_UP';
 
+export interface SetDriftLeewayInput {
+  hdgDeg: number;
+  stwKn: number;
+  currentDirDeg: number;
+  currentSpeedKn: number;
+  leewayDeg?: number;
+}
+
+export interface SetDriftLeewayResult {
+  cogDeg: number;
+  sogKn: number;
+  trackDeg: number;
+}
+
+export interface ShoalCouplingInput {
+  depthM: number;
+  draftM?: number;
+  bufferM?: number;
+  squatM?: number;
+}
+
+export interface ShoalCouplingResult {
+  ukcM: number;
+  safetyDepthM: number;
+  status: 'SAFE' | 'CAUTION' | 'HAZARD';
+}
+
 export const CHART_ORIENTATIONS: readonly ChartOrientation[] = [
   'NORTH_UP',
   'HEAD_UP',
   'COURSE_UP',
 ] as const;
 
-// Navigation, weather & repeater defaults
+// Freshness & staleness thresholds (ms)
+export const GNSS_MAX_AGE_MS = 5_000;
+export const NAV_MAX_AGE_MS = 2_000;
+export const AIS_STALE_THRESHOLD_MS = 600_000;
+
+// Alert & safety thresholds
+export const CPA_ALERT_THRESHOLD_NM = 0.5;
+
+// Navigation, chart, depth & weather defaults
 export const DEFAULT_HDG_DEG = 240;
 export const DEFAULT_COG_DEG = 242;
 export const DEFAULT_SOG_KN = 6.2;
@@ -26,7 +61,10 @@ export const DEFAULT_DEPTH_M = 14.5;
 export const DEFAULT_WIND_KN = 16.0;
 export const DEFAULT_GUST_KN = 20.5;
 export const DEFAULT_DRAFT_M = 1.9;
+export const DEFAULT_BUFFER_M = 1.0;
 export const DEFAULT_SQUAT_BUFFER_M = 0.6;
+export const DEFAULT_FOUR_COLOUR_DEPTH = true;
+export const DEFAULT_SOUNDINGS_S = true;
 export const DEFAULT_CHART_ORIENTATION: ChartOrientation = 'NORTH_UP';
 
 // Power, water & thermal defaults
@@ -110,12 +148,56 @@ export function computeUkcM(
 export function computeSafetyDepthM(
   draftM = DEFAULT_DRAFT_M,
   squatBufferM = DEFAULT_SQUAT_BUFFER_M,
-  safetyMarginM = 1.0
+  safetyMarginM = DEFAULT_BUFFER_M
 ): number {
   const draft = Math.max(0, safeNum(draftM, DEFAULT_DRAFT_M));
   const buffer = Math.max(0, safeNum(squatBufferM, DEFAULT_SQUAT_BUFFER_M));
-  const margin = Math.max(0, safeNum(safetyMarginM, 1.0));
+  const margin = Math.max(0, safeNum(safetyMarginM, DEFAULT_BUFFER_M));
   return +(draft + buffer + margin).toFixed(2);
+}
+
+export function evaluateShoalCoupling({
+  depthM,
+  draftM = DEFAULT_DRAFT_M,
+  bufferM = DEFAULT_BUFFER_M,
+  squatM = DEFAULT_SQUAT_BUFFER_M,
+}: ShoalCouplingInput): ShoalCouplingResult {
+  const d = safeNum(depthM, DEFAULT_DEPTH_M);
+  const draft = Math.max(0, safeNum(draftM, DEFAULT_DRAFT_M));
+  const squat = Math.max(0, safeNum(squatM, DEFAULT_SQUAT_BUFFER_M));
+  const buffer = Math.max(0, safeNum(bufferM, DEFAULT_BUFFER_M));
+  const ukcM = +(d - (draft + squat)).toFixed(2);
+  const safetyDepthM = +(draft + squat + buffer).toFixed(2);
+
+  let status: ShoalCouplingResult['status'] = 'SAFE';
+  if (ukcM <= 0) {
+    status = 'HAZARD';
+  } else if (d < safetyDepthM) {
+    status = 'CAUTION';
+  }
+
+  return { ukcM, safetyDepthM, status };
+}
+
+export function computeSetDriftLeeway({
+  hdgDeg,
+  stwKn,
+  currentDirDeg,
+  currentSpeedKn,
+  leewayDeg = 0,
+}: SetDriftLeewayInput): SetDriftLeewayResult {
+  const trackDeg = normalize360(safeNum(hdgDeg, DEFAULT_HDG_DEG) + safeNum(leewayDeg, 0));
+  const stw = Math.max(0, safeNum(stwKn, 0));
+  const curDir = normalize360(safeNum(currentDirDeg, 0));
+  const curSpd = Math.max(0, safeNum(currentSpeedKn, 0));
+
+  const vx = stw * Math.sin(degToRad(trackDeg)) + curSpd * Math.sin(degToRad(curDir));
+  const vy = stw * Math.cos(degToRad(trackDeg)) + curSpd * Math.cos(degToRad(curDir));
+  const sogKn = +Math.hypot(vx, vy).toFixed(2);
+  const cogDeg =
+    Math.hypot(vx, vy) > 1e-6 ? +normalize360(radToDeg(Math.atan2(vx, vy))).toFixed(1) : trackDeg;
+
+  return { cogDeg, sogKn, trackDeg: +trackDeg.toFixed(1) };
 }
 
 export function polarToSvg(
