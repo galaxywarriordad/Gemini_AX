@@ -10,12 +10,24 @@ export interface SquallRiskResult {
   baroDelta3h: number;
 }
 
+export type ChartOrientation = 'NORTH_UP' | 'HEAD_UP' | 'COURSE_UP';
+
+export const CHART_ORIENTATIONS: readonly ChartOrientation[] = [
+  'NORTH_UP',
+  'HEAD_UP',
+  'COURSE_UP',
+] as const;
+
 // Navigation, weather & repeater defaults
 export const DEFAULT_HDG_DEG = 240;
 export const DEFAULT_COG_DEG = 242;
 export const DEFAULT_SOG_KN = 6.2;
 export const DEFAULT_DEPTH_M = 14.5;
 export const DEFAULT_WIND_KN = 16.0;
+export const DEFAULT_GUST_KN = 20.5;
+export const DEFAULT_DRAFT_M = 1.9;
+export const DEFAULT_SQUAT_BUFFER_M = 0.6;
+export const DEFAULT_CHART_ORIENTATION: ChartOrientation = 'NORTH_UP';
 
 // Power, water & thermal defaults
 export const DEFAULT_BATTERY_PCT = 85;
@@ -66,6 +78,44 @@ export function normalize360(deg: number): number {
 export function wrap180(deg: number): number {
   const norm = normalize360(deg);
   return norm > 180 ? norm - 360 : norm;
+}
+
+export function normalizeChartOrientation(value: unknown): ChartOrientation {
+  if (typeof value === 'string') {
+    const upper = value.toUpperCase();
+    if (upper === 'NORTH_UP' || upper === 'HEAD_UP' || upper === 'COURSE_UP') {
+      return upper;
+    }
+  }
+  return DEFAULT_CHART_ORIENTATION;
+}
+
+export function cycleChartOrientation(current: unknown): ChartOrientation {
+  const norm = normalizeChartOrientation(current);
+  const idx = CHART_ORIENTATIONS.indexOf(norm);
+  return CHART_ORIENTATIONS[(idx + 1) % CHART_ORIENTATIONS.length];
+}
+
+export function computeUkcM(
+  depthM: unknown,
+  draftM = DEFAULT_DRAFT_M,
+  squatBufferM = DEFAULT_SQUAT_BUFFER_M
+): number {
+  const d = safeNum(depthM, DEFAULT_DEPTH_M);
+  const draft = Math.max(0, safeNum(draftM, DEFAULT_DRAFT_M));
+  const buffer = Math.max(0, safeNum(squatBufferM, DEFAULT_SQUAT_BUFFER_M));
+  return +(d - (draft + buffer)).toFixed(2);
+}
+
+export function computeSafetyDepthM(
+  draftM = DEFAULT_DRAFT_M,
+  squatBufferM = DEFAULT_SQUAT_BUFFER_M,
+  safetyMarginM = 1.0
+): number {
+  const draft = Math.max(0, safeNum(draftM, DEFAULT_DRAFT_M));
+  const buffer = Math.max(0, safeNum(squatBufferM, DEFAULT_SQUAT_BUFFER_M));
+  const margin = Math.max(0, safeNum(safetyMarginM, 1.0));
+  return +(draft + buffer + margin).toFixed(2);
 }
 
 export function polarToSvg(
