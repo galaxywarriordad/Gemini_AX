@@ -103,7 +103,7 @@ export interface SliceManagerOptions {
   allowedZooms?: number[];
 }
 
-const DEFAULT_LIVE_ZOOMS = [10, 12, 14, 16, 18];
+const DEFAULT_LIVE_ZOOMS = [10, 12, 13, 14, 15, 16, 18];
 
 let sqlPromise: Promise<SqlJsStatic> | null = null;
 
@@ -299,15 +299,15 @@ export class MbtilesSliceManager {
     this.candidateCache.clear();
   }
 
-  private resolveShardUrl(url: string): string {
+  private resolveAssetUrl(relOrUrl: string): string {
     if (
-      url.startsWith('http://') ||
-      url.startsWith('https://') ||
-      url.startsWith('/')
+      relOrUrl.startsWith('http://') ||
+      relOrUrl.startsWith('https://') ||
+      relOrUrl.startsWith('/')
     ) {
-      return url;
+      return relOrUrl;
     }
-    const cleaned = url.replace(/^\.\//, '');
+    const cleaned = relOrUrl.replace(/^\.\//, '');
     return `${this.baseDirUrl}${cleaned}`;
   }
 
@@ -315,7 +315,7 @@ export class MbtilesSliceManager {
     shard: ShardIndexEntry,
     signal?: AbortSignal
   ): Promise<MbtilesSliceEntry[]> {
-    const resolvedUrl = this.resolveShardUrl(shard.url);
+    const resolvedUrl = this.resolveAssetUrl(shard.url);
     const cached = this.shardCache.get(resolvedUrl);
     if (cached) return cached;
 
@@ -399,7 +399,7 @@ export class MbtilesSliceManager {
     slice: MbtilesSliceEntry,
     signal?: AbortSignal
   ): Promise<Database | null> {
-    const sliceUrl = this.resolveShardUrl(slice.filename);
+    const sliceUrl = this.resolveAssetUrl(slice.filename);
     const existing = this.dbCache.get(sliceUrl);
     if (existing) {
       this.dbCache.delete(sliceUrl);
@@ -456,7 +456,6 @@ export class MbtilesSliceManager {
     }
     this.tileCache.set(cacheKey, result);
 
-    // Keep a generous URL pool during active panning so adjacent viewports don't hit revoked blobs
     while (this.tileCache.size > this.maxCachedUrls * 2) {
       const oldestKey = this.tileCache.keys().next().value;
       if (!oldestKey) break;
@@ -497,7 +496,9 @@ export class MbtilesSliceManager {
           const row = stmt.getAsObject() as { tile_data?: unknown };
           if (row.tile_data instanceof Uint8Array && row.tile_data.byteLength > 0) {
             const mime = detectImageMime(row.tile_data);
-            return URL.createObjectURL(new Blob([row.tile_data], { type: mime }));
+            const copy = new Uint8Array(row.tile_data.byteLength);
+            copy.set(row.tile_data);
+            return URL.createObjectURL(new Blob([copy], { type: mime }));
           }
         }
       } finally {
