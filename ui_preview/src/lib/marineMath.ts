@@ -12,6 +12,8 @@ export interface SquallRiskResult {
 
 export type ChartOrientation = 'NORTH_UP' | 'HEAD_UP' | 'COURSE_UP';
 
+export type BaroTrendDirection = 'RISING_FAST' | 'RISING' | 'STEADY' | 'FALLING' | 'FALLING_FAST';
+
 export interface SetDriftLeewayInput {
   hdgDeg: number;
   stwKn: number;
@@ -56,6 +58,8 @@ export const DEFAULT_TELEMETRY_STALE_MS = 15_000;
 export const CPA_ALERT_THRESHOLD_NM = 0.5;
 export const TCPA_ALERT_THRESHOLD_SEC = 300;
 export const MIN_SAFE_UKC_M = 1.5;
+export const LOW_BATTERY_THRESHOLD_V = 12.2;
+export const LOW_SOC_THRESHOLD_PCT = 25;
 
 // Navigation, chart, depth & weather defaults
 export const DEFAULT_HDG_DEG = 240;
@@ -142,6 +146,15 @@ export function knotsToMps(kn: unknown): number {
 
 export function mpsToKnots(mps: unknown): number {
   return +(Math.max(0, safeNum(mps, 0)) / 0.514444).toFixed(2);
+}
+
+export function inferBaroTrend(delta3h: unknown): BaroTrendDirection {
+  const d = safeNum(delta3h, 0);
+  if (d >= 3.0) return 'RISING_FAST';
+  if (d >= 1.0) return 'RISING';
+  if (d <= -3.0) return 'FALLING_FAST';
+  if (d <= -1.0) return 'FALLING';
+  return 'STEADY';
 }
 
 export function normalizeChartOrientation(value: unknown): ChartOrientation {
