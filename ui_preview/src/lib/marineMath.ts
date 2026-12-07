@@ -14,6 +14,81 @@ export type ChartOrientation = 'NORTH_UP' | 'HEAD_UP' | 'COURSE_UP';
 
 export type BaroTrendDirection = 'RISING_FAST' | 'RISING' | 'STEADY' | 'FALLING' | 'FALLING_FAST';
 
+export type DatumReference =
+  | 'CHART_DATUM_LAT'
+  | 'MSL'
+  | 'LOCAL_DATUM'
+  | 'UNVERIFIED';
+
+export type ShoalStatus = 'SAFE' | 'CAUTION' | 'HAZARD';
+
+export interface VerticalDatumInput {
+  /**
+   * Offset in meters from Chart Datum (LAT) to the harmonic model reference.
+   * Signed POSITIVE when the harmonic reference sits ABOVE Chart Datum (e.g., MSL > LAT).
+   * Zero when already referenced to Chart Datum (LAT).
+   */
+  datumOffsetM?: number;
+  datumRef: DatumReference;
+}
+
+export interface SounderDepthInput {
+  /** Raw depth reading reported by the echo sounder in meters. */
+  rawSounderDepthM: unknown;
+  /**
+   * Distance in meters from the static waterline down to the transducer face.
+   * Positive when transducer is below waterline.
+   */
+  transducerBelowWaterlineM?: number;
+  /**
+   * Set true if the sounder is already configured to output clearance below keel
+   * rather than below transducer face.
+   */
+  isBelowKeel?: boolean;
+  /** Vessel static draft in meters (waterline to lowest keel point). */
+  vesselDraftM?: number;
+}
+
+export interface SounderDepthResult {
+  depthBelowWaterlineM: number;
+  ukcFromSounderM: number;
+  warnings: string[];
+}
+
+export interface TideAdjustedUkcInput {
+  /** Charted depth referenced to Chart Datum (LAT), in meters (positive downward). */
+  chartedDepthLatM: unknown;
+  /** Predicted astronomical tide height in meters relative to the harmonic model datum. */
+  astroHeightM: unknown;
+  /** Optional meteorological surge / barometric offset in meters (positive = higher water). */
+  surgeOffsetM?: unknown;
+  /** Vertical datum metadata for aligning astroHeightM with Chart Datum (LAT). */
+  datum: VerticalDatumInput;
+  /** Vessel static draft in meters (waterline to lowest keel point). */
+  draftM?: number;
+  /** Dynamic hydrodynamic squat allowance in meters (default DEFAULT_SQUAT_BUFFER_M). */
+  squatM?: number;
+  /** Minimum desired safety clearance margin under keel+squat in meters (default DEFAULT_BUFFER_M). */
+  bufferM?: number;
+}
+
+export interface TideAdjustedUkcResult {
+  /** Aligned height of tide above Chart Datum (LAT) in meters. */
+  tideAboveLatM: number;
+  /** Effective water depth below static waterline in meters. */
+  depthBelowWaterlineM: number;
+  /** Under-keel clearance in meters: depthBelowWaterlineM - (draftM + squatM). */
+  ukcM: number;
+  /** Minimum safe water depth below waterline in meters: draftM + squatM + bufferM. */
+  safetyDepthM: number;
+  /** Net margin above safetyDepthM in meters (ukcM - bufferM). */
+  marginAboveBufferM: number;
+  /** Hard safety classification aligned with evaluateShoalCoupling. */
+  status: ShoalStatus;
+  /** Explicit advisory/warning notes (e.g., UNVERIFIED datum fallback). */
+  warnings: string[];
+}
+
 export interface SetDriftLeewayInput {
   hdgDeg: number;
   stwKn: number;
@@ -41,7 +116,7 @@ export interface ShoalCouplingInput {
 export interface ShoalCouplingResult {
   ukcM: number;
   safetyDepthM: number;
-  status: 'SAFE' | 'CAUTION' | 'HAZARD';
+  status: ShoalStatus;
 }
 
 export const CHART_ORIENTATIONS: readonly ChartOrientation[] = [
@@ -73,6 +148,7 @@ export const DEFAULT_LEEWAY_DEG = 0;
 export const DEFAULT_CURRENT_DIR_DEG = 120;
 export const DEFAULT_CURRENT_SPEED_KN = 0.8;
 export const DEFAULT_DEPTH_M = 14.5;
+export const DEFAULT_TRANSDUCER_BELOW_WL_M = 0;
 export const DEFAULT_WIND_KN = 16.0;
 export const DEFAULT_WIND_DIR_DEG = 225;
 export const DEFAULT_GUST_KN = 20.5;
@@ -176,6 +252,86 @@ export function cycleChartOrientation(current: unknown): ChartOrientation {
   return CHART_ORIENTATIONS[(idx + 1) % CHART_ORIENTATIONS.length];
 }
 
+/**
+ * Resolves a live echo-sounder reading into depth below static waterline without
+ * double-counting transducer offset or mixing in astronomical tide height.
+ */
+export function resolveDepthBelowWaterlineM({
+  rawSounderDepthM,
+  transducerBelowWaterlineM = DEFAULT_TRANSDUCER_BELOW_WL_M,
+  isBelowKeel = false,
+  vesselDraftM = DEFAULT_DRAFT_M,
+}: SounderDepthInput): SounderDepthResult {
+  const warnings: string[] = [];
+  const rawDepth = safeNum(rawSounderDepthM, Number.NaN);
+  const xducerBelowWl = Math.max(0, safeNum(transducerBelowWaterlineM, DEFAULT_TRANSDUCER_BELOW_WL_M));
+  const draft = Math.max(0, safeNum(vesselDraftM, DEFAULT_DRAFT_M));
+
+  if (!Number.isFinite(rawDepth) || rawDepth < 0) {
+    warnings.push('Invalid or negative rawSounderDepthM; defaulting depthBelowWaterlineM to 0.');
+    return {
+      depthBelowWaterlineM: 0,
+      ukcFromSounderM: +(-draft).toFixed(2),
+      warnings,
+    };
+  }
+
+  const depthBelowWaterlineM = isBelowKeel
+    ? +(rawDepth + draft).toFixed(2)
+    : +(rawDepth + xducerBelowWl).toFixed(2);
+
+  const ukcFromSounderM = +(depthBelowWaterlineM - draft).toFixed(2);
+
+  return {
+    depthBelowWaterlineM,
+    ukcFromSounderM,
+    warnings,
+  };
+}
+
+/**
+ * Aligns astronomical tide height from its model datum to Chart Datum (LAT)
+ * using datumOffsetM (signed positive when model datum sits above LAT).
+ */
+export function alignTideToChartDatumLatM(
+  astroHeightM: unknown,
+  datum: VerticalDatumInput,
+  surgeOffsetM: unknown = 0
+): {
+  tideAboveLatM: number;
+  effectiveDatumOffsetM: number;
+  warnings: string[];
+} {
+  const warnings: string[] = [];
+  const astro = safeNum(astroHeightM, 0);
+  const surge = safeNum(surgeOffsetM, 0);
+  const rawOffset = safeNum(datum?.datumOffsetM, 0);
+  const datumRef: DatumReference = datum?.datumRef ?? 'UNVERIFIED';
+
+  if (datumRef === 'UNVERIFIED') {
+    warnings.push(
+      'Datum reference is UNVERIFIED; forcing datumOffsetM to 0 and elevating minimum status to CAUTION.'
+    );
+    return {
+      tideAboveLatM: +(astro + surge).toFixed(2),
+      effectiveDatumOffsetM: 0,
+      warnings,
+    };
+  }
+
+  if (datumRef === 'CHART_DATUM_LAT' && Math.abs(rawOffset) > 1e-6) {
+    warnings.push(
+      `datumRef is CHART_DATUM_LAT but non-zero datumOffsetM (${rawOffset}m) was supplied; applying offset explicitly.`
+    );
+  }
+
+  return {
+    tideAboveLatM: +(astro + rawOffset + surge).toFixed(2),
+    effectiveDatumOffsetM: rawOffset,
+    warnings,
+  };
+}
+
 export function computeUkcM(
   depthM: unknown,
   draftM = DEFAULT_DRAFT_M,
@@ -211,7 +367,7 @@ export function evaluateShoalCoupling({
   const ukcM = +(d - (draft + squat)).toFixed(2);
   const safetyDepthM = +(draft + squat + buffer).toFixed(2);
 
-  let status: ShoalCouplingResult['status'] = 'SAFE';
+  let status: ShoalStatus = 'SAFE';
   if (ukcM <= 0) {
     status = 'HAZARD';
   } else if (d < safetyDepthM) {
@@ -219,6 +375,54 @@ export function evaluateShoalCoupling({
   }
 
   return { ukcM, safetyDepthM, status };
+}
+
+/**
+ * Computes tide-adjusted depth below waterline and Under-Keel Clearance (UKC)
+ * from a datum-referenced chart sounding (LAT) and predicted tide/surge.
+ * Delegates classification to evaluateShoalCoupling for threshold parity.
+ */
+export function evaluateTideAdjustedUkc({
+  chartedDepthLatM,
+  astroHeightM,
+  surgeOffsetM = 0,
+  datum,
+  draftM = DEFAULT_DRAFT_M,
+  squatM = DEFAULT_SQUAT_BUFFER_M,
+  bufferM = DEFAULT_BUFFER_M,
+}: TideAdjustedUkcInput): TideAdjustedUkcResult {
+  const warnings: string[] = [];
+  const chartedDepth = Math.max(0, safeNum(chartedDepthLatM, 0));
+  const buffer = Math.max(0, safeNum(bufferM, DEFAULT_BUFFER_M));
+  const datumRef: DatumReference = datum?.datumRef ?? 'UNVERIFIED';
+
+  const aligned = alignTideToChartDatumLatM(astroHeightM, { ...datum, datumRef }, surgeOffsetM);
+  warnings.push(...aligned.warnings);
+
+  const depthBelowWaterlineM = +(chartedDepth + aligned.tideAboveLatM).toFixed(2);
+  const shoal = evaluateShoalCoupling({
+    depthM: depthBelowWaterlineM,
+    draftM,
+    bufferM: buffer,
+    squatM,
+  });
+
+  const marginAboveBufferM = +(shoal.ukcM - buffer).toFixed(2);
+  let status: ShoalStatus = shoal.status;
+
+  if (datumRef === 'UNVERIFIED' && status === 'SAFE') {
+    status = 'CAUTION';
+  }
+
+  return {
+    tideAboveLatM: aligned.tideAboveLatM,
+    depthBelowWaterlineM,
+    ukcM: shoal.ukcM,
+    safetyDepthM: shoal.safetyDepthM,
+    marginAboveBufferM,
+    status,
+    warnings,
+  };
 }
 
 export function computeSetDriftLeeway({
