@@ -56,7 +56,10 @@ export interface SounderDepthResult {
 }
 
 export interface TideAdjustedUkcInput {
-  /** Charted depth referenced to Chart Datum (LAT), in meters (positive downward). */
+  /**
+   * Charted depth referenced to Chart Datum (LAT), in meters (positive downward;
+   * negative values represent drying heights above Chart Datum).
+   */
   chartedDepthLatM: unknown;
   /** Predicted astronomical tide height in meters relative to the harmonic model datum. */
   astroHeightM: unknown;
@@ -75,7 +78,7 @@ export interface TideAdjustedUkcInput {
 export interface TideAdjustedUkcResult {
   /** Aligned height of tide above Chart Datum (LAT) in meters. */
   tideAboveLatM: number;
-  /** Effective water depth below static waterline in meters. */
+  /** Effective water depth below static waterline in meters (clamped >= 0). */
   depthBelowWaterlineM: number;
   /** Under-keel clearance in meters: depthBelowWaterlineM - (draftM + squatM). */
   ukcM: number;
@@ -380,7 +383,8 @@ export function evaluateShoalCoupling({
 /**
  * Computes tide-adjusted depth below waterline and Under-Keel Clearance (UKC)
  * from a datum-referenced chart sounding (LAT) and predicted tide/surge.
- * Delegates classification to evaluateShoalCoupling for threshold parity.
+ * Preserves negative chartedDepthLatM (drying heights above LAT) before clamping
+ * physical water depth below waterline at 0.
  */
 export function evaluateTideAdjustedUkc({
   chartedDepthLatM,
@@ -392,14 +396,15 @@ export function evaluateTideAdjustedUkc({
   bufferM = DEFAULT_BUFFER_M,
 }: TideAdjustedUkcInput): TideAdjustedUkcResult {
   const warnings: string[] = [];
-  const chartedDepth = Math.max(0, safeNum(chartedDepthLatM, 0));
+  const chartedDepth = safeNum(chartedDepthLatM, 0);
   const buffer = Math.max(0, safeNum(bufferM, DEFAULT_BUFFER_M));
   const datumRef: DatumReference = datum?.datumRef ?? 'UNVERIFIED';
 
   const aligned = alignTideToChartDatumLatM(astroHeightM, { ...datum, datumRef }, surgeOffsetM);
   warnings.push(...aligned.warnings);
 
-  const depthBelowWaterlineM = +(chartedDepth + aligned.tideAboveLatM).toFixed(2);
+  const rawDepthBelowWaterlineM = chartedDepth + aligned.tideAboveLatM;
+  const depthBelowWaterlineM = +Math.max(0, rawDepthBelowWaterlineM).toFixed(2);
   const shoal = evaluateShoalCoupling({
     depthM: depthBelowWaterlineM,
     draftM,
