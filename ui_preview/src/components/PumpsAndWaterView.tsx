@@ -12,14 +12,14 @@ import {
   RO_LOAD_W_AT_12V8,
   safeNum,
   TYPICAL_QUIET_OFFSHORE_WH_DAY,
-  UK_SOLAR_YIELD_MAX,
-  UK_SOLAR_YIELD_MIN,
   USABLE_BANK_WH_80_DOD,
 } from '@/lib/marineMath';
 import type { TelemetryState } from '@/types/marineUi';
 
 const FREEZER_ECO_W = 45;
 const COOLBOX_W = 0;
+const EFFECTIVE_PEAK_SUN_HOURS = 3.8;
+const MPPT_SYSTEM_EFFICIENCY = 0.88;
 
 export function PumpsAndWaterView({
   telemetry,
@@ -61,10 +61,10 @@ export function PumpsAndWaterView({
   const baroDelta3h = +(baroHpa - safeNum(hist3h[0], baroHpa)).toFixed(1);
 
   const remainingWh = Math.round((clampNum(batteryPct, 0, 100) / 100) * USABLE_BANK_WH_80_DOD);
-  const solarRatio = clampNum(Math.max(0, solarW) / 280, 0, 1.15);
-  const yieldWhPerW =
-    UK_SOLAR_YIELD_MIN + solarRatio * (UK_SOLAR_YIELD_MAX - UK_SOLAR_YIELD_MIN);
-  const estDailySolarWh = Math.round(280 * yieldWhPerW * (0.45 + 0.55 * solarRatio));
+  const activeSolarW = Math.max(0, solarW);
+  const estDailySolarWh = Math.round(
+    activeSolarW * EFFECTIVE_PEAK_SUN_HOURS * MPPT_SYSTEM_EFFICIENCY
+  );
   const roDrawW = roPct > 0 ? Math.round((roPct / 100) * RO_LOAD_W_AT_12V8) : 0;
   const estDailyLoadWh = Math.round(
     TYPICAL_QUIET_OFFSHORE_WH_DAY + (roPct > 0 ? 180 : 0)
