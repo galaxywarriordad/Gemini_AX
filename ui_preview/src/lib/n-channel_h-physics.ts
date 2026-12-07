@@ -7,7 +7,6 @@ import {
   DEFAULT_WIND_KN,
   degToRad,
   normalize360,
-  radToDeg,
   safeNum,
   wrap180,
 } from './marineMath';
@@ -123,7 +122,7 @@ export function haversineNm(
     Math.cos(rLat1) * Math.cos(rLat2) * Math.sin(dLon / 2) ** 2;
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
 
-  return +(EARTH_RADIUS_NM * radToDeg(c) * (Math.PI / 180)).toFixed(2);
+  return +(EARTH_RADIUS_NM * c).toFixed(2);
 }
 
 /**
