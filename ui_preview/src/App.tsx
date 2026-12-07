@@ -39,6 +39,13 @@ import {
   type TelemetryState,
 } from '@/types/marineUi';
 
+function formatTideStatusLabel(status?: string): string {
+  if (!status || status === 'UnverifiedMissingData') {
+    return 'UNVERIFIED';
+  }
+  return status.replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase();
+}
+
 function App() {
   const [nav, setNav] = useState('Overview');
   const [secondary, setSecondary] = useState('Main');
@@ -258,6 +265,7 @@ function App() {
     tideStatus: telemetry.tideStatus,
   });
   const tideVerified = telemetry.tideStatus === 'Verified';
+  const tideLabel = formatTideStatusLabel(telemetry.tideStatus);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#090A0D] font-sans text-[13px] text-[#F59E0B] tabular-nums">
@@ -446,7 +454,7 @@ function App() {
                     : 'border-[#F59E0B]/60 bg-[#261B0A] text-[#F59E0B]'
                 }`}
               >
-                TIDE: {telemetry.tideStatus}
+                TIDE: {tideLabel}
               </span>
             </div>
           </div>
