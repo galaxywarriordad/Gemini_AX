@@ -1,14 +1,14 @@
 The general synopsis for UK
-At 070000UTC, low 52 north 31 west 991 expected 59 north 24 west 1006 by 080000UTC. Low 42 north 47 west 984 expected 46 north 42 west 980 by same time. High 47 north 14 east 1043 expected 47 north 04 west 1040 by that time
-Issued at: 08:00 (UTC) on Mon 07 Dec 2026.
-For the period 08:00 (UTC) on Mon 07 Dec 2026 to 08:00 (UTC) on Tue 08 Dec 2026.
+At 071200UTC, low 55 north 29 west 998 expected 63 north 23 west 1004 by 081200UTC. Low 45 north 43 west 978 expected 47 north 39 west 987 by same time. New low, moving steadily east, expected 74 north 09 west 1001 by that time. High 63 north 08 west 1033 dissipating
+Issued at: 20:00 (UTC) on Mon 07 Dec 2026.
+For the period 20:00 (UTC) on Mon 07 Dec 2026 to 20:00 (UTC) on Tue 08 Dec 2026.
 High seas forecast and storm warnings map
 iHigh seas forecast and storm warnings explained
 Sole
 Wind
-Southeasterly 3 to 5, veering southwesterly in west but becoming variable 2 to 4 in east.
+Southerly 3 to 5, becoming variable 2 to 4.
 Sea state
-Rough at first in west, otherwise slight or moderate.
+Moderate or rough, becoming moderate, then occasionally slight later in east.
 Weather
 Occasional drizzle.
 Visibility
