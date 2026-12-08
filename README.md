@@ -43,7 +43,7 @@ Rather than treating low-level state machines, ring buffers, and Merkle epochs a
 * **Mode 4 (`ax.mode=marine`, `2:3:1` \+ `Cubie A5E`):** `Core 0` `SCHED_FIFO 80` crew/bridge audio alerts & `FLAC_AX` on `JCALLY JM6 Pro` \-\> `3.5 mm` AUX to cabin speakers (`/run/lock/ax-dac.lock`); `Core 1` `UHD 630` KMS/DRM (`OpenCPN` / `AvNav`), `QSV` video (`mpv --hwdec=qsv`), status/stale/alert banners (`P05` / `AutomatedP8` off-grid mapplot cap); `Cores 2–4` `Signal K` (`127.0.0.1` \+ auth \+ plugin lockdown), NMEA 0183/2000, AIS, DSC, NAVTEX, EGC, `Pypilot` (when windvane inactive & armed), docked provisioning/meal planner, and freezer RO compressor hold; `Core 5` VBUS-isolated touch HID (`HTNZIR HD156`, cabin-only), persistent `udev` aliases, and `AX_STM` WAL (`sync` pre-`S3`).  
 * **Vault, `EROFS` Gate & `6–12h` USB Transfer:** Derives `AES-256-GCM` keys via RFC 5869 `EVP_PKEY_HKDF` (`HKDF-SHA256`) bound to `/mnt/ax-ltm` USB parent serial (`/sys/dev/block/<major>:<minor>/../device/serial`), `32-byte` `vault.salt`, and `"piccolo-ax-gemini-oauth-v3.2"`, storing secrets in `mlock()`\-pinned `LockedSecretBuffer` scrubbed via `OPENSSL_cleanse()` with least-privilege Workspace scopes (`drive.file`, `drive.appdata`, `sheets`, `documents.readonly`, `generative-language.retriever`). Enforces `<= 512 MB` (`<= 524,288 KB`) `toram` `EROFS` (`output/images/batocera/boot/batocera`), keeps `Tier 1` (`AX_STM`) on RAM/SSD, and sorts/transfers `Tier 2` (`AX_MTM` / `AX_LTM`) to USB **every 6–12 hours** and **before any potential power down or `S3` suspend** via `usb_wear_gate.hpp`.
   
-![enclosure](Enclosure.jpg)
+![enclosure](images/Enclosure.jpg)
 ---
 
 ## 4\. Dual-Node Edge Intelligence & Low-Power Main-AI Companion (`Radxa Cubie A5E` \+ `Z370`)
