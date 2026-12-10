@@ -1,14 +1,14 @@
 The general synopsis for UK
-At 091200UTC, low 60 north 32 west 999 expected 62 north 40 west 997 by 101200UTC. Low 41 north 45 west 1014 expected 48 north 34 west 1012 by same time. Low 70 north 09 east 975 expected 65 north 09 east 977 by that time. at 091200UTC, high 66 north 18 west 1026 expected 64 north 17 west 1018 by 101200UTC
-Issued at: 20:00 (UTC) on Wed 09 Dec 2026.
-For the period 20:00 (UTC) on Wed 09 Dec 2026 to 20:00 (UTC) on Thu 10 Dec 2026.
+At 101200UTC, lows 66 north 08 east 981 and 62 north 40 west 997 and losing their identities by 111200UTC. High 42 north 17 west 1034 expected 43 north 15 west 1031 by same time. New lows expected 53 north 13 west 1020 and 61 north 20 west 1008 by that time. at 101200UTC, low 49 north 33 west 1013 expected 56 north 24 west 1010 by 111200UTC. Low 56 north 58 west 987 expected 58 north 47 west 996 by same time
+Issued at: 20:00 (UTC) on Thu 10 Dec 2026.
+For the period 20:00 (UTC) on Thu 10 Dec 2026 to 20:00 (UTC) on Fri 11 Dec 2026.
 High seas forecast and storm warnings map
 iHigh seas forecast and storm warnings explained
 Sole
 Wind
-West or southwest, veering northwest later, 4 to 6.
+Northwesterly 4 to 6, backing westerly 3 to 5.
 Sea state
 Moderate or rough.
 Weather
-Rain or showers.
+Rain.
 Visibility
