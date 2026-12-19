@@ -1,14 +1,14 @@
 The general synopsis for UK
-At 181200UTC, low 57 north 27 west 960 expected Ireland 968 by 191200UTC. Low 59 north 12 west 969 losing its identity by same time. New lows expected 68 north 03 west 974, 52 north 47 west 998 and 64 north 33 west 998 by that time. at 181200UTC, high 46 north 48 west 1029 expected 40 north 29 west 1034 by 191200UTC
-Issued at: 20:00 (UTC) on Fri 18 Dec 2026.
-For the period 20:00 (UTC) on Fri 18 Dec 2026 to 20:00 (UTC) on Sat 19 Dec 2026.
+At 190000UTC, low 56 north 14 west 960 expected 50 north 00 east 979 by 200000UTC. New lows expected 71 north 03 west 976 and 65 north 30 west 1002 by same time. Low 54 north 20 west 961 losing its identity
+Issued at: 08:00 (UTC) on Sat 19 Dec 2026.
+For the period 08:00 (UTC) on Sat 19 Dec 2026 to 08:00 (UTC) on Sun 20 Dec 2026.
 High seas forecast and storm warnings map
 iHigh seas forecast and storm warnings explained
 Sole
 Storm warning
-Issued: 20:00 (UTC) on Fri 18 Dec 2026
-At 181200UTC, low 57 north 27 west 960 expected Ireland 968 by 191200UTC. Winds will reach storm force 10 within 250 and 550 miles of the centre in the southern and southwestern quadrants of the low and violent storm force 11 between 250 and 400 miles of the centre in the southwestern quadrant until 190700UTC. Finally, winds will reach storm force 10 in the southwestern quadrant within 250 and 550 miles from the centre for the rest of the forecast period.
+Issued: 08:00 (UTC) on Sat 19 Dec 2026
+At 190000UTC, low 56 north 14 west 960 expected 50 north 00 east 979 by 200000UTC. Northwesterly winds will continue to reach storm force 10 in the eastern half of East Central Section until 191700UTC. Northwesterly winds will also reach storm force 10 in both the southwestern half of Shannon and the western half of Sole until 192200UTC.
 Wind
-Westerly or southwesterly 7 to severe gale 9, becoming cyclonic gale 8 to storm 10.
+West or southwest veering northwest, gale 8 to storm 10, decreasing 7 at times.
 Sea state
-Very rough or high, becoming high or very high.
+High or very high, occasionally phenomenal at first in west.
