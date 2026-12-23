@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.3.0",
-  "fetchedAtUtc": "2026-12-22T23:25:55Z",
+  "fetchedAtUtc": "2026-12-23T06:22:07Z",
   "syncTier": "bulletins",
   "schedulePolicy": {
     "fastMinutes": 15,
@@ -10,8 +10,8 @@
     "preDepartureFullCheck": true
   },
   "transferStats": {
-    "wireBytes": 311415,
-    "wireKiB": 304.12,
+    "wireBytes": 311295,
+    "wireKiB": 304.0,
     "gzipRequested": true
   },
   "geoContext": {
@@ -269,37 +269,37 @@
       "label": "Inshore Waters",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/inshore-waters-forecast",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-22T23:25:50Z",
-      "lastAttemptUtc": "2026-12-22T23:25:50Z",
+      "fetchedAtUtc": "2026-12-23T06:22:05Z",
+      "lastAttemptUtc": "2026-12-23T06:22:05Z",
       "maxAgeMin": 420,
-      "wireBytes": 37430,
+      "wireBytes": 37194,
       "changed": true,
-      "digest": "503c3b3e51334524",
+      "digest": "e223e0852ded0a6f",
       "localFile": "ukmo_cache/bulletin_inshore.txt",
       "lines": [
         "Gibraltar Point to North Foreland (5)",
         "Strong winds are forecast",
         "24 hour forecast:",
         "Wind",
-        "Southwesterly 4 or 5, increasing 6 at times.",
+        "Southwesterly 5 or 6.",
         "Sea state",
         "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate.",
         "Weather",
-        "Rain for a time.",
+        "Rain at first.",
         "Visibility",
-        "Good, occasionally moderate.",
+        "Good, occasionally moderate at first.",
         "Outlook for the following 24 hours:",
         "Wind",
-        "Southwesterly 4 or 5, increasing 6 at times."
+        "Southwesterly 4 to 6."
       ],
       "parsed": {
         "timing": {
-          "issuedAtUtc": "2026-12-23T00:01:00Z",
-          "validFromUtc": "2026-12-23T00:00:00Z",
-          "validToUtc": "2026-12-24T00:00:00Z",
-          "windowLabel": "00:00 UTC Wed 23 Dec 2026 to 00:00 UTC Thu 24 Dec 2026"
+          "issuedAtUtc": "2026-12-23T06:00:00Z",
+          "validFromUtc": "2026-12-23T06:00:00Z",
+          "validToUtc": "2026-12-24T06:00:00Z",
+          "windowLabel": "06:00 UTC Wed 23 Dec 2026 to 06:00 UTC Thu 24 Dec 2026"
         },
-        "generalSynopsis": "General situation On Wednesday, a band of rain will clear eastwards across the United Kingdom with further rain and squally showers affecting northern parts through the day. It will be a mostly fine day across much of England and Wales. Thursday will see further spells of rain move into western parts of the United Kingdom. Issued at: 00:01 (UTC) on Wed 23 Dec 2026. For coastal areas up to 12 miles offshore for the pe",
+        "generalSynopsis": "General situation On Wednesday, a band of patchy rain will clear eastwards during the morning, with further rain and squally showers affecting northern parts through the rest of the day. Issued at: 06:00 (UTC) on Wed 23 Dec 2026. For coastal areas up to 12 miles offshore for the period 06:00 (UTC) on Wed 23 Dec 2026 to 06:00 (UTC) on Thu 24 Dec 2026",
         "warnings": {
           "hasWarning": true,
           "severity": "STRONG_WIND",
@@ -307,9 +307,10 @@
             "Strong wind / Squalls"
           ],
           "affectedAreas": [
-            "Forth"
+            "Lyme Regis to Selsey Bill",
+            "Thames"
           ],
-          "headline": "STRONG_WIND F4-5 \u00b7 Forth"
+          "headline": "STRONG_WIND F4-6 \u00b7 Lyme Regis to Selsey Bill, Thames"
         },
         "areas": {
           "Lyme Regis to Selsey Bill": {
@@ -317,53 +318,7 @@
             "scopeUsed": "ADJACENT_REGION",
             "sourceAreaLabel": "Thames",
             "fallbackApplied": true,
-            "windSummary": "Outlook for the following 24 hours: Wind Southwesterly 4 or 5, increasing 6 at times.",
-            "windDir": "SW",
-            "forceMin": 4,
-            "forceMax": 5,
-            "shift": {
-              "type": null,
-              "raw": null
-            },
-            "gustNote": null,
-            "seaState": "Moderate",
-            "seaStateRaw": "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate.",
-            "weatherTags": [
-              "Rain"
-            ],
-            "weatherRaw": "weather rain for a time.",
-            "visibility": "Moderate",
-            "visibilityRaw": "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate."
-          },
-          "Thames": {
-            "hasCoreData": true,
-            "scopeUsed": "EXACT_AREA",
-            "sourceAreaLabel": "Thames",
-            "fallbackApplied": false,
-            "windSummary": "Outlook for the following 24 hours: Wind Southwesterly 4 or 5, increasing 6 at times.",
-            "windDir": "SW",
-            "forceMin": 4,
-            "forceMax": 5,
-            "shift": {
-              "type": null,
-              "raw": null
-            },
-            "gustNote": null,
-            "seaState": "Moderate",
-            "seaStateRaw": "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate.",
-            "weatherTags": [
-              "Rain"
-            ],
-            "weatherRaw": "weather rain for a time.",
-            "visibility": "Moderate",
-            "visibilityRaw": "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate."
-          },
-          "Forth": {
-            "hasCoreData": true,
-            "scopeUsed": "EXACT_AREA",
-            "sourceAreaLabel": "Forth",
-            "fallbackApplied": false,
-            "windSummary": "Outlook for the following 24 hours: Wind Southwest 4 to 6.",
+            "windSummary": "Outlook for the following 24 hours: Wind Southwesterly 4 to 6.",
             "windDir": "SW",
             "forceMin": 4,
             "forceMax": 6,
@@ -373,14 +328,59 @@
             },
             "gustNote": null,
             "seaState": "Moderate",
-            "seaStateRaw": "Slight or moderate, but smooth or slight in firths of Tay and Forth.",
+            "seaStateRaw": "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate.",
             "weatherTags": [
-              "Showers",
               "Rain"
             ],
-            "weatherRaw": "weather rain or showers.",
-            "visibility": "Poor",
-            "visibilityRaw": "Visibility Good, occasionally poor."
+            "weatherRaw": "weather rain at first.",
+            "visibility": "Moderate",
+            "visibilityRaw": "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate."
+          },
+          "Thames": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Thames",
+            "fallbackApplied": false,
+            "windSummary": "Outlook for the following 24 hours: Wind Southwesterly 4 to 6.",
+            "windDir": "SW",
+            "forceMin": 4,
+            "forceMax": 6,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": null,
+            "seaState": "Moderate",
+            "seaStateRaw": "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate.",
+            "weatherTags": [
+              "Rain"
+            ],
+            "weatherRaw": "weather rain at first.",
+            "visibility": "Moderate",
+            "visibilityRaw": "Smooth or slight in Thames estuary and the wash, but elsewhere slight or moderate."
+          },
+          "Forth": {
+            "hasCoreData": true,
+            "scopeUsed": "EXACT_AREA",
+            "sourceAreaLabel": "Forth",
+            "fallbackApplied": false,
+            "windSummary": null,
+            "windDir": null,
+            "forceMin": null,
+            "forceMax": null,
+            "shift": {
+              "type": null,
+              "raw": null
+            },
+            "gustNote": null,
+            "seaState": "Moderate",
+            "seaStateRaw": "Slight or moderate, occasionally smooth in firths of Tay and Forth.",
+            "weatherTags": [
+              "Rain"
+            ],
+            "weatherRaw": "weather occasional rain.",
+            "visibility": "Moderate",
+            "visibilityRaw": "Slight or moderate, occasionally smooth in firths of Tay and Forth."
           }
         }
       }
@@ -390,37 +390,37 @@
       "label": "Shipping Forecast",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/shipping-forecast",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-22T23:25:51Z",
-      "lastAttemptUtc": "2026-12-22T23:25:51Z",
+      "fetchedAtUtc": "2026-12-23T06:22:05Z",
+      "lastAttemptUtc": "2026-12-23T06:22:05Z",
       "maxAgeMin": 420,
-      "wireBytes": 36405,
+      "wireBytes": 36611,
       "changed": true,
-      "digest": "35c9e6a523a3de4b",
+      "digest": "5674c9bf2467a442",
       "localFile": "ukmo_cache/bulletin_shipping.txt",
       "lines": [
         "Dover",
         "Wind",
-        "Northwest 3 to 5, backing west or southwest 4 to 6.",
+        "West or southwest 4 to 6.",
         "Sea state",
         "Slight or moderate.",
         "Weather",
-        "Occasional rain or drizzle.",
+        "Occasional rain.",
         "Visibility",
         "Good, occasionally moderate.",
         "Wight",
         "Wind",
-        "Northwest 3 to 5, backing west or southwest 4 to 6.",
+        "West or southwest 4 to 6.",
         "Sea state",
         "Slight or moderate."
       ],
       "parsed": {
         "timing": {
-          "issuedAtUtc": "2026-12-22T17:25:00Z",
-          "validFromUtc": "2026-12-22T18:00:00Z",
-          "validToUtc": "2026-12-23T18:00:00Z",
-          "windowLabel": "18:00 UTC Tue 22 Dec 2026 to 18:00 UTC Wed 23 Dec 2026"
+          "issuedAtUtc": "2026-12-23T05:05:00Z",
+          "validFromUtc": "2026-12-23T06:00:00Z",
+          "validToUtc": "2026-12-24T06:00:00Z",
+          "windowLabel": "06:00 UTC Wed 23 Dec 2026 to 06:00 UTC Thu 24 Dec 2026"
         },
-        "generalSynopsis": "The general synopsis at midday Low Faeroes 988 losing its identity by midday tomorrow. New low expected 150 miles south of Iceland 981 by same time Issued at: 17:25 (UTC) on Tue 22 Dec 2026. For the period 18:00 (UTC) on Tue 22 Dec 2026 to 18:00 (UTC) on Wed 23 Dec 2026.",
+        "generalSynopsis": "The general synopsis at midnight New low expected 200 miles east of Iceland 987 by midnight tonight. Issued at: 05:05 (UTC) on Wed 23 Dec 2026. For the period 06:00 (UTC) on Wed 23 Dec 2026 to 06:00 (UTC) on Thu 24 Dec 2026.",
         "warnings": {
           "hasWarning": false,
           "severity": "NONE",
@@ -431,7 +431,8 @@
             "Plymouth",
             "Dover",
             "Thames",
-            "Humber"
+            "Humber",
+            "Fastnet"
           ],
           "headline": null
         },
@@ -441,22 +442,21 @@
             "scopeUsed": "EXACT_AREA",
             "sourceAreaLabel": "Wight",
             "fallbackApplied": false,
-            "windSummary": "Wight Wind Northwest 3 to 5, backing west or southwest 4 to 6.",
-            "windDir": "NW",
-            "forceMin": 3,
+            "windSummary": "Wight Wind West or southwest 4 to 6.",
+            "windDir": "SW",
+            "forceMin": 4,
             "forceMax": 6,
             "shift": {
-              "type": "backing",
-              "raw": "backing west or southwest 4 to 6"
+              "type": null,
+              "raw": null
             },
             "gustNote": null,
             "seaState": "Moderate",
             "seaStateRaw": "Sea state Slight or moderate.",
             "weatherTags": [
-              "Drizzle",
               "Rain"
             ],
-            "weatherRaw": "weather occasional rain or drizzle.",
+            "weatherRaw": "weather occasional rain.",
             "visibility": "Moderate",
             "visibilityRaw": "Sea state Slight or moderate."
           },
@@ -465,70 +465,67 @@
             "scopeUsed": "EXACT_AREA",
             "sourceAreaLabel": "Portland",
             "fallbackApplied": false,
-            "windSummary": "Portland Wind Northwest 3 to 5, backing west or southwest 4 to 6.",
-            "windDir": "NW",
-            "forceMin": 3,
+            "windSummary": "Portland Wind West or southwest 4 to 6.",
+            "windDir": "SW",
+            "forceMin": 4,
             "forceMax": 6,
             "shift": {
-              "type": "backing",
-              "raw": "backing west or southwest 4 to 6"
+              "type": null,
+              "raw": null
             },
             "gustNote": null,
-            "seaState": "Moderate",
-            "seaStateRaw": "Sea state Slight or moderate.",
+            "seaState": "Rough",
+            "seaStateRaw": "Sea state Slight or moderate, but occasionally rough later in west.",
             "weatherTags": [
-              "Drizzle",
               "Rain"
             ],
-            "weatherRaw": "weather occasional rain or drizzle.",
+            "weatherRaw": "weather occasional rain.",
             "visibility": "Moderate",
-            "visibilityRaw": "Sea state Slight or moderate."
+            "visibilityRaw": "Sea state Slight or moderate, but occasionally rough later in west."
           },
           "Plymouth": {
             "hasCoreData": true,
             "scopeUsed": "EXACT_AREA",
             "sourceAreaLabel": "Plymouth",
             "fallbackApplied": false,
-            "windSummary": "Plymouth Wind Northwest 3 to 5, backing west or southwest 4 to 6.",
-            "windDir": "NW",
-            "forceMin": 3,
+            "windSummary": "Plymouth Wind West or southwest 4 to 6.",
+            "windDir": "SW",
+            "forceMin": 4,
             "forceMax": 6,
             "shift": {
-              "type": "backing",
-              "raw": "backing west or southwest 4 to 6"
+              "type": "steady",
+              "raw": "becoming very"
             },
             "gustNote": null,
-            "seaState": "Rough",
-            "seaStateRaw": "Sea state Moderate or rough.",
+            "seaState": "Very Rough",
+            "seaStateRaw": "Sea state Moderate or rough, becoming very rough later in southwest.",
             "weatherTags": [
-              "Drizzle",
               "Rain"
             ],
-            "weatherRaw": "weather occasional rain or drizzle.",
+            "weatherRaw": "weather occasional rain.",
             "visibility": "Moderate",
-            "visibilityRaw": "Sea state Moderate or rough."
+            "visibilityRaw": "Sea state Moderate or rough, becoming very rough later in southwest."
           },
           "Dover": {
             "hasCoreData": true,
             "scopeUsed": "EXACT_AREA",
             "sourceAreaLabel": "Dover",
             "fallbackApplied": false,
-            "windSummary": "Dover Wind Northwest 3 to 5, backing west or southwest 4 to 6.",
-            "windDir": "NW",
-            "forceMin": 3,
+            "windSummary": "Dover Wind West or southwest 4 to 6.",
+            "windDir": "SW",
+            "forceMin": 4,
             "forceMax": 6,
             "shift": {
-              "type": "backing",
-              "raw": "backing west or southwest 4 to 6"
+              "type": null,
+              "raw": null
             },
             "gustNote": null,
             "seaState": "Moderate",
             "seaStateRaw": "Sea state Slight or moderate.",
             "weatherTags": [
-              "Drizzle",
               "Rain"
             ],
-            "weatherRaw": "weather occasional rain or drizzle.",
+            "weatherRaw": "weather occasional rain.",
             "visibility": "Moderate",
             "visibilityRaw": "Sea state Slight or moderate."
           },
@@ -537,21 +534,21 @@
             "scopeUsed": "EXACT_AREA",
             "sourceAreaLabel": "Thames",
             "fallbackApplied": false,
-            "windSummary": "Thames Wind Northwest 3 to 5, backing southwest 5 or 6, occasionally 7 later.",
-            "windDir": "NW",
-            "forceMin": 3,
+            "windSummary": "Thames Wind West or southwest 5 or 6.",
+            "windDir": "SW",
+            "forceMin": 5,
             "forceMax": 6,
             "shift": {
-              "type": "backing",
-              "raw": "backing southwest 5 or 6"
+              "type": null,
+              "raw": null
             },
-            "gustNote": "Thames Wind Northwest 3 to 5, backing southwest 5 or 6, occasionally 7 later",
+            "gustNote": null,
             "seaState": "Moderate",
             "seaStateRaw": "Sea state Slight or moderate.",
             "weatherTags": [
               "Rain"
             ],
-            "weatherRaw": "weather rain at times.",
+            "weatherRaw": "weather occasional rain.",
             "visibility": "Moderate",
             "visibilityRaw": "Sea state Slight or moderate."
           },
@@ -560,45 +557,44 @@
             "scopeUsed": "EXACT_AREA",
             "sourceAreaLabel": "Humber",
             "fallbackApplied": false,
-            "windSummary": "Humber Wind Northwest 3 to 5, backing southwest 5 or 6, occasionally 7 later.",
-            "windDir": "NW",
-            "forceMin": 3,
+            "windSummary": "Humber Wind West or southwest 5 or 6, occasionally 7.",
+            "windDir": "SW",
+            "forceMin": 5,
             "forceMax": 6,
             "shift": {
-              "type": "backing",
-              "raw": "backing southwest 5 or 6"
+              "type": null,
+              "raw": null
             },
-            "gustNote": "Humber Wind Northwest 3 to 5, backing southwest 5 or 6, occasionally 7 later",
+            "gustNote": "Humber Wind West or southwest 5 or 6, occasionally 7",
             "seaState": "Rough",
-            "seaStateRaw": "Sea state Slight or moderate, occasionally rough later.",
+            "seaStateRaw": "Sea state Slight or moderate, occasionally rough.",
             "weatherTags": [
               "Rain"
             ],
-            "weatherRaw": "weather rain at times.",
+            "weatherRaw": "weather occasional rain.",
             "visibility": "Moderate",
-            "visibilityRaw": "Sea state Slight or moderate, occasionally rough later."
+            "visibilityRaw": "Sea state Slight or moderate, occasionally rough."
           },
           "Sole": {
             "hasCoreData": true,
             "scopeUsed": "EXACT_AREA",
             "sourceAreaLabel": "Sole",
             "fallbackApplied": false,
-            "windSummary": "Sole Wind Westerly or southwesterly 4 or 5, increasing 6 at times.",
+            "windSummary": "Sole Wind Westerly or southwesterly 3 to 5, occasionally 6 later.",
             "windDir": "SW",
-            "forceMin": 4,
+            "forceMin": 3,
             "forceMax": 5,
             "shift": {
-              "type": "steady",
-              "raw": "becoming high"
+              "type": null,
+              "raw": null
             },
-            "gustNote": null,
+            "gustNote": "Sole Wind Westerly or southwesterly 3 to 5, occasionally 6 later",
             "seaState": "High",
-            "seaStateRaw": "Sea state Rough or very rough, becoming high later in west.",
+            "seaStateRaw": "Sea state Rough or very rough, occasionally high.",
             "weatherTags": [
-              "Showers",
               "Rain"
             ],
-            "weatherRaw": "weather rain then showers.",
+            "weatherRaw": "weather rain later.",
             "visibility": null,
             "visibilityRaw": null
           },
@@ -607,24 +603,23 @@
             "scopeUsed": "EXACT_AREA",
             "sourceAreaLabel": "Fastnet",
             "fallbackApplied": false,
-            "windSummary": "Fastnet Wind Westerly or southwesterly 4 or 5, increasing 6 at times.",
+            "windSummary": "Fastnet Wind West or southwest 5 to 7.",
             "windDir": "SW",
-            "forceMin": 4,
-            "forceMax": 5,
+            "forceMin": 5,
+            "forceMax": 7,
             "shift": {
-              "type": null,
-              "raw": null
+              "type": "steady",
+              "raw": "becoming rough"
             },
             "gustNote": null,
             "seaState": "Very Rough",
-            "seaStateRaw": "Sea state Moderate or rough in northeast, elsewhere, rough or very rough.",
+            "seaStateRaw": "Sea state Moderate or rough, becoming rough or very rough.",
             "weatherTags": [
-              "Showers",
-              "Rain"
+              "Fair"
             ],
-            "weatherRaw": "weather rain then showers.",
+            "weatherRaw": "weather mainly fair.",
             "visibility": "Moderate",
-            "visibilityRaw": "Sea state Moderate or rough in northeast, elsewhere, rough or very rough."
+            "visibilityRaw": "Sea state Moderate or rough, becoming rough or very rough."
           }
         }
       }
@@ -634,11 +629,11 @@
       "label": "High Seas Forecast",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/high-seas-forecast",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-22T23:25:52Z",
-      "lastAttemptUtc": "2026-12-22T23:25:52Z",
+      "fetchedAtUtc": "2026-12-23T06:22:06Z",
+      "lastAttemptUtc": "2026-12-23T06:22:06Z",
       "maxAgeMin": 420,
-      "wireBytes": 36393,
-      "changed": true,
+      "wireBytes": 36333,
+      "changed": false,
       "digest": "1e06379480311ac4",
       "localFile": "ukmo_cache/bulletin_high-seas.txt",
       "lines": [
@@ -858,10 +853,10 @@
       "label": "Beach & Tides",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/beach-forecast-and-tide-times",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-22T23:25:53Z",
-      "lastAttemptUtc": "2026-12-22T23:25:53Z",
+      "fetchedAtUtc": "2026-12-23T06:22:06Z",
+      "lastAttemptUtc": "2026-12-23T06:22:06Z",
       "maxAgeMin": 420,
-      "wireBytes": 47255,
+      "wireBytes": 47242,
       "changed": false,
       "digest": "dfe03419bbde6c19",
       "localFile": "ukmo_cache/bulletin_beach.txt",
@@ -883,7 +878,7 @@
       ],
       "parsed": {
         "timing": {
-          "issuedAtUtc": "2026-12-22T23:25:53Z",
+          "issuedAtUtc": "2026-12-23T06:22:06Z",
           "validFromUtc": null,
           "validToUtc": null,
           "windowLabel": null
@@ -926,11 +921,11 @@
       "label": "Extended Outlook",
       "url": "https://weather.metoffice.gov.uk/specialist-forecasts/coast-and-sea/extended-outlook",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-22T23:25:54Z",
-      "lastAttemptUtc": "2026-12-22T23:25:54Z",
+      "fetchedAtUtc": "2026-12-23T06:22:06Z",
+      "lastAttemptUtc": "2026-12-23T06:22:06Z",
       "maxAgeMin": 420,
-      "wireBytes": 35904,
-      "changed": true,
+      "wireBytes": 35623,
+      "changed": false,
       "digest": "c847dde5a03ac32e",
       "localFile": "ukmo_cache/bulletin_extended.txt",
       "lines": [
@@ -997,10 +992,10 @@
       "label": "Beaufort Scale Guide",
       "url": "https://weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale",
       "status": "OK",
-      "fetchedAtUtc": "2026-12-22T23:25:55Z",
-      "lastAttemptUtc": "2026-12-22T23:25:55Z",
+      "fetchedAtUtc": "2026-12-23T06:22:07Z",
+      "lastAttemptUtc": "2026-12-23T06:22:07Z",
       "maxAgeMin": 10080,
-      "wireBytes": 17315,
+      "wireBytes": 17579,
       "changed": false,
       "digest": "a6c54f317b1fafb7",
       "localFile": "ukmo_cache/bulletin_beaufort.txt",
@@ -1022,7 +1017,7 @@
       ],
       "parsed": {
         "timing": {
-          "issuedAtUtc": "2026-12-22T23:25:55Z",
+          "issuedAtUtc": "2026-12-23T06:22:07Z",
           "validFromUtc": null,
           "validToUtc": null,
           "windowLabel": null
@@ -1061,10 +1056,10 @@
       }
     }
   },
-  "kindleSummary": "WARN: STRONG_WIND F4-5 \u00b7 Forth\nUKMO SYNC 2026-12-22T23:25:55Z | POS 50.80N 1.14W (SOLENT_DEFAULT)\nAREA: WIGHT | INSHORE: Lyme Regis to Selsey Bill | TX: Niton [I] \u00b7 518 kHz\nINSHORE: Gibraltar Point to North Foreland (5) Strong winds are forecast 24 hour forecast:\nSHIPPING: Dover Wind Northwest 3 to 5, backing west or southwest 4 to 6.",
+  "kindleSummary": "WARN: STRONG_WIND F4-6 \u00b7 Lyme Regis to Selsey Bill, Thames\nUKMO SYNC 2026-12-23T06:22:07Z | POS 50.80N 1.14W (SOLENT_DEFAULT)\nAREA: WIGHT | INSHORE: Lyme Regis to Selsey Bill | TX: Niton [I] \u00b7 518 kHz\nINSHORE: Gibraltar Point to North Foreland (5) Strong winds are forecast 24 hour forecast:\nSHIPPING: Dover Wind West or southwest 4 to 6.",
   "departureCheck": {
     "departureReady": true,
-    "checkedAtUtc": "2026-12-22T23:25:55Z",
+    "checkedAtUtc": "2026-12-23T06:22:07Z",
     "totalLayers": 10,
     "totalBulletins": 6,
     "issues": []
