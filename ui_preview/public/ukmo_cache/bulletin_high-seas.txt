@@ -1,14 +1,14 @@
 The general synopsis for UK
-At 310000UTC, low 56 north 42 west 1011 expected 54 north 15 west 985 by 010000UTC. Low 57 north 05 west 980 expected 59 north 00 east 982 by same time
-Issued at: 08:00 (UTC) on Thu 31 Dec 2026.
-For the period 08:00 (UTC) on Thu 31 Dec 2026 to 08:00 (UTC) on Fri 01 Jan 2027.
+At 311200UTC, low 55 north 26 west 1002 expected 51 north 01 east 974 by 011200UTC. Low 56 north 02 east 983 expected 58 north 03 east 981 by same time. High 66 north 44 west 1033 expected 63 north 45 west 1021 by that time.
+Issued at: 20:00 (UTC) on Thu 31 Dec 2026.
+For the period 20:00 (UTC) on Thu 31 Dec 2026 to 20:00 (UTC) on Fri 01 Jan 2027.
 High seas forecast and storm warnings map
 iHigh seas forecast and storm warnings explained
 Sole
+Storm warning
+Issued: 20:00 (UTC) on Thu 31 Dec 2026
+At 311200UTC, low 55 north 26 west 1002 expected 51 north 01 east 974 by 011200UTC. Winds are expected to reach storm force 10 at times between 50 and 200 miles of the centre in the southwest quadrant from 312200UTC until 011400UTC.
 Wind
-Northwest 6 to gale 8, backing west 7 to severe gale 9 later.
+West or northwest 7 to severe gale 9, increasing storm 10 for a time, decreasing 4 to 6 later.
 Sea state
-Very rough or high.
-Weather
-Rain or thundery showers.
-Visibility
+Very rough or high, becoming very high for a time in east.
